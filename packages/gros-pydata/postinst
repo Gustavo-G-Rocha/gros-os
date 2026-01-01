@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+
+# Atualização: se o ambiente já existe e a trava mudou, refaz. Sem rede, o de antes continua valendo e o apt segue.
+# Na primeira instalação só avisa: são uns 190 MB, e na ISO quem monta é o gancho apps-40-pydata.
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ]; then
+    if [ -L /opt/gros/pydata ]; then
+        /usr/lib/gros/pydata/ambiente preparar \
+            || echo "gros-pydata: o ambiente não foi atualizado e o anterior continua valendo; tente depois: gros dev pydata preparar" >&2
+    else
+        echo "gros-pydata: para montar o ambiente Python de dados, rode: gros dev pydata preparar"
+    fi
+fi
+
+exit 0

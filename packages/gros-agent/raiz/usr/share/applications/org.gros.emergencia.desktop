@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Stop the agent (emergency)
+Name[pt_BR]=Parar o agente (emergência)
+Comment=GROS emergency button: stops Claude sessions and routines; the gate denies everything
+Comment[pt_BR]=Botão de emergência do GROS: para sessões e rotinas do Claude e faz o portão negar tudo
+Exec=/usr/bin/gros agent stop
+Icon=process-stop
+Terminal=false
+Categories=System;
+Keywords=claude;agent;emergency;stop;gros;
+Keywords[pt_BR]=claude;agente;emergência;parar;gros;
+X-KDE-Shortcuts=Meta+Shift+C

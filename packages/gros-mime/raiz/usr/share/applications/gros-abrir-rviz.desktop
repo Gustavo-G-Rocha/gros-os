@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=RViz (abrir configuração)
+Comment=Abre o RViz com esta configuração (.rviz)
+Exec=/usr/lib/gros/mime/acao rviz %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=applications-science
+Terminal=false
+NoDisplay=true
+Categories=Science;Robotics;
+MimeType=application/x-rviz;

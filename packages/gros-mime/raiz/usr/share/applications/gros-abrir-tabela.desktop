@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=VisiData (tabela)
+Name[en]=VisiData (table)
+Comment=Mostra Parquet e Feather no terminal
+Comment[en]=Shows Parquet and Feather in the terminal
+Exec=/usr/lib/gros/mime/acao tabela %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=x-office-spreadsheet
+Terminal=false
+NoDisplay=true
+Categories=Science;DataVisualization;
+MimeType=application/vnd.apache.parquet;application/vnd.apache.arrow.file;

@@ -1,0 +1,21 @@
+#!/bin/sh
+# /usr/lib/gros/boas-vindas/aplicar-nivel <0|1|2|3> — troca o nível de autonomia pelo assistente de boas-vindas.
+#
+# Só roda por pkexec (política org.gros.boas-vindas.nivel: senha de administrador a CADA vez, só na sessão ativa) e
+# chama /usr/lib/gros/agent/definir-nivel <n>, que faz a troca à prova de falha (ADR 0003) e, nos níveis 2 e 3, põe
+# quem pediu (PKEXEC_UID) no grupo gros-agent, ou tira dele (a regra e o porquê estão lá: grupo_do_dono).
+#
+# Para o agente (Claude) isto é piso fixo: rodar este arquivo é "altera o próprio agente" no
+# classificador (tests/perigosos.txt). Quem troca o nível é sempre uma pessoa com a senha.
+set -eu
+
+nivel="${1:-}"
+case "$nivel" in 0|1|2|3) ;; *) echo "uso: aplicar-nivel 0|1|2|3" >&2; exit 2 ;; esac
+[ "$#" -eq 1 ] || { echo "uso: aplicar-nivel 0|1|2|3" >&2; exit 2; }
+[ "$(id -u)" = 0 ] || { echo "aplicar-nivel: precisa de root (rode pelo assistente de boas-vindas)" >&2; exit 1; }
+
+uid="${PKEXEC_UID:-}"
+case "$uid" in ''|*[!0-9]*) echo "aplicar-nivel: só pelo pkexec (assistente de boas-vindas). No terminal: gros agent level $nivel" >&2; exit 1 ;; esac
+[ -n "$(getent passwd "$uid")" ] || { echo "aplicar-nivel: usuário $uid não existe" >&2; exit 1; }
+
+exec /usr/lib/gros/agent/definir-nivel "$nivel"

@@ -1,0 +1,75 @@
+#!/bin/sh
+# /usr/lib/gros/agent/parar — lado do root do botão de emergência (plano 5.4 item 5, 5.13; ADR 0012).
+# Chamado por: gros agent stop (sudo -n ou pkexec), atalho Meta+Shift+C e widget do agente.
+# Só DESLIGA coisas; por isso o polkit (org.gros.agente.parar) deixa a sessão ativa rodar sem senha.
+#   1. cria /etc/gros/agent.disabled  -> o portão de risco passa a negar TODA ferramenta
+#   2. tira o sudo sem senha do agente (/etc/sudoers.d/gros-agent, níveis 2-3) e as senhas guardadas do sudo:
+#      um processo que o agente deixou rodando em segundo plano não consegue mais 'sudo rm
+#      /etc/gros/agent.disabled' (revisão do WP 07). O 'gros agent start' devolve a regra do nível.
+#   3. derruba o programa que o gros-mcp estiver rodando como root (marca no ambiente, posta pelo executar.py dele; o apt
+#      e o flatpak vão sem a marca e terminam). Os do usuário caem pelo operar.py
+#   4. para os timers das rotinas de sistema e os serviços que dá para parar no meio
+#      (a atualização semanal não é derrubada: dpkg pela metade é pior; ela confere o arquivo entre as etapas)
+# Como root valem sempre /etc/gros, /etc/sudoers.d, /run e a marca do gros-mcp; GROS_ETC, GROS_SUDOERS_D, GROS_RUN_SUDO e
+# GROS_MARCA_MCP só valem fora do root (teste).
+set -u
+if [ "$(id -u)" = 0 ]; then
+    ETC_GROS=/etc/gros
+    SUDOERS_D=/etc/sudoers.d
+    RUN_SUDO=/run
+    MARCA_MCP=GROS_MCP_PROGRAMA=1
+else
+    [ -n "${GROS_ETC:-}" ] || { echo "parar: precisa de root" >&2; exit 1; }
+    ETC_GROS="$GROS_ETC"
+    SUDOERS_D="${GROS_SUDOERS_D:-}"
+    RUN_SUDO="${GROS_RUN_SUDO:-}"
+    MARCA_MCP="${GROS_MARCA_MCP:-}"
+fi
+mkdir -p "$ETC_GROS" && : > "$ETC_GROS/agent.disabled" && chmod 644 "$ETC_GROS/agent.disabled" || {
+    echo "parar: não consegui criar $ETC_GROS/agent.disabled" >&2; exit 1; }
+[ -e "$ETC_GROS/agent.disabled" ] || { echo "parar: $ETC_GROS/agent.disabled não ficou lá" >&2; exit 1; }
+
+quem="${PKEXEC_UID:-${SUDO_UID:-$(id -u)}}"
+if [ -n "$SUDOERS_D" ] && [ -e "$SUDOERS_D/gros-agent" ]; then
+    rm -f "$SUDOERS_D/gros-agent" || echo "parar: aviso: não consegui tirar $SUDOERS_D/gros-agent" >&2
+fi
+# Senha guardada: o sudo do 26.04 é o sudo-rs (/run/sudo-rs/ts/<uid>); o sudo.ws usa /run/sudo/ts/<nome>. Saem as de
+# todo mundo, porque quem aciona pode não ser o dono da sessão do agente (root, outro usuário); o preço é o sudo
+# pedir a senha de novo.
+if [ -n "$RUN_SUDO" ]; then
+    for ts in "$RUN_SUDO/sudo-rs/ts" "$RUN_SUDO/sudo/ts"; do
+        [ -d "$ts" ] || continue
+        find "$ts" -mindepth 1 -delete 2>/dev/null || echo "parar: aviso: não consegui limpar $ts" >&2
+    done
+fi
+
+do_mcp() {   # PIDs com a marca, menos este
+    grep -lzxF -- "$MARCA_MCP" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3 | grep -vx "$$"
+}
+if [ -n "$MARCA_MCP" ] && pids="$(do_mcp)" && [ -n "$pids" ]; then
+    # shellcheck disable=SC2086
+    kill -TERM $pids 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.1
+        pids="$(do_mcp)" || break
+    done
+    # shellcheck disable=SC2086
+    [ -z "$pids" ] || kill -KILL $pids 2>/dev/null
+fi
+
+if [ "$(id -u)" = 0 ] && command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    systemctl stop 'gros-agent-*.timer' >/dev/null 2>&1 || true
+    # todos menos a atualização. Rotina é Type=oneshot: derrubada no meio fica "failed", e o reset-failed tira essa
+    # marca só das que esta parada derrubou (falha de verdade, de antes, continua à vista)
+    rodando="$(systemctl list-units --state=active,activating --plain --no-legend 'gros-agent-*.service' 2>/dev/null |
+        awk '$1 != "gros-agent-atualizacao-semanal.service" { print $1 }')"
+    if [ -n "$rodando" ]; then
+        # shellcheck disable=SC2086 # nomes de unidade, um por palavra
+        systemctl stop $rodando >/dev/null 2>&1 || true
+        # shellcheck disable=SC2086
+        systemctl reset-failed $rodando >/dev/null 2>&1 || true
+    fi
+fi
+logger -t gros-agent -p user.warning "PARADA DE EMERGÊNCIA: agent.disabled criado, sudo sem senha do agente retirado (uid $quem)" 2>/dev/null || true
+echo "parada de emergência: o portão nega tudo até 'gros agent start'"
+exit 0
