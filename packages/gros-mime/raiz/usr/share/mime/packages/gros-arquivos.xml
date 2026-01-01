@@ -1,0 +1,424 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tipos da tabela 8.3 do plano mestre que NENHUM pacote da edição Full define no Ubuntu 26.04
+  (conferido contra o shared-mime-info 2.4 e os XMLs dos aplicativos: ver mime/tipos-resolute.tsv).
+  Os nomes são os que os próprios aplicativos já declaram no .desktop/AppStream (FreeCAD, draw.io)
+  ou os registrados na IANA (LAS/LAZ), para não brigar quando o aplicativo trouxer a definição dele.
+  Pacote gros-mime; o gatilho do shared-mime-info roda o update-mime-database.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+
+  <mime-type type="model/step">
+    <comment>STEP 3D model</comment>
+    <comment xml:lang="pt_BR">Modelo 3D STEP</comment>
+    <acronym>STEP</acronym>
+    <expanded-acronym>Standard for the Exchange of Product model data</expanded-acronym>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="image-x-generic"/>
+    <magic>
+      <match type="string" value="ISO-10303-21;" offset="0:64"/>
+    </magic>
+    <glob pattern="*.step"/>
+    <glob pattern="*.stp"/>
+  </mime-type>
+
+  <mime-type type="application/x-ifc">
+    <comment>IFC building model (BIM)</comment>
+    <comment xml:lang="pt_BR">Modelo de construção IFC (BIM)</comment>
+    <acronym>IFC</acronym>
+    <expanded-acronym>Industry Foundation Classes</expanded-acronym>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.ifc"/>
+  </mime-type>
+
+  <mime-type type="application/x-extension-fcstd">
+    <comment>FreeCAD document</comment>
+    <comment xml:lang="pt_BR">Documento do FreeCAD</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.fcstd"/>
+  </mime-type>
+
+  <mime-type type="application/vnd.las">
+    <comment>LAS point cloud (LiDAR)</comment>
+    <comment xml:lang="pt_BR">Nuvem de pontos LAS (LiDAR)</comment>
+    <generic-icon name="image-x-generic"/>
+    <magic>
+      <match type="string" value="LASF" offset="0"/>
+    </magic>
+    <glob pattern="*.las"/>
+  </mime-type>
+
+  <mime-type type="application/vnd.laszip">
+    <comment>LAZ compressed point cloud (LiDAR)</comment>
+    <comment xml:lang="pt_BR">Nuvem de pontos LAZ comprimida (LiDAR)</comment>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.laz"/>
+  </mime-type>
+
+  <mime-type type="application/vnd.jgraph.mxfile">
+    <comment>draw.io diagram</comment>
+    <comment xml:lang="pt_BR">Diagrama do draw.io</comment>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="x-office-drawing"/>
+    <root-XML namespaceURI="" localName="mxfile"/>
+    <glob pattern="*.drawio"/>
+  </mime-type>
+
+  <!-- já existe no shared-mime-info; aqui só o peso: o meshlab e o prusa-slicer trazem *.stl como application/sla
+       com o mesmo peso 50, e o Dolphin escolhia um dos dois ao acaso -->
+  <mime-type type="model/stl">
+    <comment>STL 3D model</comment>
+    <comment xml:lang="pt_BR">Modelo 3D STL</comment>
+    <glob pattern="*.stl" weight="60"/>
+  </mime-type>
+
+  <!-- CAD e 3D -->
+  <mime-type type="application/vnd.brep">
+    <comment>OpenCASCADE BREP solid</comment>
+    <comment xml:lang="pt_BR">Sólido BREP (OpenCASCADE)</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.brep"/>
+    <glob pattern="*.brp"/>
+  </mime-type>
+  <mime-type type="application/vnd.fbx">
+    <comment>Autodesk FBX 3D scene</comment>
+    <comment xml:lang="pt_BR">Cena 3D FBX (Autodesk)</comment>
+    <generic-icon name="image-x-generic"/>
+    <magic priority="60">
+      <match type="string" value="Kaydara FBX Binary" offset="0"/>
+    </magic>
+    <glob pattern="*.fbx"/>
+  </mime-type>
+  <mime-type type="model/vnd.usda">
+    <comment>Universal Scene Description (text)</comment>
+    <comment xml:lang="pt_BR">Cena 3D USD (texto)</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="image-x-generic"/>
+    <magic priority="60">
+      <match type="string" value="#usda " offset="0"/>
+    </magic>
+    <glob pattern="*.usda"/>
+  </mime-type>
+  <mime-type type="model/vnd.usdz+zip">
+    <comment>Universal Scene Description (package)</comment>
+    <comment xml:lang="pt_BR">Cena 3D USD (pacote)</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.usdz"/>
+  </mime-type>
+  <mime-type type="application/x-usd">
+    <comment>Universal Scene Description</comment>
+    <comment xml:lang="pt_BR">Cena 3D USD</comment>
+    <generic-icon name="image-x-generic"/>
+    <magic priority="60">
+      <match type="string" value="PXR-USDC" offset="0"/>
+    </magic>
+    <glob pattern="*.usd"/>
+    <glob pattern="*.usdc"/>
+  </mime-type>
+  <mime-type type="application/x-gros-cad-fechado">
+    <comment>Proprietary CAD drawing (ask the sender for STEP)</comment>
+    <comment xml:lang="pt_BR">Desenho de CAD proprietário (peça em STEP)</comment>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.sldprt"/>
+    <glob pattern="*.sldasm"/>
+    <glob pattern="*.slddrw"/>
+    <glob pattern="*.ipt"/>
+    <glob pattern="*.iam"/>
+    <glob pattern="*.idw"/>
+    <glob pattern="*.catpart"/>
+    <glob pattern="*.catproduct"/>
+    <glob pattern="*.skp"/>
+    <glob pattern="*.f3d"/>
+    <glob pattern="*.f3z"/>
+  </mime-type>
+  <mime-type type="application/x-e57">
+    <comment>E57 point cloud</comment>
+    <comment xml:lang="pt_BR">Nuvem de pontos E57</comment>
+    <generic-icon name="image-x-generic"/>
+    <magic priority="60">
+      <match type="string" value="ASTM-E57" offset="0"/>
+    </magic>
+    <glob pattern="*.e57"/>
+  </mime-type>
+
+  <!-- Eletrônica e firmware. O tipo genérico de executável (application/x-executable) é pai de script: não ganha padrão.
+       Firmware é só por extensão, com peso acima do *.bin que o Scilab reivindica -->
+  <mime-type type="application/x-gros-firmware">
+    <comment>Firmware image</comment>
+    <comment xml:lang="pt_BR">Imagem de firmware</comment>
+    <generic-icon name="application-x-executable"/>
+    <magic priority="60">
+      <match type="string" value="UF2\n" offset="0"/>
+    </magic>
+    <glob pattern="*.bin" weight="60"/>
+    <glob pattern="*.elf" weight="60"/>
+    <glob pattern="*.axf" weight="60"/>
+    <glob pattern="*.uf2" weight="60"/>
+  </mime-type>
+  <mime-type type="text/x-ihex">
+    <comment>Intel HEX</comment>
+    <comment xml:lang="pt_BR">Intel HEX</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.eep"/>
+  </mime-type>
+  <mime-type type="text/x-spice">
+    <comment>SPICE netlist</comment>
+    <comment xml:lang="pt_BR">Netlist SPICE</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="text-x-script"/>
+    <glob pattern="*.cir"/>
+    <glob pattern="*.sp"/>
+    <glob pattern="*.spice"/>
+  </mime-type>
+  <mime-type type="application/x-simulide">
+    <comment>SimulIDE circuit</comment>
+    <comment xml:lang="pt_BR">Circuito do SimulIDE</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.simu"/>
+    <glob pattern="*.sim1"/>
+  </mime-type>
+  <mime-type type="application/x-logisim-circuit">
+    <comment>Logisim circuit</comment>
+    <comment xml:lang="pt_BR">Circuito do Logisim</comment>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.circ"/>
+  </mime-type>
+  <mime-type type="text/x-platformio-ini">
+    <comment>PlatformIO project</comment>
+    <comment xml:lang="pt_BR">Projeto do PlatformIO</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="platformio.ini"/>
+  </mime-type>
+  <mime-type type="application/x-eagle-schematic">
+    <comment>Eagle schematic</comment>
+    <comment xml:lang="pt_BR">Esquema do Eagle</comment>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="image-x-generic"/>
+    <magic priority="80">
+      <match type="string" value="&lt;!DOCTYPE eagle" offset="0:256"/>
+    </magic>
+    <glob pattern="*.sch" weight="40"/>
+  </mime-type>
+  <mime-type type="application/x-eagle-board">
+    <comment>Circuit board (Eagle or old KiCad)</comment>
+    <comment xml:lang="pt_BR">Placa de circuito (Eagle ou KiCad antigo)</comment>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.brd"/>
+  </mime-type>
+  <mime-type type="application/x-kicad-schematic">
+    <comment>KiCad schematic</comment>
+    <comment xml:lang="pt_BR">Esquema do KiCad</comment>
+    <sub-class-of type="text/plain"/>
+    <magic priority="60">
+      <match type="string" value="EESchema Schematic File" offset="0"/>
+    </magic>
+    <glob pattern="*.kicad_sch"/>
+  </mime-type>
+  <mime-type type="application/x-altium-schematic">
+    <comment>Altium schematic</comment>
+    <comment xml:lang="pt_BR">Esquema do Altium</comment>
+    <sub-class-of type="application/x-ole-storage"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.schdoc"/>
+  </mime-type>
+  <mime-type type="application/x-altium-pcb">
+    <comment>Altium board</comment>
+    <comment xml:lang="pt_BR">Placa do Altium</comment>
+    <sub-class-of type="application/x-ole-storage"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.pcbdoc"/>
+  </mime-type>
+  <mime-type type="application/x-ltspice-schematic">
+    <comment>LTspice schematic</comment>
+    <comment xml:lang="pt_BR">Esquema do LTspice</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="image-x-generic"/>
+    <magic priority="80">
+      <match type="string" value="Version 4\nSHEET" offset="0"/>
+      <match type="string" value="Version 4\r\nSHEET" offset="0"/>
+      <match type="string" value="Version 4.1\nSHEET" offset="0"/>
+      <match type="string" value="Version 4.1\r\nSHEET" offset="0"/>
+    </magic>
+    <glob pattern="*.asc"/>
+  </mime-type>
+  <mime-type type="application/vnd.gerber">
+    <comment>Gerber (RS-274X)</comment>
+    <comment xml:lang="pt_BR">Gerber (RS-274X)</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.gtl"/>
+    <glob pattern="*.gbl"/>
+    <glob pattern="*.gts" weight="60"/>
+    <glob pattern="*.gbs"/>
+    <glob pattern="*.gto"/>
+    <glob pattern="*.gbo"/>
+    <glob pattern="*.gtp"/>
+    <glob pattern="*.gbp"/>
+    <glob pattern="*.gko"/>
+    <glob pattern="*.gm1"/>
+  </mime-type>
+  <mime-type type="application/x-excellon">
+    <comment>Excellon drill file</comment>
+    <comment xml:lang="pt_BR">Furação Excellon</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.xln"/>
+  </mime-type>
+
+  <!-- *.asc de texto pesa 50 e o de PGP 10 no 26.04: com o mesmo peso, decide o conteúdo -->
+  <mime-type type="application/pgp-encrypted">
+    <comment>PGP/MIME-encrypted message header</comment>
+    <comment xml:lang="pt_BR">Mensagem criptografada com PGP</comment>
+    <glob pattern="*.asc"/>
+  </mime-type>
+  <mime-type type="application/pgp-keys">
+    <comment>PGP keys</comment>
+    <comment xml:lang="pt_BR">Chaves PGP</comment>
+    <glob pattern="*.asc"/>
+  </mime-type>
+  <mime-type type="application/pgp-signature">
+    <comment>Detached OpenPGP signature</comment>
+    <comment xml:lang="pt_BR">Assinatura PGP</comment>
+    <glob pattern="*.asc"/>
+  </mime-type>
+
+  <!-- Documentos e e-mail -->
+  <mime-type type="application/vnd.ms-outlook">
+    <comment>Outlook message</comment>
+    <comment xml:lang="pt_BR">Mensagem do Outlook</comment>
+    <sub-class-of type="application/x-ole-storage"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.msg"/>
+  </mime-type>
+  <mime-type type="application/x-outlook-pst">
+    <comment>Outlook mailbox</comment>
+    <comment xml:lang="pt_BR">Caixa de correio do Outlook</comment>
+    <generic-icon name="package-x-generic"/>
+    <magic priority="60">
+      <match type="string" value="!BDN" offset="0"/>
+    </magic>
+    <glob pattern="*.pst"/>
+    <glob pattern="*.ost"/>
+  </mime-type>
+
+  <!-- GIS -->
+  <mime-type type="application/x-mbtiles">
+    <comment>MBTiles map</comment>
+    <comment xml:lang="pt_BR">Mapa MBTiles</comment>
+    <sub-class-of type="application/vnd.sqlite3"/>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.mbtiles"/>
+  </mime-type>
+  <mime-type type="application/x-usgs-dem">
+    <comment>USGS elevation model</comment>
+    <comment xml:lang="pt_BR">Modelo de elevação USGS DEM</comment>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.dem" weight="60"/>
+  </mime-type>
+  <mime-type type="application/x-srtm-hgt">
+    <comment>SRTM elevation tile</comment>
+    <comment xml:lang="pt_BR">Modelo de elevação SRTM</comment>
+    <generic-icon name="image-x-generic"/>
+    <glob pattern="*.hgt"/>
+  </mime-type>
+
+  <!-- Dados e ciência. Os nomes do R são os que o .deb do RStudio declara -->
+  <mime-type type="application/x-matlab-data">
+    <comment>MATLAB data</comment>
+    <comment xml:lang="pt_BR">Dados do MATLAB</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <magic priority="60">
+      <match type="string" value="MATLAB 5.0 MAT-file" offset="0"/>
+    </magic>
+    <glob pattern="*.mat"/>
+  </mime-type>
+  <mime-type type="text/x-r-source">
+    <comment>R script</comment>
+    <comment xml:lang="pt_BR">Programa em R</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="text-x-script"/>
+    <glob pattern="*.r"/>
+  </mime-type>
+  <mime-type type="text/x-r-markdown">
+    <comment>R Markdown</comment>
+    <comment xml:lang="pt_BR">R Markdown</comment>
+    <sub-class-of type="text/markdown"/>
+    <glob pattern="*.rmd"/>
+  </mime-type>
+  <mime-type type="text/x-quarto-markdown">
+    <comment>Quarto document</comment>
+    <comment xml:lang="pt_BR">Documento do Quarto</comment>
+    <sub-class-of type="text/markdown"/>
+    <glob pattern="*.qmd"/>
+  </mime-type>
+  <mime-type type="application/x-r-data">
+    <comment>R data</comment>
+    <comment xml:lang="pt_BR">Dados do R</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <glob pattern="*.rdata"/>
+    <glob pattern="*.rda"/>
+    <glob pattern="*.rds"/>
+  </mime-type>
+  <mime-type type="application/x-stata-dta">
+    <comment>Stata data</comment>
+    <comment xml:lang="pt_BR">Dados do Stata</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <glob pattern="*.dta"/>
+  </mime-type>
+  <mime-type type="application/x-sas-data">
+    <comment>SAS data</comment>
+    <comment xml:lang="pt_BR">Dados do SAS</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <glob pattern="*.sas7bdat"/>
+  </mime-type>
+  <mime-type type="application/x-sas-xport">
+    <comment>SAS transport file</comment>
+    <comment xml:lang="pt_BR">Dados do SAS (transporte)</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <magic priority="60">
+      <match type="string" value="HEADER RECORD*******LIB" offset="0"/>
+    </magic>
+    <glob pattern="*.xpt"/>
+  </mime-type>
+  <mime-type type="application/vnd.apache.parquet">
+    <comment>Parquet table</comment>
+    <comment xml:lang="pt_BR">Tabela Parquet</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <magic priority="60">
+      <match type="string" value="PAR1" offset="0"/>
+    </magic>
+    <glob pattern="*.parquet"/>
+  </mime-type>
+  <mime-type type="application/vnd.apache.arrow.file">
+    <comment>Arrow/Feather table</comment>
+    <comment xml:lang="pt_BR">Tabela Arrow/Feather</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <magic priority="60">
+      <match type="string" value="ARROW1" offset="0"/>
+      <match type="string" value="FEA1" offset="0"/>
+    </magic>
+    <glob pattern="*.feather"/>
+    <glob pattern="*.arrow"/>
+  </mime-type>
+  <mime-type type="application/vnd.apache.orc">
+    <comment>ORC table</comment>
+    <comment xml:lang="pt_BR">Tabela ORC</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <magic priority="40">
+      <match type="string" value="ORC" offset="0"/>
+    </magic>
+    <glob pattern="*.orc"/>
+  </mime-type>
+  <mime-type type="application/x-origin-project">
+    <comment>Origin project</comment>
+    <comment xml:lang="pt_BR">Projeto do Origin</comment>
+    <generic-icon name="x-office-spreadsheet"/>
+    <glob pattern="*.opj"/>
+  </mime-type>
+
+
+</mime-info>

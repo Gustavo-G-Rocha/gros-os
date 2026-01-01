@@ -1,0 +1,190 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.local/share/kwalletd/**)",
+      "Read(~/.local/share/keyrings/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.azure/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.config/rclone/**)",
+      "Read(~/.config/railway/**)",
+      "Read(~/.railway/**)",
+      "Read(~/.config/sops/**)",
+      "Read(~/.password-store/**)",
+      "Read(~/.mozilla/**)",
+      "Read(~/.config/mozilla/**)",
+      "Read(~/.librewolf/**)",
+      "Read(~/.thunderbird/**)",
+      "Read(~/.config/google-chrome/**)",
+      "Read(~/.config/google-chrome-beta/**)",
+      "Read(~/.config/chromium/**)",
+      "Read(~/.config/BraveSoftware/**)",
+      "Read(~/.config/microsoft-edge/**)",
+      "Read(~/.config/vivaldi/**)",
+      "Read(~/.config/opera/**)",
+      "Read(~/.config/Claude/**)",
+      "Read(~/.config/Signal/**)",
+      "Read(~/.local/share/TelegramDesktop/**)",
+      "Read(~/.config/Bitwarden/**)",
+      "Read(~/.var/app/org.mozilla.firefox/**)",
+      "Read(~/.var/app/org.mozilla.thunderbird/**)",
+      "Read(~/.var/app/org.mozilla.thunderbird_esr/**)",
+      "Read(~/.var/app/org.mozilla.Thunderbird/**)",
+      "Read(~/.var/app/io.gitlab.librewolf-community/**)",
+      "Read(~/.var/app/com.brave.Browser/**)",
+      "Read(~/.var/app/com.google.Chrome/**)",
+      "Read(~/.var/app/org.chromium.Chromium/**)",
+      "Read(~/.var/app/com.microsoft.Edge/**)",
+      "Read(~/.var/app/com.vivaldi.Vivaldi/**)",
+      "Read(~/.var/app/com.opera.Opera/**)",
+      "Read(~/.var/app/org.keepassxc.KeePassXC/**)",
+      "Read(~/.var/app/com.bitwarden.desktop/**)",
+      "Read(~/.var/app/org.telegram.desktop/**)",
+      "Read(~/.var/app/org.signal.Signal/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.netrc)",
+      "Read(~/.npmrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.pgpass)",
+      "Read(~/.my.cnf)",
+      "Read(~/.git-credentials)",
+      "Read(~/.config/git/credentials)",
+      "Read(~/.cargo/credentials.toml)",
+      "Read(~/.vault-token)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(//**/.env)"
+    ]
+  },
+  "disableSkillShellExecution": true,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/portao-de-risco",
+            "timeout": 20,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/quarentena",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/contexto",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/aprovacao-na-tela",
+            "timeout": 150,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/auditoria",
+            "timeout": 40
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/auditoria",
+            "timeout": 40
+          }
+        ]
+      }
+    ],
+    "ConfigChange": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/vigia-config",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/quarentena",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/resumo",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/avisar",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/lib/gros/agent/hooks/fechamento",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

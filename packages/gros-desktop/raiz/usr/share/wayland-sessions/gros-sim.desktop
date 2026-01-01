@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=GROS Sim
+Comment=Sessão mínima para simulação em máquina fraca: só KWin, Konsole e RViz, sem painel, já em Modo ROS
+Exec=/usr/lib/gros/sessao-sim/iniciar
+TryExec=/usr/bin/kwin_wayland

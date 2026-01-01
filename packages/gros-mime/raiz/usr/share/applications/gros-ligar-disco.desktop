@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Ligar disco de máquina virtual
+Name[en]=Start virtual machine disk
+Comment=Liga o disco no QEMU sem gravar nada nele e sem rede
+Comment[en]=Boots the disk in QEMU without writing to it and without network
+Exec=/usr/lib/gros/mime/acao maquina %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=computer
+Terminal=false
+NoDisplay=true
+Categories=System;Emulator;
+MimeType=application/x-qemu-disk;application/x-vdi-disk;application/x-vmdk-disk;application/x-vhd-disk;application/x-vhdx-disk;application/ovf;

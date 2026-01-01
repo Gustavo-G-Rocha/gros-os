@@ -1,0 +1,12 @@
+Package: gros-archive-keyring
+Architecture: all
+Section: misc
+Priority: optional
+Multi-Arch: foreign
+Description: chave pública e fonte do repositório APT do GROS
+ Chave OpenPGP que assina o repositório APT do GROS (GR OS) e a fonte deb822
+ que o apt usa para ele. A chave vale só para este repositório (Signed-By),
+ nunca para o Ubuntu nem para os fornecedores.
+ .
+ Enquanto o repositório não está publicado, a fonte vem desligada
+ (Enabled: no) e o apt não procura nada nele.

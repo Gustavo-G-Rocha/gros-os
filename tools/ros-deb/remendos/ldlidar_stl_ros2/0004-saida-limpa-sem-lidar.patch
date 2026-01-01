@@ -1,0 +1,55 @@
+Description: nó sai de forma ordenada quando o LiDAR não responde (sem exit() com o ROS de pé)
+ Sem LiDAR na porta (ou com outra placa no /dev/ldlidar), o nó chamava exit(EXIT_FAILURE) com o
+ rclcpp e o Fast DDS ainda vivos. Sob "ros2 launch" isso termina em falha de segmentação (exit code -11,
+ 3 de 3 vezes no Lyrical); rodando direto, sai com 1. Agora cada saída de erro para o driver quando ele
+ chegou a abrir a porta, desliga o rclcpp e volta do main com EXIT_FAILURE: a mensagem de erro é a
+ mesma e o código de saída é 1 nos dois casos. Também inicializa serial_port_baudrate (era lido sem
+ valor como padrão do parâmetro: comportamento indefinido, o GCC avisava).
+Author: GROS (tools/ros-deb, ADR 0017)
+Forwarded: no
+---
+diff --git a/src/demo.cpp b/src/demo.cpp
+index fe8401d..a543aca 100644
+--- a/src/demo.cpp
++++ b/src/demo.cpp
+@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
+   std::string product_name;
+ 	std::string topic_name;
+ 	std::string port_name;
+-  int serial_port_baudrate;
++  int serial_port_baudrate = 0;
+   ldlidar::LDType type_name;
+   LaserScanSetting setting;
+ 	setting.frame_id = "base_laser";
+@@ -85,7 +85,8 @@ int main(int argc, char **argv) {
+     type_name = ldlidar::LDType::STL_27L;
+   } else {
+     RCLCPP_ERROR(node->get_logger(), "Error, input <product_name> is illegal.");
+-    exit(EXIT_FAILURE);
++    rclcpp::shutdown();
++    return EXIT_FAILURE;
+   }
+ 
+   ldlidarnode->RegisterGetTimestampFunctional(std::bind(&GetSystemTimeStamp)); 
+@@ -96,14 +97,19 @@ int main(int argc, char **argv) {
+     RCLCPP_INFO(node->get_logger(), "ldlidar node start is success");
+   } else {
+     RCLCPP_ERROR(node->get_logger(), "ldlidar node start is fail");
+-    exit(EXIT_FAILURE);
++    delete ldlidarnode;
++    rclcpp::shutdown();
++    return EXIT_FAILURE;
+   }
+ 
+   if (ldlidarnode->WaitLidarCommConnect(3000)) {
+     RCLCPP_INFO(node->get_logger(), "ldlidar communication is normal.");
+   } else {
+     RCLCPP_ERROR(node->get_logger(), "ldlidar communication is abnormal.");
+-    exit(EXIT_FAILURE);
++    ldlidarnode->Stop();
++    delete ldlidarnode;
++    rclcpp::shutdown();
++    return EXIT_FAILURE;
+   }
+ 
+   // create ldlidar data topic and publisher
