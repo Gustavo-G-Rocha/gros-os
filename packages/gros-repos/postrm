@@ -1,0 +1,20 @@
+#!/bin/sh
+set -e
+# Tira os links que o postinst criou em /etc/apt/sources.list.d (um link que sobra quebraria o "apt update").
+case "$1" in
+    remove|purge|abort-install|disappear)
+        for l in /etc/apt/sources.list.d/gros-*.sources; do
+            [ -L "$l" ] || continue
+            case "$(readlink "$l")" in
+                */usr/share/gros/repos/*) rm -f "$l" ;;
+            esac
+        done
+        ;;
+esac
+# no purge vai junto o repositório local e a chave desta máquina (ADR 0018)
+if [ "$1" = purge ]; then
+    rm -rf "${DPKG_ROOT:-}/etc/apt/sources.list.d/gros-local.sources" "${DPKG_ROOT:-}/usr/share/keyrings/gros-local.gpg" \
+        "${DPKG_ROOT:-}/usr/share/gros/apt-local" "${DPKG_ROOT:-}/root/.gnupg/gros-apt"
+fi
+
+exit 0

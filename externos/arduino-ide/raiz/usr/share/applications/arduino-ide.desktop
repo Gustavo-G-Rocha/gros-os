@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Arduino IDE
+GenericName=Arduino IDE
+GenericName[pt_BR]=Ambiente de programação para Arduino
+Comment=Write, compile and upload sketches to Arduino, ESP32 and compatible boards
+Comment[pt_BR]=Escreva, compile e envie programas para Arduino, ESP32 e placas compatíveis
+Exec=arduino-ide %U
+Icon=arduino-ide
+Terminal=false
+Categories=Development;IDE;Electronics;
+MimeType=text/x-arduino;
+Keywords=arduino;esp32;sketch;microcontroller;
+Keywords[pt_BR]=arduino;esp32;sketch;microcontrolador;embarcados;

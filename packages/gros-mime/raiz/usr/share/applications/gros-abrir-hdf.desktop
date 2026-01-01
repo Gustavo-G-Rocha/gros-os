@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=ViTables (só leitura)
+Name[en]=ViTables (read-only)
+Comment=Mostra os dados do HDF5 sem alterar o arquivo
+Comment[en]=Shows HDF5 data without changing the file
+Exec=/usr/lib/gros/mime/acao hdf %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=vitables
+Terminal=false
+NoDisplay=true
+Categories=Science;DataVisualization;
+MimeType=application/x-hdf;

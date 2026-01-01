@@ -1,0 +1,15 @@
+#!/bin/bash
+# Gancho do build (tools/build-deb.sh chama: bash montar <dir-do-pacote> <raiz-do-repo>). Não é empacotado.
+# Copia o servidor do repositório (agent/mcp/) para /usr/lib/gros/mcp/ — sem __pycache__.
+set -euo pipefail
+d="$1"; raiz="$2"
+dest="$d/usr/lib/gros/mcp"
+install -d "$dest"
+install -m 0755 "$raiz/agent/mcp/gros-mcp" "$dest/gros-mcp"
+install -m 0755 "$raiz/agent/mcp/registrar" "$dest/registrar"
+install -m 0755 "$raiz/agent/mcp/voltar" "$dest/voltar"
+( cd "$raiz/agent/mcp" && find gros_mcp -name '*.py' -type f | sort ) | while read -r f; do
+    install -D -m 0644 "$raiz/agent/mcp/$f" "$dest/$f"
+done
+install -d "$d/usr/share/doc/gros-mcp"
+gzip -9n < "$raiz/docs/gros-mcp.md" > "$d/usr/share/doc/gros-mcp/ferramentas.md.gz"
