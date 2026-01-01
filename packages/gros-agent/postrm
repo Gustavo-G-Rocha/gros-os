@@ -1,0 +1,42 @@
+#!/bin/sh
+set -e
+
+R="${DPKG_ROOT:-}"
+case "$1" in
+    abort-install)
+        # o preinst já tinha devolvido o arquivo, mas o pacote não entrou: volta para onde estava (ver prerm)
+        base="$R/etc/claude-code/managed-settings.d/10-gros-base.json"
+        if [ -f "$base" ]; then
+            install -d -m 0755 "$R/var/lib/gros/agent"
+            mv -f "$base" "$R/var/lib/gros/agent/10-gros-base.json"
+        fi
+        ;;
+    purge)
+        rm -f "$R/var/lib/gros/agent/10-gros-base.json"
+        rm -f "$R"/etc/gros/agent.level "$R"/etc/gros/agent.disabled "$R"/etc/gros/sudo-intermediario
+        rm -f "$R"/etc/sudoers.d/gros-agent
+        rm -f "$R"/var/lib/gros/agent/nivel-aviso "$R"/var/lib/gros/agent/nivel-pela-imagem "$R"/var/lib/gros/agent/remoto-de-fabrica
+        # o que o preset ligou na instalação nova (ver postinst); o "off" de cada conta fica na pasta dela
+        rm -f "$R"/etc/systemd/user/default.target.wants/gros-remote.service "$R"/etc/systemd/user/default.target.wants/gros-remote.path
+        rm -f "$R"/etc/claude-code/managed-settings.d/20-gros-nivel.json
+        rmdir "$R"/etc/claude-code/managed-settings.d "$R"/etc/claude-code 2>/dev/null || true
+        # relatórios das rotinas saem; /var/log/gros/agent/registro (registro de auditoria) fica, de propósito.
+        rm -rf "$R"/var/lib/gros/rotinas
+        ;;
+esac
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    # devolve o bwrap ao que o Ubuntu traz (ver postinst); arquivo que não é o nosso fica
+    extra="$R/etc/apparmor.d/local/bwrap-userns-restrict"
+    if [ -f "$extra" ] && grep -q '^# GROS (ADR 0020)' "$extra"; then
+        rm -f "$extra"
+        rmdir "$R/etc/apparmor.d/local" "$R/etc/apparmor.d" 2>/dev/null || true
+        if [ -z "$R" ] && [ -e /etc/apparmor.d/bwrap-userns-restrict ] && aa-enabled --quiet 2>/dev/null; then
+            apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict || true
+        fi
+    fi
+    if [ -z "$R" ] && [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+    fi
+fi
+
+exit 0

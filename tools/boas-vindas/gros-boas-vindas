@@ -1,0 +1,92 @@
+#!/usr/bin/python3 -I
+"""gros-boas-vindas — assistente de primeiro boot do GROS e boas-vindas da sessão ao vivo (plano mestre, Fase 6).
+
+  gros-boas-vindas                     abre o assistente (na sessão ao vivo: a tela "Instalar / Experimentar")
+  gros-boas-vindas --autostart         o que o login chama: abre só se este usuário ainda não passou por ele
+  gros-boas-vindas --capturar DIR      salva uma PNG de cada tela, nos dois temas (use QT_QPA_PLATFORM=offscreen)
+
+Opções de teste: --ao-vivo / --instalado forçam o modo; --tema escuro|claro; --passo N abre num passo.
+"""
+import argparse
+import os
+import sys
+
+# sem __pycache__ ao lado dos módulos instalados (rodado como root, sobraria no purge do pacote)
+sys.dont_write_bytecode = True
+AQUI = os.path.dirname(os.path.realpath(__file__))
+for _d in (AQUI, "/usr/lib/gros/boas-vindas"):          # repositório primeiro; depois o instalado
+    if os.path.isdir(os.path.join(_d, "boasvindas")):
+        sys.path.insert(0, _d)
+        break
+
+from boasvindas import logica, textos  # noqa: E402
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="gros-boas-vindas", description=textos.TITULO_JANELA)
+    ap.add_argument("--autostart", action="store_true", help="modo do login: sai sem nada se já rodou")
+    modo = ap.add_mutually_exclusive_group()
+    modo.add_argument("--ao-vivo", action="store_true", help="força a tela da sessão ao vivo")
+    modo.add_argument("--instalado", action="store_true", help="força o assistente (ignora o casper)")
+    ap.add_argument("--tema", choices=["escuro", "claro", "ambos"])
+    ap.add_argument("--passo", type=int, default=0, help="abre direto no passo N (1-8)")
+    ap.add_argument("--capturar", metavar="DIR", help="salva PNGs de todas as telas e sai")
+    a = ap.parse_args(argv)
+
+    if a.capturar:
+        try:
+            from boasvindas import janela
+        except ImportError:
+            print(f"gros-boas-vindas: {textos.ERRO_SEM_QT}", file=sys.stderr)
+            return 1
+        temas = ("escuro", "claro") if a.tema in (None, "ambos") else (a.tema,)
+        for p in janela.capturar(a.capturar, temas):
+            print(f"capturado: {p} ({p.stat().st_size // 1024} KB)")
+        return 0
+
+    if a.ao_vivo:
+        oque = "ao-vivo"
+    elif a.instalado:
+        oque = "assistente"
+    elif a.autostart:
+        oque = logica.deve_abrir_no_login()
+        if oque is None:
+            return 0                  # já passou pelo assistente: o login segue sem carregar o Qt
+    else:
+        from boasvindas import ambiente
+        oque = "ao-vivo" if ambiente.ao_vivo() else "assistente"
+
+    if os.geteuid() == 0:
+        print(f"gros-boas-vindas: {textos.ERRO_ROOT}", file=sys.stderr)
+        return 1
+    try:
+        from PyQt6.QtWidgets import QApplication
+
+        from boasvindas import janela
+    except ImportError:
+        print(f"gros-boas-vindas: {textos.ERRO_SEM_QT}", file=sys.stderr)
+        if a.autostart and oque == "assistente":
+            logica.avisar_nivel(logica.situacao_atual())      # sem janela, o dono ainda fica sabendo do nível
+        return 1
+
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("gros-boas-vindas")
+    app.setApplicationDisplayName(textos.TITULO_JANELA)
+    app.setDesktopFileName("gros-boas-vindas")
+    from boasvindas import tema
+    modo_tema = a.tema if a.tema in ("escuro", "claro") else tema.modo_atual()
+    janela.aplicar_tema(app, modo_tema)
+    if oque == "ao-vivo":
+        w = janela.AoVivo(app, modo_tema=modo_tema)
+    else:
+        w = janela.Assistente(app, modo_tema=modo_tema)
+        if 1 <= a.passo <= 8:
+            w.ir(a.passo)
+    if a.tema not in ("escuro", "claro"):
+        janela.SegueOTema(w)
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,11 @@
+Package: gros-vscode
+Architecture: all
+Section: devel
+Priority: optional
+Depends: python3 (>= 3.10)
+Suggests: code
+Description: GROS — extensões do VS Code para o que o GROS programa
+ Lista de extensões do Visual Studio Code (C/C++, Python, ROS 2, PlatformIO,
+ C#, Java, Elixir, Angular, ESLint e contêineres) e a tarefa que as instala uma
+ vez em cada conta, da loja oficial, alguns minutos depois do primeiro login.
+ Sem rede, tenta de novo mais tarde. Extensão que a pessoa remove não volta.

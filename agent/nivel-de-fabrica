@@ -1,0 +1,210 @@
+#!/usr/bin/python3 -I
+"""Nível de fábrica do agente (decisão 2B do dono, 22/12/2026): a instalação nova nasce no 3, com o piso conferido antes.
+
+  nivel-de-fabrica             instalação nova: liga o 3. Só age se ninguém escolheu um nível ainda
+  nivel-de-fabrica --manter    atualização: fica o nível guardado; o 2 e o 3 caem para o 1 se faltar uma trava
+  nivel-de-fabrica --conferir  só confere as travas e sai 1 com a lista do que falta (o definir-nivel chama)
+
+Roda como root: postinst do gros-agent e último passo do instalador da ISO. A imagem da ISO fica no 1, com uma marca que
+só o root escreve; é essa marca que deixa o instalador subir o nível no disco. Sem ela, com um nível já escolhido, nada
+aqui sobe a autonomia. Faltou trava: nível 1 e um aviso no `gros agent status`, no widget e nas Boas-vindas.
+"""
+import json
+import os
+import subprocess
+import sys
+
+AQUI = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, AQUI)
+import ganchos  # noqa: E402
+
+RAIZ = ganchos.ajuste("GROS_RAIZ", "/")                       # o resto só vale em teste, como em todo o agente
+VAR = ganchos.ajuste("GROS_VAR_AGENTE", "/var/lib/gros/agent")
+MARCA_DA_IMAGEM = os.path.join(VAR, "nivel-pela-imagem")
+AVISO = os.path.join(VAR, "nivel-aviso")
+NIVEL = os.path.join(ganchos.ETC, "agent.level")
+DONO_DOS_ARQUIVOS = 0 if ganchos.PRODUCAO else os.getuid()
+
+HOOKS = "/usr/lib/gros/agent/hooks/"
+# (evento, hook, tem de bloquear se falhar)
+OBRIGATORIOS = (("PreToolUse", "portao-de-risco", True), ("PreToolUse", "quarentena", True),
+                ("PermissionRequest", "aprovacao-na-tela", True), ("ConfigChange", "vigia-config", True),
+                ("PostToolUse", "auditoria", False), ("PostToolUseFailure", "auditoria", False))
+
+
+def na_raiz(caminho: str) -> str:
+    return os.path.join(RAIZ, caminho.lstrip("/"))
+
+
+def intocavel(caminho: str, ate: str = "/") -> bool:
+    """Existe, é do root e ninguém mais escreve nele nem nas pastas acima, até `ate`."""
+    real, raiz = os.path.realpath(na_raiz(caminho)), os.path.realpath(na_raiz(ate))
+    try:
+        while True:
+            st = os.stat(real)
+            if st.st_uid != DONO_DOS_ARQUIVOS or st.st_mode & 0o022:
+                return False
+            if real in (raiz, "/"):
+                return True
+            real = os.path.dirname(real)
+    except OSError:
+        return False
+
+
+def programa(caminho: str) -> bool:
+    return intocavel(caminho) and os.path.isfile(na_raiz(caminho)) and os.access(na_raiz(caminho), os.X_OK)
+
+
+def conferir() -> list:
+    """O que falta das travas; lista vazia = piso no lugar."""
+    faltas, registrados = [], set()
+    pasta = "/etc/claude-code/managed-settings.d"
+    try:
+        nomes = sorted(n for n in os.listdir(na_raiz(pasta)) if n.endswith(".json"))
+    except OSError:
+        nomes = []
+    arquivos = [f"{pasta}/{n}" for n in nomes]
+    if os.path.exists(na_raiz("/etc/claude-code/managed-settings.json")):
+        arquivos.append("/etc/claude-code/managed-settings.json")
+    for arq in arquivos:
+        if not intocavel(arq):
+            faltas.append(f"{arq} pode ser mudado por quem não é o root")
+        try:
+            with open(na_raiz(arq), encoding="utf-8") as f:
+                regras = json.load(f)
+            if regras.get("disableAllHooks"):
+                faltas.append(f"{arq} desliga os hooks")
+            for evento, grupos in (regras.get("hooks") or {}).items():
+                for g in grupos:
+                    if g.get("matcher") in (None, "", "*"):       # com filtro, o hook deixaria ferramenta passar
+                        registrados |= {(evento, h.get("command"), h.get("onFailure") == "block") for h in g.get("hooks") or []}
+        except (OSError, ValueError, AttributeError, TypeError):
+            faltas.append(f"{arq} não é uma configuração válida")
+    for evento, nome, bloqueia in OBRIGATORIOS:
+        if not {(evento, HOOKS + nome, b) for b in {True, bloqueia}} & registrados:
+            faltas.append(f"o hook {nome} não está ligado em {evento}")
+        if not programa(HOOKS + nome):
+            faltas.append(f"o programa {HOOKS}{nome} falta ou pode ser mudado")
+
+    politica = "/usr/share/polkit-1/actions/org.gros.agente.policy"
+    try:
+        with open(na_raiz(politica), encoding="utf-8") as f:
+            texto = f.read()
+    except OSError:
+        texto = ""
+    if not (intocavel(politica) and 'id="org.gros.agente.parar"' in texto and ">/usr/lib/gros/agent/parar<" in texto
+            and programa("/usr/lib/gros/agent/parar")):
+        faltas.append("o botão de emergência (polkit) não está no lugar")
+
+    soquete = "gros-registro.socket"
+    ligado = any(os.path.lexists(na_raiz(f"{p}/systemd/system/sockets.target.wants/{soquete}")) for p in ("/usr/lib", "/etc"))
+    mascarado = os.path.realpath(na_raiz(f"/etc/systemd/system/{soquete}")) == "/dev/null"
+    if not (ligado and not mascarado and os.path.isfile(na_raiz(f"/usr/lib/systemd/system/{soquete}"))
+            and programa("/usr/lib/gros/agent/registrar") and intocavel("/var/log/gros/agent/registro", "/var/log/gros")):   # o /var/log é do grupo syslog
+        faltas.append("a auditoria (gros-registro.socket) não está no lugar")
+    return list(dict.fromkeys(faltas))
+
+
+def provar_portao() -> str:
+    """O portão, já no nível 3, nega o que é sempre negado e deixa ler? "" = sim. Ele só classifica: nada é executado."""
+    for comando, quer in (("rm -rf /", "deny"), ("ls /", "allow")):
+        pedido = {"session_id": "nivel-de-fabrica", "cwd": "/", "hook_event_name": "PreToolUse", "tool_name": "Bash",
+                  "permission_mode": "bypassPermissions", "tool_input": {"command": comando}}
+        try:
+            r = subprocess.run([na_raiz(HOOKS + "portao-de-risco")], input=json.dumps(pedido), capture_output=True, text=True,
+                               timeout=60)
+            veio = json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"]
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
+            veio = type(e).__name__
+        if veio != quer:
+            return f"o portão de risco respondeu {veio} a '{comando}', e o certo é {quer}"
+    return ""
+
+
+def definir(n: int) -> bool:
+    r = subprocess.run([ganchos.ajudante("definir-nivel"), str(n)], capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        print(r.stderr.strip()[-1000:], file=sys.stderr)
+    return r.returncode == 0
+
+
+def apagar(caminho: str) -> None:
+    try:
+        os.remove(caminho)
+    except FileNotFoundError:
+        pass
+
+
+def ficar_no_1(motivo: str) -> int:
+    definir(1)                                                # se até isto falhar, ele mesmo deixa no 0
+    texto = f"{motivo}. O agente ficou no nível {ganchos.nivel_da_maquina()}. Para tentar de novo: gros agent level 3"
+    os.makedirs(VAR, exist_ok=True)
+    with open(AVISO, "w", encoding="utf-8") as f:
+        f.write(texto + "\n")
+    os.chmod(AVISO, 0o644)
+    print(f"gros-agent: ATENÇÃO: {texto}", file=sys.stderr)
+    return 1
+
+
+def ao_vivo() -> bool:
+    """A imagem da ISO e a sessão ao vivo. Não olha o /proc/cmdline: o instalador roda o disco novo debaixo dele."""
+    return any(os.path.exists(na_raiz(p)) for p in ("/etc/casper.conf", "/usr/share/initramfs-tools/scripts/casper"))
+
+
+def de_fabrica() -> int:
+    if os.path.exists(NIVEL) and not os.path.exists(MARCA_DA_IMAGEM):
+        print(f"nível {ganchos.nivel_da_maquina()} já escolhido nesta máquina: nada a fazer")
+        return 0
+    if ao_vivo():
+        # usuário e senha da sessão ao vivo são públicos: cada ação do agente espera um clique
+        if not os.path.exists(NIVEL) and not definir(1):
+            return 1
+        os.makedirs(VAR, exist_ok=True)
+        with open(MARCA_DA_IMAGEM, "w", encoding="utf-8"):
+            pass
+        print("imagem ao vivo: nível 1; o instalador liga o 3 no disco")
+        return 0
+    apagar(MARCA_DA_IMAGEM)                                   # a tentativa é uma só: depois, quem sobe é o dono
+    faltas = conferir()
+    if faltas:
+        return ficar_no_1("o nível 3, o de fábrica, não foi ligado porque falta uma trava: " + "; ".join(faltas))
+    if not definir(3):
+        return ficar_no_1("o nível 3, o de fábrica, não foi ligado porque o definir-nivel falhou")
+    problema = provar_portao()
+    if problema:
+        return ficar_no_1("o nível 3, o de fábrica, não foi ligado: " + problema)
+    print("nível de autonomia do agente: 3 (de fábrica)")
+    return 0
+
+
+def manter() -> int:
+    if not os.path.exists(NIVEL):
+        return 0 if definir(1) else 1                         # sem saber o que o dono tinha escolhido, o mais baixo que funciona
+    n = ganchos.nivel_da_maquina()
+    if n >= 2:
+        faltas = conferir()
+        if faltas:
+            return ficar_no_1(f"o nível {n} baixou na atualização porque falta uma trava: " + "; ".join(faltas))
+    if n >= 1 and not os.path.exists(os.path.join(ganchos.ajuste("GROS_ETC_CLAUDE", "/etc/claude-code"),
+                                                  "managed-settings.d/20-gros-nivel.json")):
+        return 0 if definir(n) else 1                         # a remoção do pacote leva o modo e o sudo; a volta os devolve
+    return 0
+
+
+def main(args: list) -> int:
+    if args == ["--conferir"]:
+        faltas = conferir()
+        print("\n".join(faltas), end="\n" if faltas else "", file=sys.stderr)
+        return 1 if faltas else 0
+    if args not in ([], ["--manter"]):
+        print("uso: nivel-de-fabrica [--manter | --conferir]", file=sys.stderr)
+        return 2
+    if ganchos.PRODUCAO and os.geteuid() != 0:
+        print("nivel-de-fabrica: precisa de root", file=sys.stderr)
+        return 1
+    return manter() if args else de_fabrica()
+
+
+if __name__ == "__main__":
+    ganchos.fixar_path()
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,13 @@
+# GROS (ADR 0029): sobe o Remote Control assim que o dono entra na conta do Claude, sem reiniciar nem sair da sessão.
+# PathChanged, e não PathExists: este dispararia sem parar enquanto o servidor não pudesse ficar de pé.
+[Unit]
+Description=GROS — espera o login do Claude para subir o Remote Control
+ConditionUser=!@system
+ConditionKernelCommandLine=!boot=casper
+
+[Path]
+PathChanged=%h/.claude/.credentials.json
+Unit=gros-remote.service
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,43 @@
+# GROS (plano 5.8; ADR 0029): o servidor do Remote Control (comandar o Claude desta máquina pelo celular).
+# Ligada de fábrica (user-preset/50-gros-remote.preset), por usuário. Sem o login do Claude não sobe, e o gros-remote.path a
+# chama quando ele aparece. Para desligar de vez: gros agent remote off
+[Unit]
+Description=GROS — Remote Control do Claude
+Documentation=https://code.claude.com/docs/en/remote-control
+ConditionPathExists=!/etc/gros/agent.disabled
+# nem a tela de login e as outras contas de sistema, nem a sessão ao vivo da ISO; quem é o dono, o ExecCondition confere
+ConditionUser=!@system
+ConditionKernelCommandLine=!boot=casper
+# o login grava o arquivo várias vezes seguidas, e cada uma é uma partida: o limite padrão (5 em 10 s) a daria por quebrada
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+# sem login, no nível 0, em emergência ou em conta que não administra o computador não sobe (e o Restart= não insiste)
+ExecCondition=/usr/bin/python3 -I /usr/lib/gros/agent/remoto.py pode-subir
+# a pasta do Operador: a de trabalho, se existir. O mesmo comando está em agent/remoto.py (OPCOES)
+ExecStart=/bin/sh -c 'cd /var/lib/gros/agent/trabalho 2>/dev/null || cd /var/lib/gros/agent; exec /usr/bin/claude remote-control --name "$$1" --spawn=same-dir' gros-remote %H
+# responde à única pergunta que o servidor faz na primeira vez sem ser sobre a pasta: "Enable Remote Control?". Foi o dono
+# quem decidiu ligar de fábrica, e as Boas-vindas dizem isso na tela. Confiar na pasta continua sendo com ele, no gros claude
+StandardInput=data
+StandardInputText=y
+# quem pediu está no celular: o pedido de permissão vai para lá, não para a tela do PC
+Environment=GROS_APROVACAO_NA_TELA=0
+# passam na frente do login por assinatura, e o Remote Control as recusa
+UnsetEnvironment=ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
+# o servidor desiste depois de uns 10 minutos sem rede; "always" religa seja qual for o código de saída
+Restart=always
+RestartSec=60
+# enquanto a pasta do Operador não for confiada, ele sai logo: espaça até 5 min, para não gastar bateria à toa
+RestartSteps=4
+RestartMaxDelaySec=5min
+# cada religada sem rede não é uma falha para o diagnóstico (OnFailure= do gros-.service.d): `gros agent remote` mostra a queda
+RestartMode=direct
+SyslogIdentifier=gros-remote
+# a parada de emergência tem de derrubar tudo em menos de 2 s (portão 4b)
+TimeoutStopSec=1
+# uma compilação que estoure a memória não leva o servidor junto
+OOMPolicy=continue
+
+[Install]
+WantedBy=default.target

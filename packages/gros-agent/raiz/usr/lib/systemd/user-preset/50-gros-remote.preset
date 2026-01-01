@@ -1,0 +1,4 @@
+# GROS (ADR 0029): ligado de fábrica, por decisão do dono (8B, 22/12/2026). O postinst aplica só em instalação nova.
+# Na máquina que atualizou, um "preset-all" até cria os links, mas o serviço não sobe sem a marca (agent/remoto.py, autorizado).
+enable gros-remote.service
+enable gros-remote.path

@@ -1,0 +1,122 @@
+#!/usr/bin/python3 -I
+"""Rotina revisao-da-distro (plano 5.10, 5.11) — roda como root (o /etc/.git e parte do /etc só ele lê).
+Sozinha, 1×/semana, só no perfil max; no pro, quando o dono pede: gros agent run revisao-da-distro.
+
+Só lê e lista o que foi mudado NESTA máquina e valeria levar para o gros-os:
+  * arquivos dos pacotes gros-* diferentes do que o pacote instalou (dpkg --verify);
+  * commits do etckeeper no /etc desde DIAS dias atrás;
+  * regras udev em /etc/udev/rules.d que nenhum pacote trouxe;
+  * pacotes que alguém instalou à mão e continuam instalados (histórico do apt; o que veio na ISO não conta).
+Quem leva é o dono, com o Claude, numa sessão: nada aqui muda arquivo nem usa a rede.
+
+Variáveis para teste: GROS_RAIZ (só do repositório, fora do root: _comum.T).
+"""
+import glob
+import gzip
+import os
+import re
+import sys
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _comum as c  # noqa: E402
+
+ROTINA = "revisao-da-distro"
+DIAS = 30
+MAX_ITENS = 40
+RAIZ = c.T("GROS_RAIZ", "/")
+INGLES = {"LC_ALL": "C.UTF-8"}
+# mudam em toda máquina por natureza: a escolha do dono não é ajuste para a distro
+DA_MAQUINA = {"/etc/gros/agent.level", "/etc/gros/agent.conf", "/etc/gros/cotas.conf"}
+
+
+def na_raiz(p):
+    return os.path.join(RAIZ, p.lstrip("/"))
+
+
+def dos_pacotes():
+    nomes = c.rodar(["dpkg-query", "-W", "-f", "${db:Status-Abbrev} ${Package}\n", "gros-*"], timeout=60).stdout
+    nomes = [l.split()[1] for l in nomes.splitlines() if l.startswith("ii") and len(l.split()) > 1]
+    if not nomes:
+        return []
+    r = c.rodar(["dpkg", "--verify", *nomes], timeout=600, env=INGLES)
+    achados = []
+    for linha in r.stdout.splitlines():              # "??5?????? c /etc/gros/ros.conf" · "missing     /usr/…"
+        m = re.match(r"^(\S+)\s+(?:c\s+)?(/.*)$", linha)
+        if m and m.group(2) not in DA_MAQUINA:
+            achados.append(f"{m.group(2)} ({'sumiu' if m.group(1) == 'missing' else 'mudado'})")
+    return achados
+
+
+def commits_do_etc():
+    if not os.path.isdir(na_raiz("/etc/.git")):
+        return []
+    r = c.rodar(["git", "-C", na_raiz("/etc"), "log", f"--since={DIAS} days ago", "--no-merges", "--format=%h %cs %s",
+                 "-n", str(MAX_ITENS)], timeout=60)
+    # os commits automáticos do etckeeper em volta do apt e do dia não são ajuste de ninguém
+    return [l for l in r.stdout.splitlines() if l.strip()
+            and not re.search(r"daily autocommit|(committing|saving uncommitted) changes in /etc", l)]
+
+
+def regras_udev():
+    achadas = []
+    for arq in sorted(glob.glob(na_raiz("/etc/udev/rules.d/*.rules"))):
+        if os.path.islink(arq):
+            continue
+        nome = "/etc/udev/rules.d/" + os.path.basename(arq)
+        if c.rodar(["dpkg-query", "-S", nome], timeout=30).returncode != 0:
+            achadas.append(nome)
+    return achadas
+
+
+def instalados_a_mao():
+    """Do /var/log/apt/history.log*: o que entrou num apt pedido por alguém (Requested-By), menos o que veio de carona."""
+    pedidos = set()
+    for arq in glob.glob(na_raiz("/var/log/apt/history.log*")):
+        try:
+            with (gzip.open if arq.endswith(".gz") else open)(arq, "rt", encoding="utf-8", errors="replace") as f:
+                blocos = f.read().split("\n\n")
+        except (OSError, EOFError):
+            continue
+        for bloco in blocos:
+            campos = dict(l.split(": ", 1) for l in bloco.splitlines() if ": " in l)
+            if "Requested-By" not in campos:
+                continue
+            for m in re.finditer(r"([^\s,()]+?)(?::\w+)? \(([^)]*)\)", campos.get("Install", "")):
+                if "automatic" not in m.group(2):
+                    pedidos.add(m.group(1))
+    if not pedidos:
+        return []
+    manuais = set(c.rodar(["apt-mark", "showmanual"], timeout=60).stdout.split())
+    return sorted(pedidos & {m.split(":")[0] for m in manuais})
+
+
+PARTES = (("arquivos dos pacotes gros-* mudados aqui", dos_pacotes),
+          (f"commits no /etc nos últimos {DIAS} dias", commits_do_etc),
+          ("regras udev desta máquina", regras_udev),
+          ("pacotes instalados à mão", instalados_a_mao))
+
+
+def rodar(args):
+    dados, linhas, total = {}, [], 0
+    for titulo, funcao in PARTES:
+        try:
+            itens = funcao()
+        except Exception as e:  # noqa: BLE001 — uma parte quebrada não derruba as outras
+            linhas += [f"{titulo.upper()}: não verificado ({type(e).__name__})", ""]
+            continue
+        dados[funcao.__name__] = itens
+        total += len(itens)
+        linhas += [f"{titulo.upper()} ({len(itens)}):"] + [f"  - {x}" for x in itens[:MAX_ITENS]] + \
+            ([f"  … e mais {len(itens) - MAX_ITENS}"] if len(itens) > MAX_ITENS else []) + [""]
+    resumo = f"{total} ajuste(s) desta máquina para olhar" if total else "nenhum ajuste local para levar"
+    texto = (f"GROS — revisão da distro · {datetime.now():%d/%m/%Y %H:%M}\n\n{resumo}\n\n" + "\n".join(linhas)
+             + "\nPara levar um deles ao gros-os, peça ao Claude numa sessão. Nada foi mudado.")
+    rel = c.salvar_relatorio(ROTINA, texto, dados)
+    c.registrar(ROTINA, "info" if total else "ok", resumo, rel, pedir_ia=c.quer_ia(ROTINA, False))
+    print(texto)
+    return 0
+
+
+if __name__ == "__main__":
+    c.principal(ROTINA, rodar)

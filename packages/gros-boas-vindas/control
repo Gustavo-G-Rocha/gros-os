@@ -1,0 +1,17 @@
+Package: gros-boas-vindas
+Architecture: all
+Section: kde
+Priority: optional
+Depends: gros-core (= ${versao}), gros-theme (= ${versao}), python3 (>= 3.10), python3-pyqt6,
+ pkexec, git, konsole | x-terminal-emulator
+Recommends: gros-agent (= ${versao}), polkit-kde-agent-1, fonts-inter, fonts-jetbrains-mono, gh, libnotify-bin
+Suggests: rclone, claude-code
+Description: GROS — assistente de primeiro boot e boas-vindas da sessão ao vivo
+ Assistente de 8 passos que roda uma vez por usuário no primeiro login do
+ GROS (GR OS): tema e perfil da máquina, git e GitHub, conta Claude, nível de
+ autonomia do agente (com a tela de riscos do nível 3), Remote Control e
+ rotinas, rede do ROS 2, backup da pasta pessoal e varredura de hardware.
+ .
+ Na sessão ao vivo da ISO mostra só uma tela curta com "Instalar o GROS" e
+ "Experimentar". Logins (GitHub, Claude) são sempre feitos pelo próprio
+ usuário num terminal; o assistente não vê senha nem token.

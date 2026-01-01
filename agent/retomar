@@ -1,0 +1,32 @@
+#!/bin/sh
+# /usr/lib/gros/agent/retomar — lado do root de 'gros agent start' (ADR 0012).
+# Sempre chamado com 'sudo -k' e listado na regra PASSWD do /etc/sudoers.d/gros-agent (definir-nivel): pede a
+# senha do dono mesmo para quem está no grupo gros-agent. Apaga /etc/gros/agent.disabled, devolve a regra do
+# sudo e o modo do Claude Code do nível atual (a parada tirou o sudo sem senha) e religa os timers de sistema
+# que o dono não mascarou. Se reaplicar o nível falhar, o definir-nivel deixa o agente no nível 0 (desligado).
+# Como root vale sempre /etc/gros; GROS_ETC só vale fora do root (teste).
+set -u
+if [ "$(id -u)" = 0 ]; then
+    ETC_GROS=/etc/gros
+else
+    [ -n "${GROS_ETC:-}" ] || { echo "retomar: precisa de root" >&2; exit 1; }
+    ETC_GROS="$GROS_ETC"
+fi
+rm -f "$ETC_GROS/agent.disabled" || { echo "retomar: não consegui apagar $ETC_GROS/agent.disabled" >&2; exit 1; }
+if [ "$(id -u)" = 0 ] && [ -x /usr/lib/gros/agent/definir-nivel ]; then
+    nivel="$(cat "$ETC_GROS/agent.level" 2>/dev/null || echo 0)"
+    case "$nivel" in 0|1|2|3) ;; *) nivel=0 ;; esac
+    /usr/lib/gros/agent/definir-nivel "$nivel" >/dev/null || \
+        echo "retomar: não consegui reaplicar o nível $nivel; o agente ficou no nível $(cat "$ETC_GROS/agent.level" 2>/dev/null || echo 0) (gros agent level)" >&2
+fi
+if [ "$(id -u)" = 0 ] && command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    # ligada pelo pacote (link em /usr/lib/systemd/system/timers.target.wants) não aparece como "enabled": quem o dono
+    # desligou é a "masked", e só ela fica de fora. Rotina nova entra sozinha
+    for t in $(systemctl list-unit-files --no-legend --plain 'gros-agent-*.timer' 2>/dev/null |
+               awk '$2 !~ /^masked/ { print $1 }'); do
+        systemctl start "$t" || true
+    done
+fi
+logger -t gros-agent -p user.notice "agente retomado: agent.disabled apagado (uid ${SUDO_UID:-$(id -u)})" 2>/dev/null || true
+echo "agente retomado"
+exit 0

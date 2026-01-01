@@ -1,0 +1,219 @@
+{
+  "formato": 1,
+  "gros": "0.1.0",
+  "data": "2026-12-22T18:37:07-03:00",
+  "maquina": {
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "threads": 2,
+    "ram_total_mb": 3905,
+    "avx": true,
+    "avx2": true,
+    "fma": true,
+    "virtualizacao": "kvm",
+    "render_dri": [],
+    "kernel": "7.0.0-56-generic"
+  },
+  "cenario": {
+    "robo": "tb3",
+    "mundo": "/usr/share/gros/ros/perfis/lite/gz/tb3_sandbox_lite.sdf.xacro",
+    "nivel": 2,
+    "perfil": "lite",
+    "controlador": "RPP",
+    "params": "/usr/share/gros/ros/perfis/lite/nav2_params.yaml",
+    "render": "software",
+    "render_origem": "gpu.env",
+    "mapa": "/usr/share/gros/ros/perfis/lite/mapas/tb3_sandbox_010.yaml",
+    "composicao": true,
+    "intra_processo": true,
+    "metas": [
+      [
+        0.5,
+        1.8
+      ],
+      [
+        1.8,
+        0.5
+      ],
+      [
+        0.6,
+        -1.7
+      ],
+      [
+        -2.0,
+        -0.5
+      ]
+    ],
+    "duracao_s": 60.0,
+    "avisos": [],
+    "rmw": "rmw_fastrtps_cpp",
+    "sessao": "plasma wayland",
+    "edicao": "lite",
+    "modo": "normal",
+    "perfil_boot": "normal"
+  },
+  "resultados": {
+    "ram_ociosa_mb": 1261,
+    "carga_antes": 1.42,
+    "ram_sistema_media_mb": 1797,
+    "ram_sistema_pico_mb": 1819,
+    "swap_pico_mb": 0.0,
+    "zram_pico_mb": 0.0,
+    "carga_media_durante": 2.72,
+    "total": {
+      "cpu_medio_pct": 66.7,
+      "cpu_pico_pct": 71.0,
+      "cpu_medio_pct_da_maquina": 33.3,
+      "rss_pico_mb": 849.1,
+      "pss_medio_mb": 622.9,
+      "pss_pico_mb": 624.5,
+      "amostras": 59,
+      "cpu_por_segundo_simulado_pct": 66.7
+    },
+    "processos": {
+      "gz sim (servidor)": {
+        "pids": 1,
+        "cpu_medio_pct": 19.8,
+        "cpu_pico_pct": 21.5,
+        "rss_medio_mb": 434.7,
+        "rss_pico_mb": 434.7,
+        "pss_medio_mb": 312.1
+      },
+      "component_container [nav2_container]": {
+        "pids": 1,
+        "cpu_medio_pct": 38.2,
+        "cpu_pico_pct": 40.3,
+        "rss_medio_mb": 202.6,
+        "rss_pico_mb": 204.3,
+        "pss_medio_mb": 175.0
+      },
+      "ros2 launch": {
+        "pids": 1,
+        "cpu_medio_pct": 0.2,
+        "cpu_pico_pct": 3.0,
+        "rss_medio_mb": 101.2,
+        "rss_pico_mb": 101.2,
+        "pss_medio_mb": 72.6
+      },
+      "parameter_bridge": {
+        "pids": 1,
+        "cpu_medio_pct": 6.6,
+        "cpu_pico_pct": 7.9,
+        "rss_medio_mb": 64.9,
+        "rss_pico_mb": 64.9,
+        "pss_medio_mb": 40.1
+      },
+      "robot_state_publisher [robot_state_publisher]": {
+        "pids": 1,
+        "cpu_medio_pct": 1.9,
+        "cpu_pico_pct": 3.9,
+        "rss_medio_mb": 44.0,
+        "rss_pico_mb": 44.0,
+        "pss_medio_mb": 23.0
+      }
+    },
+    "fator_tempo_real": 1.0,
+    "fator_tempo_real_relogio": {
+      "parede_s": 59.8,
+      "sim_s": 59.8,
+      "amostras": 120
+    },
+    "ciclos_perdidos": {
+      "contagem": 0,
+      "frequencia_controlador_hz": 10.0,
+      "segundos_navegando": 60.1,
+      "por_minuto": 0.0,
+      "taxa_pct": 0.0
+    },
+    "tempo_ate_nav2_ativo_s": 8.98,
+    "tempo_ate_primeira_meta_aceita_s": 8.99,
+    "metas": {
+      "tentadas": 5,
+      "alcancadas": 5,
+      "falhas": 0,
+      "taxa_sucesso": 1.0,
+      "tempo_medio_s": 10.84,
+      "lista": [
+        {
+          "n": 1,
+          "x": 0.5,
+          "y": 1.8,
+          "resultado": "CHEGOU",
+          "aceita_s": 8.99,
+          "duracao_s": 10.62
+        },
+        {
+          "n": 2,
+          "x": 1.8,
+          "y": 0.5,
+          "resultado": "CHEGOU",
+          "aceita_s": 19.61,
+          "duracao_s": 6.62
+        },
+        {
+          "n": 3,
+          "x": 0.6,
+          "y": -1.7,
+          "resultado": "CHEGOU",
+          "aceita_s": 26.24,
+          "duracao_s": 12.82
+        },
+        {
+          "n": 4,
+          "x": -2.0,
+          "y": -0.5,
+          "resultado": "CHEGOU",
+          "aceita_s": 39.05,
+          "duracao_s": 10.71
+        },
+        {
+          "n": 5,
+          "x": 0.5,
+          "y": 1.8,
+          "resultado": "CHEGOU",
+          "aceita_s": 49.77,
+          "duracao_s": 13.42
+        },
+        {
+          "n": 6,
+          "x": 1.8,
+          "y": 0.5,
+          "resultado": "INTERROMPIDA",
+          "aceita_s": 63.19,
+          "duracao_s": 5.89
+        }
+      ]
+    },
+    "disco": {
+      "raiz_usado_gb": 7.2,
+      "raiz_livre_gb": 55.2,
+      "logs_desta_medida_mb": 0.1
+    },
+    "zram": {
+      "ativo": true,
+      "dispositivos": [
+        {
+          "dispositivo": "zram0",
+          "tamanho_mb": 1952,
+          "dados_mb": 0.0,
+          "comprimido_mb": 0.0,
+          "memoria_usada_mb": 0.0
+        }
+      ]
+    },
+    "boot": {
+      "systemd_analyze": "Startup finished in 2.191s (kernel) + 4.461s (userspace) = 6.653s graphical.target reached after 4.407s in userspace.",
+      "firmware_s": null,
+      "carregador_s": null,
+      "kernel_s": 2.191,
+      "initrd_s": null,
+      "usuario_s": 4.461,
+      "total_s": 6.653,
+      "ate_o_alvo_s": 4.407,
+      "ate_o_plasma_s": null
+    },
+    "processos_que_morreram": [],
+    "erro": null
+  },
+  "nota": "VM inst",
+  "logs": "/home/teste/.local/state/gros/bench/20261222-183542"
+}

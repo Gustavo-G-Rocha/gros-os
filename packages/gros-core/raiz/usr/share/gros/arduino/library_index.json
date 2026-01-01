@@ -1,0 +1,134 @@
+{
+ "libraries": [
+  {
+   "name": "RadioLib",
+   "version": "7.8.1",
+   "author": "Jan Gromes <gromes.jan@gmail.com>",
+   "maintainer": "Jan Gromes <gromes.jan@gmail.com>",
+   "sentence": "Universal wireless communication library",
+   "paragraph": "User-friendly library for sub-GHz radio modules (SX1278, RF69, CC1101, SX1268, LR1110, LR2021 and many others), as well as ham radio digital modes (RTTY, SSTV, AX.25 etc.) and other protocols (Pagers, LoRaWAN, ADS-B).",
+   "website": "https://github.com/jgromes/RadioLib",
+   "category": "Communication",
+   "architectures": [
+    "*"
+   ],
+   "types": [
+    "Contributed"
+   ],
+   "repository": "https://github.com/jgromes/RadioLib.git",
+   "providesIncludes": [
+    "RadioLib.h"
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/jgromes/RadioLib-7.8.1.zip",
+   "archiveFileName": "RadioLib-7.8.1.zip",
+   "size": 5532693,
+   "checksum": "SHA-256:8c2315391264fecec670958df36e815866d571a650c8546879f586bf91a93203"
+  },
+  {
+   "name": "Heltec ESP32 Dev-Boards",
+   "version": "2.1.6",
+   "author": "Heltec Automation",
+   "maintainer": "HelTec <support@heltec.cn>",
+   "sentence": "Library for Heltec ESP32 (or ESP32+LoRa) based boards",
+   "paragraph": "Includes: WiFi Kit 32, WiFi LoRa 32, Wireless Stick Lite, Wireless Shell, Vision Master, HT-CT62, Wireless tracker,wireless paper, HT-VME213, HT-VME290, HT-VMT190 see more on http://heltec.cn",
+   "website": "https://github.com/HelTecAutomation/Heltec_ESP32.git",
+   "category": "Device Control",
+   "architectures": [
+    "esp32"
+   ],
+   "types": [
+    "Contributed"
+   ],
+   "repository": "https://github.com/HelTecAutomation/Heltec_ESP32.git",
+   "providesIncludes": [
+    "heltec.h"
+   ],
+   "dependencies": [
+    {
+     "name": "Adafruit GFX Library"
+    },
+    {
+     "name": "Adafruit BusIO"
+    },
+    {
+     "name": "heltec-eink-modules"
+    }
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/HelTecAutomation/Heltec_ESP32_Dev_Boards-2.1.6.zip",
+   "archiveFileName": "Heltec_ESP32_Dev_Boards-2.1.6.zip",
+   "size": 4066992,
+   "checksum": "SHA-256:42c422819fe423c91e39f12c175c5d7dc29af48a328fd42d36489518575e0e1b"
+  },
+  {
+   "name": "Adafruit GFX Library",
+   "version": "2.0.1",
+   "author": "Adafruit",
+   "maintainer": "Adafruit <info@adafruit.com>",
+   "sentence": "Adafruit GFX graphics core library, this is the 'core' class that all our other graphics libraries derive from.",
+   "paragraph": "Install this library in addition to the display library for your hardware.",
+   "website": "https://github.com/adafruit/Adafruit-GFX-Library",
+   "category": "Display",
+   "architectures": [
+    "*"
+   ],
+   "types": [
+    "Contributed"
+   ],
+   "repository": "https://github.com/adafruit/Adafruit-GFX-Library.git",
+   "dependencies": [
+    {
+     "name": "Adafruit BusIO"
+    }
+   ],
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_GFX_Library-2.0.1.zip",
+   "archiveFileName": "Adafruit_GFX_Library-2.0.1.zip",
+   "size": 427648,
+   "checksum": "SHA-256:335081ecf86f2c47b7f931c06480ebb0ef20e72e22722c8f255613eefa1f1ad2"
+  },
+  {
+   "name": "Adafruit BusIO",
+   "version": "1.17.4",
+   "author": "Adafruit",
+   "maintainer": "Adafruit <info@adafruit.com>",
+   "sentence": "This is a library for abstracting away UART, I2C and SPI interfacing",
+   "paragraph": "This is a library for abstracting away UART, I2C and SPI interfacing",
+   "website": "https://github.com/adafruit/Adafruit_BusIO",
+   "category": "Signal Input/Output",
+   "architectures": [
+    "*"
+   ],
+   "types": [
+    "Contributed"
+   ],
+   "repository": "https://github.com/adafruit/Adafruit_BusIO.git",
+   "url": "https://downloads.arduino.cc/libraries/github.com/adafruit/Adafruit_BusIO-1.17.4.zip",
+   "archiveFileName": "Adafruit_BusIO-1.17.4.zip",
+   "size": 31084,
+   "checksum": "SHA-256:c7bab1b6c6eee64b50964c8e149b795719a01f1d9dfcdcef170b35daa696349b"
+  },
+  {
+   "name": "heltec-eink-modules",
+   "version": "4.6.0",
+   "author": "Todd Herbert",
+   "maintainer": "Todd Herbert",
+   "sentence": "Third party graphics library for Heltec E-Ink modules.",
+   "paragraph": "AdafruitGFX for Vision Master, Wireless Paper, and SPI displays.",
+   "website": "https://github.com/todd-herbert/heltec-eink-modules",
+   "category": "Display",
+   "architectures": [
+    "avr",
+    "esp32",
+    "esp8266",
+    "samd"
+   ],
+   "types": [
+    "Contributed"
+   ],
+   "repository": "https://github.com/todd-herbert/heltec-eink-modules.git",
+   "url": "https://downloads.arduino.cc/libraries/github.com/todd-herbert/heltec_eink_modules-4.6.0.zip",
+   "archiveFileName": "heltec_eink_modules-4.6.0.zip",
+   "size": 21732540,
+   "checksum": "SHA-256:f8efd7115067a91ba31b9783f62dea725af17b2740270939625d75a6f545224f"
+  }
+ ]
+}
