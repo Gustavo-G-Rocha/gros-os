@@ -1,0 +1,87 @@
+# make fumaca-fornecedores (tests/fumaca-fornecedores.sh) na forja, 22/12/2026, commit e5c5bf0 — ADR 0007. Saída: 0 (46 ok, 0 falha).
+>> base: Ubuntu 26.04 LTS · pacote: gros-repos_0.1.0_all.deb
+>> 1. gancho da ISO (etapa repos)
+  ok    GROS_SEM_FORNECEDOR=1: gancho não faz nada
+  ok    gancho repos-10 rodou
+        fontes: claude-code: ligado
+        fontes: claude-desktop: ligado
+        fontes: mozilla: ligado
+        fontes: ros: ligado
+        fontes: vscode: ligado
+        claude-code      Anthropic      ligado
+        claude-desktop   Anthropic      ligado
+        mozilla          Mozilla        ligado
+        ros              Open Robotics  ligado
+        vscode           Microsoft      ligado
+  ok    fonte provisória do ROS saiu
+  ok    os 5 repositórios ligados
+  ok    fontes verificar
+  ok    apt update limpo (sem W:/E:/N:)
+>> 2. candidatos do catálogo
+  ok    todo pacote de fornecedor do catálogo tem candidato do fornecedor certo
+        candidatos dos pacotes de fornecedor (47 no catálogo):
+          ok      claude-code            2.1.352-1                    claude-code (prioridade 500)
+          ok      claude-desktop         19.39161.7                   claude-desktop (prioridade 500)
+          ok      code                   1.151.1-1797643246           vscode (prioridade 500)
+          ok      firefox                162.0.2~build1               mozilla (prioridade 1000)
+          ok      ros-dev-tools          1.0.3                        ros (prioridade 500)
+          => 47/47 com candidato do fornecedor certo
+          => os 47 juntos se resolvem (apt-get -s): 2314 pacotes a instalar sobre a base
+        FORNECEDORES: tudo certo
+  ok    firefox: candidato da Mozilla
+  ok    firefox do Ubuntu (snap) com -1
+  ok    mozillavpn (não pedido) sem candidato
+  ok    claude-code: candidato da Anthropic
+  ok    claude-desktop: candidato da Anthropic
+  ok    code: candidato da Microsoft
+  ok    ros-dev-tools: candidato do ROS
+  ok    ros-lyrical-desktop: candidato do ROS
+>> 3. instalação de verdade
+  ok    firefox + claude-code instalados
+        firefox:     Mozilla Firefox 162.0.2  [162.0.2~build1]
+        claude-code: 2.1.352 (Claude Code)  [2.1.352-1]
+  ok    firefox --version responde
+  ok    claude --version responde
+  ok    firefox instalado é o da Mozilla
+  ok    snapd continua fora
+>> 4. convivência
+  ok    VS Code instalado (1.151.1-1797643246)
+  ok    VS Code não gravou vscode.sources/.list
+  ok    apt update limpo com o VS Code
+  ok    Claude Desktop instalado (19.39161.7)
+  ok    Claude Desktop não gravou claude-desktop.list
+  ok    nem o 50claude-desktop do unattended
+  ok    apt update limpo com o Claude Desktop
+  ok    purge de code e claude-desktop: links do GROS intactos
+  ok    purge de code e claude-desktop: chaves do GROS intactas
+  ok    apt update limpo depois do purge
+  ok    ros2-apt-source (oficial do ROS) instalado
+  ok    ros2-apt-source pôs o ros2.sources
+  ok    gatilho: o do GROS saiu da frente do ROS
+  ok    apt update limpo com o ros2-apt-source
+  ok    ros-dev-tools segue com candidato do ROS
+  ok    gatilho: sem ele, o do GROS volta
+  ok    apt update limpo de novo
+fontes: mozilla: fora (já configurado em /etc/apt/sources.list.d/mozilla.list)
+  ok    fonte manual da Mozilla: a do GROS sai
+  ok    apt update limpo com a fonte manual
+  ok    firefox continua vindo da Mozilla
+>> 5. remoção e reinstalação
+  ok    purge tira os links do GROS
+  ok    purge tira chaves e preferências
+  ok    apt update limpo sem o gros-repos
+  ok    reinstalado por 'apt install ./gros-repos.deb'
+  ok    com a Mozilla manual: 4 ligados, Mozilla fora
+  ok    apt update limpo
+        claude-code      Anthropic      ligado
+                         https://downloads.claude.ai/claude-code/apt/stable stable · chave ok
+        claude-desktop   Anthropic      ligado
+                         https://downloads.claude.ai/claude-desktop/apt/stable stable · chave ok
+        mozilla          Mozilla        fora: já configurado em /etc/apt/sources.list.d/mozilla.list
+                         https://packages.mozilla.org/apt mozilla · chave ok
+        ros              Open Robotics  ligado
+                         http://packages.ros.org/ros2/ubuntu resolute · chave ok
+        vscode           Microsoft      ligado
+                         https://packages.microsoft.com/repos/code stable · chave ok
+
+FORNECEDORES: tudo certo

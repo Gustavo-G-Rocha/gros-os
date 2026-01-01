@@ -1,0 +1,2 @@
+# GROS (ADR 0029): sem regra, o systemd HABILITA a unidade num `preset` ou `preset-all`. O Remote Control só o dono liga.
+disable gros-remote.service

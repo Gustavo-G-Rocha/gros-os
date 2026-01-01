@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Tira as entradas extras do menu do GRUB (o /etc/grub.d/12_gros fica até o purge, mas sem o
+# /usr/lib/gros/hw/grub-extras ele não gera nada).
+case "$1" in
+    remove|purge)
+        if [ -d /run/systemd/system ] && [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+            update-grub >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+exit 0

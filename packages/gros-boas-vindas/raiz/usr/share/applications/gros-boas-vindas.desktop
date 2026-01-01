@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=GROS Welcome
+Name[pt_BR]=Boas-vindas do GROS
+GenericName=First-run assistant
+GenericName[pt_BR]=Assistente de primeiro uso
+Comment=Theme, git, Claude account, agent autonomy, ROS 2 network, backup and hardware
+Comment[pt_BR]=Tema, git, conta Claude, autonomia do agente, rede do ROS 2, backup e hardware
+Exec=/usr/bin/gros-boas-vindas
+Icon=start-here-kde
+Terminal=false
+StartupNotify=true
+Categories=Qt;KDE;Settings;
+Keywords=welcome;first run;gros;claude;ros;
+Keywords[pt_BR]=boas-vindas;primeiro uso;gros;claude;ros;autonomia;
