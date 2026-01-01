@@ -1,0 +1,259 @@
+#!/usr/bin/python3 -I
+"""Hook PostToolUse / PostToolUseFailure do GROS — `auditoria` (plano 5.6 e 5.12, ADR 0012).
+
+Entrada (docs oficiais): session_id, cwd, permission_mode, hook_event_name, tool_name, tool_input,
+tool_use_id, e: tool_response (PostToolUse; numa chamada que falhou é o texto do erro) ou
+error + is_interrupt (PostToolUseFailure). Em subagente chegam também agent_id e agent_type.
+Saída: nada, ou {"hookSpecificOutput": {"hookEventName": <evento>, "additionalContext": "..."}}.
+Estes eventos não bloqueiam (a ferramenta já rodou).
+
+Faz, nesta ordem:
+  1. uma linha no journal para TODA chamada (journalctl -t gros-agent);
+  2. um registro em mudancas.jsonl para o que muda o sistema (classe sistema/sensível/piso),
+     para escrita de arquivo (Edit/Write…), para ferramenta gros-mcp que não é de leitura e para o comando que
+     muda a conta do usuário (muda_a_conta: tema, chaves do KDE, serviços e programas dele), com escopo=usuario;
+     o motivo é o que o Claude disse (a descrição do Bash) e a regra é o porquê da classe, do classificador;
+  3. commit no etckeeper se o /etc ficou com mudança não registrada (sudo -n: nos níveis 2-3 passa;
+     no 1 fica para o commit diário do próprio etckeeper, e o registro diz isso).
+O gros-mcp já grava a mudança dele (com motivo, snapshot e resumo) e devolve o id: aqui ela só é completada com a
+sessão, nunca repetida (ADR 0011, item 6). Resposta que não diz nem o id nem "nada mudou" ganha a linha daqui.
+Nunca grava conteúdo de arquivo nem saída de comando; o que parece credencial é trocado por ***.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()                      # antes de qualquer programa: nada de ~/.local/bin (ADR 0012, "Junção")
+import registro  # noqa: E402
+
+ESTADO = ganchos.ESTADO                   # GROS_ESTADO só vale em teste (ganchos.ajuste)
+ETC_GIT = ganchos.ajuste("GROS_ETC_GIT", "/etc/.git")
+ETCKEEPER = ganchos.ajuste("GROS_ETCKEEPER", "etckeeper")     # achado pelo PATH fixo (ganchos.fixar_path)
+SUDO = ganchos.ajuste("GROS_SUDO", "/usr/bin/sudo")
+ESCRITA = registro.EDICAO
+MUDA = ("sistema", "sensivel", "piso", "negado")
+# o que o gros-mcp põe no começo do JSON (sucesso) ou no fim do texto (erro); ver _carimbo em gros_mcp/servidor.py
+RE_REGISTRO_JSON = re.compile(r'\s*\{\s*"registro"\s*:\s*(?:null|"ag-([0-9a-f]{12})")\s*[,}]')
+RE_REGISTRO_ERRO = re.compile(r"\[(?:registro ag-([0-9a-f]{12})|nada mudou)\]\s*$")
+
+
+# o que muda a conta do usuário e não o sistema: (programa, opção obrigatória, ações). None = qualquer ação
+DA_CONTA = (
+    ("kwriteconfig[56]|plasma-apply-[a-z]+", None, None),
+    ("flatpak", "--user", "install uninstall remove update override mask pin remote-add remote-delete remote-modify"),
+    ("systemctl", "--user", "start stop restart reload try-restart enable disable reenable mask unmask edit revert "
+                            "set-property set-environment unset-environment kill"),
+    ("pipx", None, "install uninstall upgrade upgrade-all reinstall reinstall-all inject uninject install-all uninstall-all"),
+    ("uv", None, "tool install|tool uninstall|tool upgrade"),
+    ("gros", None, "theme dark|theme light|theme auto"),
+    ("xdg-mime", None, "default"), ("xdg-settings|gsettings", None, "set"),
+)
+SO_CONSULTA = ("--help", "-h", "--version", "--list", "--list-schemes", "--list-themes")
+RE_ANTES = re.compile(r"(env|nohup|setsid|time|timeout|\d+[smhd]?|command|exec|then|do|else|if|!|\{|[A-Za-z_]\w*=.*)")
+
+
+def muda_a_conta(comando):
+    """O comando do Bash tem alguma parte que muda a conta do usuário? Só decide se entra no histórico: não é trava."""
+    lex = shlex.shlex(comando.replace("\n", " ; "), posix=True, punctuation_chars=True)
+    lex.whitespace_split, lex.commenters = True, ""
+    try:
+        palavras = list(lex)
+    except ValueError:                                  # aspas sem par: o bash também não rodaria
+        return False
+    partes = [[]]
+    for p in palavras:
+        if p and not p.strip(";|&()"):
+            partes.append([])
+        elif partes[-1] or not RE_ANTES.fullmatch(p):
+            partes[-1].append(p)
+    for prog, *args in filter(None, partes):
+        nome, livres = os.path.basename(prog), [a for a in args if not a.startswith("-")]
+        for programas, opcao, acoes in DA_CONTA:
+            if not re.fullmatch(programas, nome) or opcao and opcao not in args or any(a in SO_CONSULTA for a in args):
+                continue
+            if acoes is None or livres and (" ".join(livres[:2]) in acoes.split("|") if "|" in acoes else livres[0] in acoes.split()):
+                return True
+    return False
+
+
+def ler_script(caminho):
+    try:
+        if not os.path.isfile(caminho) or os.path.getsize(caminho) > 256 * 1024:
+            return None
+        with open(caminho, encoding="utf-8", errors="strict") as f:
+            return f.read()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def classe_de(ferramenta, entrada, cwd):
+    try:
+        from classificar import Ctx, classificar
+        return classificar(ferramenta, entrada, Ctx(home=os.path.expanduser("~"), cwd=cwd, ler=ler_script))
+    except Exception as e:  # noqa: BLE001
+        return "piso", f"não classificado ({type(e).__name__})"
+
+
+def falhou(dados):
+    if dados.get("hook_event_name") == "PostToolUseFailure":
+        return True, str(dados.get("error") or "falhou").splitlines()[0][:200]
+    resp = dados.get("tool_response")
+    if isinstance(resp, str) and not str(dados.get("tool_name", "")).startswith("mcp__"):
+        return True, (resp.splitlines() or ["falhou"])[0][:200]
+    if isinstance(resp, dict) and resp.get("interrupted"):
+        return True, "interrompido"
+    return False, None
+
+
+def resposta_do_gros_mcp(dados):
+    """Registro (dict) que o servidor já gravou, "nada" se ele diz que nada mudou, None se não deu para saber.
+    O id é conferido no registro: a palavra da resposta não basta para deixar de anotar."""
+    resp = dados.get("tool_response")
+    partes = [dados.get("error"), resp]
+    if isinstance(resp, dict):
+        partes += [resp.get("structuredContent"), resp.get("content")]
+    textos = []
+    for p in partes:
+        for x in p if isinstance(p, list) else [p]:
+            if isinstance(x, dict) and "registro" in x:
+                x = json.dumps({"registro": x["registro"]})
+            elif isinstance(x, dict):
+                x = x.get("text")
+            if isinstance(x, str):
+                textos.append(x)
+    for t in textos:
+        m = RE_REGISTRO_JSON.match(t) or RE_REGISTRO_ERRO.search(t)
+        if m and not m.group(1):
+            return "nada"
+        if m:
+            return next((r for r in reversed(registro.ler(sistema=False, giros=1)) if r.get("id") == m.group(1)), None)
+    return None
+
+
+def snapshot_recente():
+    try:
+        caminho = os.path.join(ESTADO, "ultimo-snapshot.json")
+        if time.time() - os.path.getmtime(caminho) > 600:
+            return None
+        with open(caminho, encoding="utf-8") as f:
+            n = json.load(f).get("numero")
+        return int(n) if n is not None else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def etckeeper(*args, timeout=25):
+    base = ETCKEEPER.split()
+    prefixo = [] if os.geteuid() == 0 else [SUDO, "-n"]
+    return subprocess.run(prefixo + base + list(args), capture_output=True, text=True, timeout=timeout)
+
+
+def commit_etc(mensagem):
+    """Devolve (hash | None, situação)."""
+    if not os.path.isdir(ETC_GIT) or not shutil.which(ETCKEEPER.split()[0]):
+        return None, "sem etckeeper"
+    try:
+        r = etckeeper("unclean")
+        if r.returncode != 0:
+            if "password" in (r.stderr or "").lower() or "senha" in (r.stderr or "").lower() or "sudo" in (r.stderr or "").lower():
+                return None, "pendente: sem sudo sem senha (o commit diário do etckeeper registra)"
+            return None, "sem mudança no /etc"
+        r = etckeeper("commit", mensagem)
+        if r.returncode != 0:
+            return None, "commit falhou: " + ((r.stderr or r.stdout).strip().splitlines() or ["?"])[0][:120]
+        h = etckeeper("vcs", "rev-parse", "--short", "HEAD", timeout=10)
+        return (h.stdout.strip() or None), "commit feito"
+    except (OSError, subprocess.SubprocessError) as e:
+        return None, f"commit não rodou ({type(e).__name__})"
+
+
+def contar(evento, rid):
+    """Diz ao Claude o id da mudança e termina."""
+    ganchos.sair({"hookSpecificOutput": {
+        "hookEventName": evento,
+        "additionalContext": f"GROS: mudança registrada como ag-{rid} (ver: gros changes show ag-{rid}; "
+                             f"desfazer: gros changes undo ag-{rid}, com confirmação do dono)."}})
+
+
+def main():
+    dados = ganchos.ler_entrada()
+    evento = dados.get("hook_event_name") or "PostToolUse"
+    ferramenta = str(dados.get("tool_name") or "?")
+    entrada = dados.get("tool_input") if isinstance(dados.get("tool_input"), dict) else {}
+    cwd = os.path.realpath(dados.get("cwd") or os.getcwd())
+    # corpo de arquivo passado a uma ferramenta do gros-mcp: só o tamanho
+    vista = {k: f"({len(v)} caracteres)" if isinstance(v, str) and "\n" in v else v for k, v in entrada.items()} \
+        if ferramenta.startswith("mcp__gros__") else entrada
+    alvo = registro.redigir(ganchos.alvo_de(ferramenta, vista), 500)
+    classe, motivo = classe_de(ferramenta, entrada, cwd)
+    ruim, erro = falhou(dados)
+    agente = dados.get("agent_type") or "principal"
+    sessao = dados.get("session_id")
+    rotina = ganchos.em_rotina() or None
+
+    registro.journal(f"{'FALHOU ' if ruim else ''}{ferramenta}: {alvo}", 5 if ruim else 6,
+                     evento=evento, ferramenta=ferramenta, classe=classe, sessao=sessao, agente=agente,
+                     tool_use_id=dados.get("tool_use_id"), cwd=cwd, erro=erro, rotina=rotina)
+
+    da_conta = ferramenta == "Bash" and classe == "outro" and muda_a_conta(str(entrada.get("command") or ""))
+    muda = da_conta or classe in MUDA or ferramenta in ESCRITA or (
+        ferramenta.startswith("mcp__gros__") and classe != "leitura")
+    if not muda:
+        ganchos.sair()
+
+    if ferramenta.startswith("mcp__gros__"):
+        ja = resposta_do_gros_mcp(dados)
+        if ja == "nada":
+            ganchos.sair()
+        if ja:
+            if sessao and ja.get("sessao") != sessao:       # o servidor não sabe a sessão; o hook `resumo` precisa dela
+                registro.anotar({"tipo": "aviso", "origem": "auditoria", "completa": ja["id"], "sessao": sessao,
+                                 "agente": agente, "cwd": cwd, "modo": dados.get("permission_mode"),
+                                 "resumo": f"sessão de ag-{ja['id']}"})
+            if ja.get("tipo") == "mudanca":
+                contar(evento, ja["id"])
+            ganchos.sair()
+
+    dito = entrada.get("description") if ferramenta == "Bash" else entrada.get("motivo") if ferramenta.startswith("mcp__") else None
+    dito = dito if isinstance(dito, str) and dito.strip() else None
+    reg = {"tipo": "mudanca", "origem": "rotina" if rotina else "agente", "rotina": rotina,
+           "ferramenta": ferramenta, "alvo": alvo, "classe": classe, "motivo": dito or motivo,
+           "regra": motivo if dito else None, "escopo": "usuario" if da_conta else None,
+           "resultado": "falhou" if ruim else "ok", "erro": erro, "sessao": sessao, "agente": agente,
+           "cwd": cwd, "modo": dados.get("permission_mode"), "snapshot_antes": None if da_conta else snapshot_recente(),
+           "resumo": registro.redigir(f"{ferramenta} {alvo}", 160)}
+    if ferramenta in ESCRITA and entrada.get("file_path"):
+        reg["arquivos"] = [os.path.abspath(os.path.join(cwd, os.path.expanduser(entrada["file_path"])))]
+    toca_etc = classe in ("sistema", "sensivel", "piso") or any(a.startswith("/etc/") for a in reg.get("arquivos", []))
+    if toca_etc:
+        h, situacao = commit_etc(f"gros-agent: {ferramenta} {alvo[:200]} (sessão {str(sessao)[:8]})")
+        reg["etckeeper"] = h
+        reg["etckeeper_situacao"] = situacao
+    gravado = registro.anotar(reg)
+    rid = gravado.get("id")
+    if not rid:
+        ganchos.sair()
+    contar(evento, rid)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001
+        try:
+            registro.journal(f"auditoria falhou: {type(e).__name__}: {e}", 3)
+        finally:
+            print(f"auditoria: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

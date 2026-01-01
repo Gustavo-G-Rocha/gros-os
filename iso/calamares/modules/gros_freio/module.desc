@@ -1,0 +1,7 @@
+# GROS: freio do dual-boot, primeiro passo da instalação (ADR 0022)
+---
+type: "job"
+name: "gros_freio"
+interface: "python"
+script: "main.py"
+noconfig: true

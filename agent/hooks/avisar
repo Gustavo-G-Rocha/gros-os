@@ -1,0 +1,53 @@
+#!/usr/bin/python3 -I
+"""Hook Notification do GROS — `avisar` (plano 5.6 e 5.8, ADR 0038).
+
+Entrada (docs oficiais): session_id, cwd, hook_event_name="Notification", message, title (opcional), notification_type.
+Saída: nada. O Claude Code está parado esperando o dono, ou voltou sozinho de um limite: vira notificação do desktop.
+Calado em rotina (ninguém na frente da tela) e quando o aprovacao-na-tela acabou de avisar do mesmo pedido.
+"""
+import html
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()                      # antes de qualquer programa: nada de ~/.local/bin (ADR 0012, "Junção")
+
+# o resto (auth_success, elicitation_complete…) não pede nada ao dono; tipo que ainda não existe também fica de fora
+TITULOS = {
+    "permission_prompt": "O Claude espera a sua permissão",
+    "idle_prompt": "O Claude espera a sua resposta",
+    "agent_needs_input": "O Claude espera a sua resposta",
+    "elicitation_dialog": "Um serviço ligado ao Claude pede uma informação",
+    "elicitation_url_dialog": "Um serviço ligado ao Claude pede para abrir uma página",
+    "auth_storage_failure": "O Claude não conseguiu guardar o login",
+    "quota_auto_resume_fired": "O limite do plano voltou e o Claude continuou",
+    "quota_auto_resume_stale": "O limite do plano voltou: aperte Enter no Claude para continuar",
+    "quota_auto_resume_disabled": "O Claude parou de esperar o limite do plano",
+}
+
+
+def main():
+    dados = ganchos.ler_entrada()
+    tipo = str(dados.get("notification_type") or "")
+    if tipo not in TITULOS or ganchos.em_rotina():
+        ganchos.sair()
+    if tipo == "permission_prompt" and ganchos.avisado_ha_pouco(dados.get("session_id")):
+        ganchos.sair()
+    pasta = os.path.basename(str(dados.get("cwd") or "").rstrip("/"))
+    corpo = str(dados.get("message") or "")[:300] + (f"\nPasta: {pasta}" if pasta else "")
+    ganchos.notificar(TITULOS[tipo], html.escape(corpo.strip()), "normal", "dialog-question")
+    ganchos.sair()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001
+        print(f"avisar: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,32 @@
+# tools/checar-fornecedores.py na forja, num chroot limpo com o gros-repos, 22/12/2026, commit e5c5bf0 — ADR 0007
+chaves dos repositórios de fornecedor:
+  claude-code      ok     31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE (sem validade)
+  claude-desktop   ok     31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE (sem validade)
+  mozilla          ok     35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3 (sem validade)
+  ros              ok     C1CF6E31E6BADE8868B172B4F42ED6FBAB17C654 (vence 01/06/2030)
+  vscode           ok     BC528686B50D79E339D3721CEB3E94ADBE1229CF (sem validade)
+Flathub (15 IDs do catálogo):
+  ok      com.github.reds.LogisimEvolution       Logisim-evolution
+  ok      com.heroicgameslauncher.hgl            Heroic
+  ok      com.jgraph.drawio.desktop              draw.io
+  ok      com.orcaslicer.OrcaSlicer              OrcaSlicer
+  ok      com.usebottles.bottles                 Bottles
+  ok      io.dbeaver.DBeaverCommunity            DBeaver Community
+  ok      io.github.ra3xdh.qucs_s                Qucs-S
+  ok      net.werwolv.ImHex                      ImHex
+  ok      org.freecad.FreeCAD                    FreeCAD
+  ok      org.ghidra_sre.Ghidra                  Ghidra
+  ok      org.jamovi.jamovi                      jamovi
+  ok      org.jaspstats.JASP                     JASP
+  ok      org.mozilla.thunderbird                Thunderbird
+  ok      org.zotero.Zotero                      Zotero
+  ok      re.rizin.cutter                        Cutter
+candidatos dos pacotes de fornecedor (47 no catálogo):
+  ok      claude-code            2.1.352-1                    claude-code (prioridade 500)
+  ok      claude-desktop         19.39161.7                   claude-desktop (prioridade 500)
+  ok      code                   1.151.1-1797643246           vscode (prioridade 500)
+  ok      firefox                162.0.2~build1               mozilla (prioridade 1000)
+  ok      ros-dev-tools          1.0.3                        ros (prioridade 500)
+  => 47/47 com candidato do fornecedor certo
+  => os 47 juntos se resolvem (apt-get -s): 2314 pacotes a instalar sobre a base
+FORNECEDORES: tudo certo

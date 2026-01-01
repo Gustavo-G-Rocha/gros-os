@@ -1,0 +1,14 @@
+# GROS — Claude Desktop (Anthropic, beta no Linux). Entregue pelo pacote gros-repos (ADR 0007); não edite
+# aqui. Com este arquivo presente, o claude-desktop não grava o próprio claude-desktop.list.
+X-Repolib-Name: Claude Desktop (Anthropic)
+Types: deb
+URIs: https://downloads.claude.ai/claude-desktop/apt/stable
+Suites: stable
+Components: main
+Architectures-Remove: i386 armhf
+Signed-By: /usr/share/keyrings/gros-anthropic.asc
+X-Gros-Fornecedor: Anthropic
+X-Gros-Impressao: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+X-Gros-Chave-Url: https://downloads.claude.ai/claude-desktop/key.asc
+X-Gros-Documentacao: https://code.claude.com/docs/en/desktop-linux.md
+X-Gros-Pacotes: claude-desktop

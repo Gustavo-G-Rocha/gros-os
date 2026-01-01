@@ -1,0 +1,12 @@
+#!/bin/bash
+# Sessão de login "GROS Sim" (plano mestre 7.2; ADR 0010): só KWin + Konsole + RViz, sem painel,
+# para máquina de 4 GB. O SDDM chama este arquivo (usr/share/wayland-sessions/gros-sim.desktop).
+# Fechar o Konsole encerra a sessão. O log fica em ~/.local/share/sddm/wayland-session.log.
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=KDE          # estilo, cores e diálogos do Plasma nos apps Qt
+export XDG_SESSION_DESKTOP=gros-sim
+export KDE_SESSION_VERSION=6
+export GROS_SESSAO=sim
+AQUI="$(dirname "$(readlink -f "$0")")"
+echo "gros-sim: iniciando KWin $(date '+%F %T')" >&2
+exec kwin_wayland --xwayland --exit-with-session="$AQUI/conteudo"

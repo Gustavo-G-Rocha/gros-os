@@ -1,0 +1,6 @@
+# DuckDB: binário oficial do fornecedor, reempacotado sem recompilar e sem "strip" (ADR 0016).
+
+# Layout do GROS para binário de fornecedor: /opt/gros-extras/<pacote> (como o ROS em /opt/ros).
+duckdb: dir-or-file-in-opt
+# O binário vem do fornecedor com símbolos; não mexemos nele.
+duckdb: unstripped-binary-or-object

@@ -1,0 +1,3 @@
+# Motivos de pulo aceitos na CI (GROS_PULOS_ACEITOS, tests/rodar.py). Pulo com outro motivo reprova o job "testes".
+# Uma linha por motivo (basta um trecho dele), com o porquê em cima. Se o motivo é ferramenta que falta, o certo quase
+# sempre é pôr o pacote em tools/ci-dependencias.sh, não a linha aqui.

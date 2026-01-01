@@ -1,0 +1,6 @@
+#!/bin/sh
+# /usr/lib/gros/agent/bin/sudo — PROTÓTIPO, desligado por padrão (achado 2 do STATUS; ADR 0012).
+# Atalho que fica na frente do /usr/bin/sudo no PATH das sessões do agente quando o intermediário está ligado
+# (/etc/gros/sudo-intermediario). Todo "sudo <comando>" vira "sudo -n sudo-portao -- <comando>": o root
+# reclassifica o comando antes de rodar. Fora das sessões do agente, ninguém usa este arquivo.
+exec /usr/bin/sudo -n /usr/lib/gros/agent/sudo-portao "$@"
