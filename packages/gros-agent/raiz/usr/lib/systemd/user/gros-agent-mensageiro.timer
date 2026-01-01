@@ -1,0 +1,11 @@
+[Unit]
+Description=GROS — passa de novo pelos pedidos de IA que esperavam a janela
+ConditionUser=!@system
+
+[Timer]
+OnCalendar=*-*-* 04:40
+RandomizedDelaySec=10min
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

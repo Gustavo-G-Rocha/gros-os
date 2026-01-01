@@ -1,0 +1,12 @@
+#!/usr/bin/python3 -I
+"""ExecCondition= das rotinas: `condicoes <rotina>` sai 0 (pode rodar) ou 1 (pula; o systemd não marca falha).
+Confere parada de emergência, Modo ROS, bateria, a época da rotina, a janela da madrugada e se o PC está em uso
+(ver condicoes() em _comum.py)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _comum  # noqa: E402
+
+if __name__ == "__main__":
+    _comum.condicoes_main()

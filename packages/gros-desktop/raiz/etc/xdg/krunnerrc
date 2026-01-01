@@ -1,0 +1,23 @@
+# GROS — KRunner e busca do menu só com o útil (plano 7.2; ADR 0040). Ligados: programas, Configurações do Sistema,
+# calculadora, unidades, lugares, pastas e endereços, recentes, comando, janelas, sessão e energia.
+# Aqui vai só o que sai: plugin novo (o "claude:" do gros-agent, um que você instalar) segue ligado.
+# Cada um volta em Configurações do Sistema > Busca > KRunner.
+[Plugins]
+baloosearchEnabled=false
+browserhistoryEnabled=false
+browsertabsEnabled=false
+helprunnerEnabled=false
+krunner_appstreamEnabled=false
+krunner_bookmarksrunnerEnabled=false
+krunner_charrunnerEnabled=false
+krunner_colorsEnabled=false
+krunner_dictionaryEnabled=false
+krunner_katesessionsEnabled=false
+krunner_keysEnabled=false
+krunner_killEnabled=false
+krunner_konsoleprofilesEnabled=false
+krunner_kwinEnabled=false
+krunner_plasma-desktopEnabled=false
+krunner_spellcheckEnabled=false
+krunner_webshortcutsEnabled=false
+org.kde.datetimeEnabled=false

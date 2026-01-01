@@ -1,0 +1,8 @@
+#!/bin/bash
+# Gancho de montagem do gros-desktop (tools/build-deb.sh): montar <dir-do-pacote> <raiz-do-repo>
+set -euo pipefail
+d="$1"
+# atalho global Meta+R do Modo ROS: o kglobalacceld do Plasma 6 lê os .desktop de /usr/share/kglobalaccel/
+# (mesmo jeito do Spectacle: link para o arquivo de /usr/share/applications)
+install -d "$d/usr/share/kglobalaccel"
+ln -sf ../applications/gros-modo-ros.desktop "$d/usr/share/kglobalaccel/gros-modo-ros.desktop"

@@ -1,0 +1,16 @@
+#!/bin/sh
+# gros-archive-keyring: tira o link da fonte (sem a chave, a fonte pararia o "apt update").
+set -e
+RAIZ="${DPKG_ROOT:-}"
+FONTE=/usr/share/gros/apt/gros.sources
+LINK=/etc/apt/sources.list.d/gros.sources
+
+case "$1" in
+    remove|purge)
+        if [ -L "$RAIZ$LINK" ] && [ "$(readlink "$RAIZ$LINK")" = "$FONTE" ]; then
+            rm -f "$RAIZ$LINK"
+        fi
+        ;;
+esac
+
+exit 0

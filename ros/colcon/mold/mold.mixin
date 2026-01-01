@@ -1,0 +1,3 @@
+build:
+  mold:
+    cmake-args: ["-DCMAKE_LINKER_TYPE=MOLD"]

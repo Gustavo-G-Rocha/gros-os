@@ -1,0 +1,4 @@
+# GROS não usa snap (ADR 0001): impede que o snapd volte como dependência.
+Package: snapd
+Pin: release *
+Pin-Priority: -10
