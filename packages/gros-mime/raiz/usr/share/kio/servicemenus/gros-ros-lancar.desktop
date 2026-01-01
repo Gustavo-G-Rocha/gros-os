@@ -1,0 +1,15 @@
+# GROS — arquivos de lançamento e parâmetros (plano mestre 8.3): ros2 launch no terminal do ROS.
+[Desktop Entry]
+Type=Service
+MimeType=text/x-ros2-launch-python;application/x-ros2-launch+xml;application/x-ros2-launch+yaml;
+Actions=lancar;
+X-KDE-Submenu=ROS 2
+X-KDE-Priority=TopLevel
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+
+[Desktop Action lancar]
+Name=Lançar no terminal ROS
+Name[en]=Launch in ROS terminal
+Icon=system-run
+Exec=/usr/lib/gros/mime/acao lancar %f

@@ -1,0 +1,25 @@
+# GROS — link fixo para o LiDAR LDROBOT LD06/LD19 (pacote ros-lyrical-ldlidar-stl-ros2, ADR 0017).
+#
+# A placa adaptadora USB que vem com o LD06/LD19 usa um CP2102 (10c4:ea60). Toda porta assim ganha
+# o link /dev/ldlidar — o mesmo nome do scripts/ldlidar.rules da LDROBOT, que é a porta padrão dos
+# launch files do GROS:   ros2 launch ldlidar_stl_ros2 ld06.launch.py
+# Permissão (dialout + usuário da sessão) e o "ModemManager não mexe" vêm do 60-gros-serial.rules;
+# aqui é só o link (a regra da LDROBOT dá MODE 0777, que o GROS não repete).
+#
+# LIMITE: o CP2102 é genérico. O adaptador do RPLIDAR A1/A2 e vários ESP32 DevKit usam o MESMO chip,
+# com o mesmo número de série "0001", e não há como o udev diferenciar. Com mais de um ligado, o link
+# aponta para o último conectado. Para fixar pela porta USB física, peça ao Claude "fixe o /dev/ldlidar nesta porta"
+# (hw_udev_regra, ADR 0035) ou crie /etc/udev/rules.d/99-ldlidar.rules com o ID_PATH do LiDAR, visto em:
+#   udevadm info -q property /dev/ttyUSB0 | grep ID_PATH=
+#   SUBSYSTEM=="tty", ENV{ID_PATH}=="pci-0000:00:14.0-usb-0:2:1.0", SYMLINK+="ldlidar", OPTIONS+="link_priority=100"
+ACTION=="remove", GOTO="gros_lidar_fim"
+SUBSYSTEM!="tty", GOTO="gros_lidar_fim"
+KERNEL!="ttyUSB[0-9]*", GOTO="gros_lidar_fim"
+# Só onde o driver do LiDAR está instalado (decisão nº 25 de docs/DECISOES.md): sem ele o link não serve a ninguém e daria
+# nome de LiDAR a um ESP32. Instalou o driver com o LiDAR já ligado? Tire e ponha o cabo, ou:  sudo udevadm trigger -s tty
+TEST!="/opt/ros/lyrical/share/ldlidar_stl_ros2", GOTO="gros_lidar_fim"
+
+# LDROBOT LD06 / LD19 (e STL-27L) — adaptador CP2102
+ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="ldlidar"
+
+LABEL="gros_lidar_fim"

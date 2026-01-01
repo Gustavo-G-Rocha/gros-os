@@ -1,0 +1,4 @@
+#!/bin/sh
+# Linha de comando do Digital (sem janela): digital-cli test circuito.dig, digital-cli run ...
+# Empacotado pelo GROS (ADR 0016).
+exec java -Djava.awt.headless=true -cp /opt/gros-extras/hneemann-digital/Digital.jar CLI "$@"

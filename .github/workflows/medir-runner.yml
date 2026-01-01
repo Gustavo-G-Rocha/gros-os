@@ -1,0 +1,26 @@
+# Só à mão (Actions → "Medir o runner" → Run workflow): mostra se o runner gratuito tem KVM, quanto disco e quanta
+# memória. É o número que falta para decidir se um dia a ISO ou uma VM cabem na CI (spike S3, ADR 0048).
+name: Medir o runner
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash                                # com pipefail: erro antes de um | não passa calado
+
+jobs:
+  medir:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: KVM, disco e memória
+        run: sudo tools/ci-medir-runner.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Espaço depois da limpeza
+        run: tools/ci-espaco.sh | tee -a "$GITHUB_STEP_SUMMARY"

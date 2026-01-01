@@ -1,0 +1,176 @@
+{
+  "formato": 1,
+  "gros": "?",
+  "data": "2026-11-23T01:20:10-03:00",
+  "maquina": {
+    "cpu": "Intel(R) Core(TM) i5-10400 CPU @ 2.90GHz",
+    "threads": 6,
+    "ram_total_mb": 7935,
+    "avx": false,
+    "avx2": false,
+    "fma": false,
+    "virtualizacao": "oracle",
+    "render_dri": [
+      "/dev/dri/renderD128"
+    ],
+    "kernel": "7.0.0-43-generic"
+  },
+  "cenario": {
+    "robo": "tb3",
+    "mundo": "/opt/ros/lyrical/share/nav2_minimal_tb3_sim/worlds/tb3_sandbox.sdf.xacro",
+    "nivel": 2,
+    "perfil": "padrao",
+    "controlador": "DWB (substituto do MPPI)",
+    "params": "/home/gros/ag-04-sim-bench/ros/perfis/padrao/nav2_params_sem_fma.yaml",
+    "render": "software",
+    "composicao": true,
+    "intra_processo": false,
+    "metas": [
+      [
+        0.5,
+        1.8
+      ],
+      [
+        1.8,
+        0.5
+      ],
+      [
+        0.6,
+        -1.7
+      ],
+      [
+        -2.0,
+        -0.5
+      ]
+    ],
+    "duracao_s": 90.0,
+    "avisos": [
+      "esta CPU não tem AVX/FMA: o MPPI do Nav2 Lyrical cairia com 'instrução ilegal'. Perfil padrão rodando com DWB no lugar do MPPI (ADR 0009)."
+    ]
+  },
+  "resultados": {
+    "ram_ociosa_mb": 2133,
+    "carga_antes": 15.92,
+    "ram_sistema_media_mb": 2645,
+    "ram_sistema_pico_mb": 2801,
+    "swap_pico_mb": 0.0,
+    "carga_media_durante": 20.0,
+    "total": {
+      "cpu_medio_pct": 247.0,
+      "cpu_pico_pct": 372.5,
+      "cpu_medio_pct_da_maquina": 41.2,
+      "rss_pico_mb": 820.8,
+      "pss_medio_mb": 696.1,
+      "pss_pico_mb": 700.1,
+      "amostras": 78,
+      "cpu_por_segundo_simulado_pct": 779.2
+    },
+    "processos": {
+      "gz sim (servidor)": {
+        "pids": 1,
+        "cpu_medio_pct": 57.1,
+        "cpu_pico_pct": 103.4,
+        "rss_medio_mb": 388.5,
+        "rss_pico_mb": 388.5,
+        "pss_medio_mb": 370.7
+      },
+      "component_container [nav2_container]": {
+        "pids": 1,
+        "cpu_medio_pct": 165.2,
+        "cpu_pico_pct": 255.6,
+        "rss_medio_mb": 217.3,
+        "rss_pico_mb": 221.2,
+        "pss_medio_mb": 191.1
+      },
+      "ros2 launch": {
+        "pids": 1,
+        "cpu_medio_pct": 0.7,
+        "cpu_pico_pct": 9.4,
+        "rss_medio_mb": 100.3,
+        "rss_pico_mb": 100.3,
+        "pss_medio_mb": 69.4
+      },
+      "parameter_bridge": {
+        "pids": 1,
+        "cpu_medio_pct": 18.5,
+        "cpu_pico_pct": 44.4,
+        "rss_medio_mb": 65.6,
+        "rss_pico_mb": 65.9,
+        "pss_medio_mb": 41.1
+      },
+      "robot_state_publisher [robot_state_publisher]": {
+        "pids": 1,
+        "cpu_medio_pct": 5.6,
+        "cpu_pico_pct": 18.9,
+        "rss_medio_mb": 44.9,
+        "rss_pico_mb": 44.9,
+        "pss_medio_mb": 23.8
+      }
+    },
+    "fator_tempo_real": 0.317,
+    "fator_tempo_real_relogio": {
+      "parede_s": 89.6,
+      "sim_s": 28.4,
+      "amostras": 172
+    },
+    "ciclos_perdidos": {
+      "contagem": 9,
+      "frequencia_controlador_hz": 20.0,
+      "segundos_navegando": 90.2,
+      "por_minuto": 5.99,
+      "taxa_pct": 0.5
+    },
+    "tempo_ate_nav2_ativo_s": 21.76,
+    "tempo_ate_primeira_meta_aceita_s": 21.79,
+    "metas": {
+      "tentadas": 2,
+      "alcancadas": 2,
+      "falhas": 0,
+      "taxa_sucesso": 1.0,
+      "tempo_medio_s": 22.52,
+      "lista": [
+        {
+          "n": 1,
+          "x": 0.5,
+          "y": 1.8,
+          "resultado": "CHEGOU",
+          "aceita_s": 21.79,
+          "duracao_s": 23.1
+        },
+        {
+          "n": 2,
+          "x": 1.8,
+          "y": 0.5,
+          "resultado": "CHEGOU",
+          "aceita_s": 44.98,
+          "duracao_s": 21.95
+        },
+        {
+          "n": 3,
+          "x": 0.6,
+          "y": -1.7,
+          "resultado": "INTERROMPIDA",
+          "aceita_s": 68.13,
+          "duracao_s": 45.15
+        }
+      ]
+    },
+    "disco": {
+      "raiz_usado_gb": 31.9,
+      "raiz_livre_gb": 161.0,
+      "logs_desta_medida_mb": 0.1
+    },
+    "zram": {
+      "ativo": false,
+      "dispositivos": []
+    },
+    "boot": {
+      "systemd_analyze": "Startup finished in 3.071s (kernel) + 5.720s (initrd) + 1min 46.835s (userspace) = 1min 55.627s graphical.target reached after 17.000s in userspace.",
+      "ate_o_alvo_s": 17.0
+    },
+    "processos_que_morreram": [],
+    "erro": null
+  },
+  "nota": "forja (VirtualBox, 6 vCPU, 8 GB, sem GPU, CPU sem AVX), dividida com outros agentes: é piso, não é o PC A",
+  "logs": "/home/gros/.local/state/gros/bench/20261123-011739"
+}

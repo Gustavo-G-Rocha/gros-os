@@ -1,0 +1,66 @@
+# Serviços que o GROS decide: "instalado não é rodando" (plano 1.3 e 7.1; ADR 0025). Colunas separadas por TAB.
+#   unidade
+#   escopo   sistema | usuario
+#   estado   desligada  não sobe sozinha
+#            soquete    o .service fica desligado e o .socket de mesmo nome, ligado: sobe quando alguém o usa
+#            ligada     sobe sozinha
+#   nome     como ela aparece em `gros svc start <nome>`; "-" = não aparece. Linhas com o mesmo nome andam juntas
+#   motivo
+# Quem lê: `gros svc`, o gancho vivo-20 da ISO e o montar.d do gros-core, que gera daqui os presets do systemd.
+# Toda linha desligada ou soquete do sistema também está no `desligar` ou no `por_soquete` do metapacote que a traz
+# (packages/metapacotes.ini) ou no postinst do gros-desktop: tests/test_servicos.py confere.
+apport.service	sistema	desligada	-	relatório de erro para a Canonical; o GROS não envia
+apport-autoreport.path	sistema	desligada	-	relatório de erro para a Canonical; o GROS não envia
+apport-autoreport.timer	sistema	desligada	-	relatório de erro para a Canonical; o GROS não envia
+apport-forward.socket	sistema	desligada	-	relatório de erro para a Canonical; o GROS não envia
+whoopsie.path	sistema	desligada	-	envio dos relatórios de erro para a Canonical
+whoopsie.service	sistema	desligada	-	envio dos relatórios de erro para a Canonical
+kerneloops.service	sistema	desligada	-	envio de erros do kernel (saiu do Ubuntu 26.04; vale se voltar)
+avahi-daemon.service	sistema	desligada	avahi	anuncia o PC na rede; só para descobrir impressora ou robô .local
+avahi-daemon.socket	sistema	desligada	avahi	acordaria o avahi a cada consulta de nome .local
+cups.service	sistema	soquete	cups	sobe quando algo manda imprimir
+cups.path	sistema	ligada	cups	acorda o CUPS quando há trabalho guardado de antes do desligamento; não deixa processo
+cups-browsed.service	sistema	desligada	-	procura impressora na rede o tempo todo e segura o CUPS ligado
+saned.socket	sistema	desligada	-	escuta a porta 6566 em todas as interfaces; scanner USB não precisa dele
+bluetooth.service	sistema	ligada	bluetooth	sem adaptador o systemd nem o inicia (ADR 0025)
+unattended-upgrades.service	sistema	ligada	-	segura o desligamento enquanto uma correção está sendo instalada
+apt-daily.timer	sistema	ligada	-	baixa as listas; quem decide a hora é a atualizacao-ociosa
+apt-daily-upgrade.timer	sistema	ligada	-	instala só segurança; quem decide a hora é a atualizacao-ociosa
+lttng-sessiond.service	sistema	desligada	-	rastreamento do ROS 2; o `ros2 trace` abre o dele quando precisa
+podman.service	sistema	desligada	-	API do podman; o comando podman e o distrobox não usam
+podman.service	usuario	desligada	-	API do podman; o comando podman e o distrobox não usam
+podman.socket	sistema	desligada	podman	API do podman; o comando podman e o distrobox não usam
+podman.socket	usuario	desligada	-	API do podman; o comando podman e o distrobox não usam
+podman-auto-update.service	sistema	desligada	-	manutenção de contêiner que ninguém criou
+podman-auto-update.service	usuario	desligada	-	manutenção de contêiner que ninguém criou
+podman-auto-update.timer	sistema	desligada	-	manutenção de contêiner que ninguém criou
+podman-auto-update.timer	usuario	desligada	-	manutenção de contêiner que ninguém criou
+podman-restart.service	sistema	desligada	-	manutenção de contêiner que ninguém criou
+podman-restart.service	usuario	desligada	-	manutenção de contêiner que ninguém criou
+podman-clean-transient.service	sistema	desligada	-	manutenção de contêiner que ninguém criou
+podman-clean-transient.service	usuario	desligada	-	manutenção de contêiner que ninguém criou
+netavark-dhcp-proxy.service	sistema	desligada	-	DHCP para contêiner em rede macvlan
+netavark-dhcp-proxy.socket	sistema	desligada	-	DHCP para contêiner em rede macvlan
+docker.socket	sistema	desligada	docker	acordaria o Docker por engano
+docker.service	sistema	desligada	docker	contêineres; usa memória parado
+containerd.service	sistema	desligada	docker	motor do Docker
+ubuntu-fan.service	sistema	desligada	-	rede de contêiner entre máquinas, vem com o Docker
+libvirtd.service	sistema	soquete	libvirt	sobe quando o virt-manager abre e sai sozinho 2 min depois
+virtlogd.service	sistema	soquete	libvirt	registro das VMs; sobe com o libvirtd
+virtlockd.service	sistema	soquete	libvirt	trava de disco das VMs; sobe com o libvirtd
+libvirt-guests.service	sistema	ligada	-	desliga as VMs em ordem quando o PC desliga; não deixa processo
+open-iscsi.service	sistema	desligada	iscsi	disco pela rede (iSCSI)
+iscsid.service	sistema	desligada	iscsi	disco pela rede (iSCSI)
+iscsid.socket	sistema	desligada	iscsi	disco pela rede (iSCSI)
+postgresql.service	sistema	desligada	postgres	banco de dados
+mysql.service	sistema	desligada	mysql	banco de dados
+epmd.socket	sistema	desligada	epmd	Erlang: escuta a 4369 em todas as interfaces; o `erl` abre o dele
+epmd.service	sistema	desligada	epmd	Erlang: escuta a 4369 em todas as interfaces; o `erl` abre o dele
+mosquitto.service	sistema	desligada	mosquitto	servidor MQTT
+mosquitto.service	usuario	desligada	-	servidor MQTT por usuário; o do sistema basta
+pcscd.service	sistema	soquete	pcscd	sobe quando um programa procura o leitor de cartão ou NFC
+iperf3.service	sistema	desligada	-	servidor de medida de rede; use `iperf3 -s`
+gdomap.service	sistema	desligada	-	escuta a rede para programas GNUstep; vem com o unar
+fluidsynth.service	usuario	desligada	-	sintetizador MIDI: carrega os instrumentos na memória a cada login
+jupyter-notebook.service	usuario	desligada	-	servidor do Jupyter; abra com `jupyter lab`
+node-red.service	usuario	desligada	node-red	fluxos de IoT

@@ -1,0 +1,24 @@
+# GROS (ADR 0047): instala as extensões do VS Code uma vez por conta. Quem chama é o .timer. Para rodar de novo já:
+# systemctl --user start gros-vscode-extensoes. O que ela fez: journalctl --user -u gros-vscode-extensoes
+[Unit]
+Description=GROS — extensões do VS Code
+ConditionUser=!@system
+ConditionPathExists=/usr/bin/code
+ConditionKernelCommandLine=!boot=casper
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gros/vscode-extensoes
+Restart=on-failure
+RestartSec=15min
+# sair com 75 é "fica para depois" (internet contada, Modo ROS): sem o direct, cada adiamento contaria como falha e
+# chamaria o diagnóstico (OnFailure= do gros-.service.d). O preço: defeito de verdade do programa só aparece no journal
+RestartMode=direct
+# o prazo é por extensão e fica no programa: em internet lenta a lista toda leva horas
+TimeoutStartSec=infinity
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=idle
+# abrir as extensões enche o cache de disco: sem este limite passou de 2 GB
+MemoryHigh=1G

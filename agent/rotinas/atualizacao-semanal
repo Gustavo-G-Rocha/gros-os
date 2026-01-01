@@ -1,0 +1,205 @@
+#!/usr/bin/python3 -I
+"""Rotina atualizacao-semanal (plano 5.10, 5.14) — roda como root, 1×/semana (quando: _comum.condicoes).
+
+Plano B sem IA (é ele que atualiza, em qualquer perfil):
+  apt update -> há atualização? -> testes de fumaça ANTES -> snapshot pré -> apt upgrade -> snapshot pós
+  -> testes de fumaça DEPOIS -> teste que passava e passou a falhar (conferido 2×) ou upgrade que falhou
+  -> rollback automático (snapper undochange pré..pós) -> testes de novo -> relatório.
+Comparar antes × depois evita rollback por causa de algo que já estava quebrado antes da atualização.
+Sem snapshot (raiz não-btrfs) não instala nada sozinho (princípio 3 do plano): só avisa o que há.
+Usa --with-new-pkgs: sem ele o `apt-get upgrade` nunca instala pacote novo, e o kernel (cada versão é um pacote)
+ficaria retido para sempre. Nada é removido; o que o apt ainda segurar aparece no relatório. Com menos de
+LIVRE_MIN_GB livres não começa. Nunca reinicia a máquina: só diz quando é preciso.
+Sem rede fica "incompleta" (tenta de novo em algumas horas) e só avisa na primeira vez.
+Parada de emergência é conferida entre as etapas; o upgrade em andamento nunca é derrubado no meio.
+
+Testes de fumaça: executáveis em /usr/lib/gros/rotinas/fumaca.d/ (0 = passou, 77 = não se aplica, outro = falhou).
+Variáveis para teste: GROS_APT_CMD, GROS_SNAPPER_CMD, GROS_FUMACA_DIR, GROS_LIVRE_GB (só do repositório, fora do root: _comum.T).
+"""
+import os
+import re
+import shlex
+import shutil
+import sys
+import time
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _comum as c  # noqa: E402
+
+ROTINA = "atualizacao-semanal"
+FUMACA_DIR = c.T("GROS_FUMACA_DIR", os.path.join(os.path.dirname(os.path.realpath(__file__)), "fumaca.d"))
+LIVRE_MIN_GB = 5
+FUMACA_TETO_S = 600        # por teste; o 45-sim-nivel0 sobe uma simulação inteira
+ENV_APT = {"DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_SUSPEND": "1", "APT_LISTCHANGES_FRONTEND": "none"}
+OPC_APT = ["-o", "DPkg::Lock::Timeout=900", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+
+
+def apt():
+    return shlex.split(c.T("GROS_APT_CMD", "/usr/bin/apt-get"))
+
+
+def snapper():
+    return shlex.split(c.T("GROS_SNAPPER_CMD", "/usr/bin/snapper"))
+
+
+def tem_snapper():
+    if c.T("GROS_SNAPPER_CMD"):
+        return True
+    return bool(shutil.which("snapper")) and os.path.exists("/etc/snapper/configs/root")
+
+
+def fumaca():
+    """{nome: 'ok' | 'pulou' | 'falhou'}, mais a saída de quem falhou."""
+    resultado, saidas = {}, {}
+    try:
+        nomes = sorted(n for n in os.listdir(FUMACA_DIR) if not n.startswith(".") and not n.endswith("~"))
+    except OSError:
+        nomes = []
+    for nome in nomes:
+        caminho = os.path.join(FUMACA_DIR, nome)
+        if not os.access(caminho, os.X_OK) or os.path.isdir(caminho):
+            continue
+        r = c.rodar([caminho], timeout=FUMACA_TETO_S)
+        resultado[nome] = "ok" if r.returncode == 0 else "pulou" if r.returncode == 77 else "falhou"
+        if resultado[nome] == "falhou":
+            saidas[nome] = (r.stdout + r.stderr).strip()[-600:]
+    return resultado, saidas
+
+
+def retidos(saida):
+    """Os pacotes que o apt segurou (saída do -s em inglês): os que pedem remover algo e os que a distribuição ainda
+    está soltando aos poucos (phasing)."""
+    nomes, dentro = [], False
+    for linha in saida.splitlines():
+        if re.match(r"(The following packages have been kept back|The following upgrades have been deferred|Not upgrading)", linha):
+            dentro = True
+        elif dentro and linha.startswith(" "):
+            nomes += linha.split()
+        else:
+            dentro = False
+    return sorted(set(nomes))
+
+
+def livre_gb():
+    if c.T("GROS_LIVRE_GB"):
+        return float(c.T("GROS_LIVRE_GB"))
+    return min(shutil.disk_usage(p).free for p in ("/", "/var", "/var/cache") if os.path.isdir(p)) / 2**30
+
+
+def criar_snapshot(tipo, pre=None):
+    args = snapper() + ["-c", "root", "create", "--type", tipo, "--print-number", "--cleanup-algorithm", "number",
+                        "--description", "gros: atualização semanal", "--userdata", "origem=gros-rotina"]
+    if pre is not None:
+        args += ["--pre-number", str(pre)]
+    r = c.rodar(args, timeout=120)
+    linha = (r.stdout.strip().splitlines() or [""])[-1].strip()
+    return int(linha) if r.returncode == 0 and linha.isdigit() else None
+
+
+def terminar(nivel, resumo, linhas, dados, problema, codigo=0, em_dia=False):
+    """em_dia: o sistema ficou atualizado; é a data que o gros doctor confere."""
+    texto = f"GROS — atualização semanal · {datetime.now():%d/%m/%Y %H:%M}\n\nRESULTADO: {resumo}\n\n" + "\n".join(linhas)
+    rel = c.salvar_relatorio(ROTINA, texto, dados)
+    c.registrar(ROTINA, nivel, resumo, rel, pedir_ia=c.quer_ia(ROTINA, problema), **{k: dados.get(k) for k in ("pre", "pos")})
+    if em_dia:
+        c.anotar_execucao(ROTINA, em_dia=time.time())
+    print(texto)
+    return codigo
+
+
+def rodar(args):
+    linhas, dados = [], {}
+    u = c.rodar(apt() + ["-o", "DPkg::Lock::Timeout=900", "update"], timeout=1200, env=ENV_APT)
+    linhas.append(f"apt update: {'ok' if u.returncode == 0 else 'FALHOU'}")
+    if u.returncode != 0:
+        dados["erro_update"] = (u.stdout + u.stderr)[-1500:]
+        repetida = bool(c.execucao(ROTINA).get("falhas"))
+        return terminar("info" if repetida else "aviso", "apt update falhou (sem rede ou repositório fora do ar); nada foi "
+                        f"instalado; tento de novo em {c.ESPERA_H} h", linhas + ["", dados["erro_update"]], dados,
+                        not repetida, codigo=c.INCOMPLETA)
+    s = c.rodar(apt() + ["-s", "-o", "Debug::NoLocking=1", "--with-new-pkgs", "upgrade"], timeout=600,
+                env=dict(ENV_APT, LC_ALL="C"))
+    if s.returncode != 0:                            # sem isto, uma simulação quebrada virava "nada para atualizar"
+        dados["erro_simulacao"] = (s.stdout + s.stderr)[-1500:]
+        return terminar("problema", "o apt não conseguiu calcular a atualização; nada foi instalado",
+                        linhas + ["", dados["erro_simulacao"]], dados, True)
+    pacotes = [l.split()[1] for l in s.stdout.splitlines() if l.startswith("Inst ") and len(l.split()) > 1]
+    dados["pacotes"] = pacotes
+    linhas.append(f"atualizações disponíveis: {len(pacotes)}" + (f" ({', '.join(pacotes[:20])}{' …' if len(pacotes) > 20 else ''})" if pacotes else ""))
+    dados["retidos"] = presos = retidos(s.stdout)
+    nota_retidos = f"; {len(presos)} retido(s) pelo apt" if presos else ""
+    if presos:
+        linhas.append(f"retidos pelo apt (não entram sozinhos): {', '.join(presos)}")
+    if not pacotes:
+        return terminar("ok", "nada para atualizar" + nota_retidos, linhas, dados, False, em_dia=True)
+    if not tem_snapper() and c.conf_rotinas("atualizar_sem_snapshot", "nao").lower() not in ("sim", "yes", "1"):
+        return terminar("aviso", f"{len(pacotes)} atualização(ões) esperando; sem snapshot (raiz não é btrfs) não instalo "
+                        "sozinho. Para instalar: sudo apt upgrade", linhas, dados, True)
+    if c.ganchos.parado():
+        return terminar("info", "parada de emergência acionada: atualização não começou", linhas, dados, False,
+                        codigo=c.INCOMPLETA)
+    livre = livre_gb()
+    linhas.append(f"espaço livre: {livre:.1f} GB")
+    if livre < LIVRE_MIN_GB:
+        return terminar("aviso", f"{len(pacotes)} atualização(ões) esperando, mas só há {livre:.1f} GB livres (preciso de "
+                        f"{LIVRE_MIN_GB}); nada foi instalado. Para liberar: sudo apt clean", linhas, dados, True)
+
+    antes, _ = fumaca()
+    dados["fumaca_antes"] = antes
+    linhas.append("fumaça antes: " + (", ".join(f"{k}={v}" for k, v in antes.items()) or "nenhum teste instalado"))
+    pre = criar_snapshot("pre") if tem_snapper() else None
+    dados["pre"] = pre
+    if tem_snapper() and pre is None:
+        return terminar("aviso", "não consegui criar o snapshot pré: atualização não começou (sem como desfazer)",
+                        linhas, dados, True)
+    if c.ganchos.parado():
+        return terminar("info", "parada de emergência acionada: atualização não começou", linhas, dados, False,
+                        codigo=c.INCOMPLETA)
+    # sem teto: matar o apt-get no meio deixaria o dpkg pela metade (revisão do WP 07). Se travar, a unidade
+    # fica ativa (systemctl status gros-agent-atualizacao-semanal) até alguém olhar.
+    up = c.rodar(apt() + ["-y", *OPC_APT, "--with-new-pkgs", "upgrade"], timeout=None, env=ENV_APT)
+    dados["upgrade_codigo"] = up.returncode
+    cauda = (up.stdout + up.stderr).strip().splitlines()[-40:]
+    linhas += [f"apt upgrade: {'ok' if up.returncode == 0 else 'FALHOU (código %d)' % up.returncode}", ""] + \
+        [f"    {x}" for x in cauda] + [""]
+    pos = criar_snapshot("post", pre) if pre is not None else None
+    dados["pos"] = pos
+
+    depois, saidas = fumaca()
+    # "pulou" depois de "ok" também é regressão: o que o teste conferia sumiu com a atualização
+    regressoes = [t for t, v in depois.items() if v != "ok" and antes.get(t) == "ok"]
+    if regressoes:                                   # confere de novo: teste instável não derruba atualização
+        de_novo, saidas2 = fumaca()
+        regressoes = [t for t in regressoes if de_novo.get(t) != "ok"]
+        saidas.update(saidas2)
+    dados.update({"fumaca_depois": depois, "regressoes": regressoes})
+    linhas.append("fumaça depois: " + (", ".join(f"{k}={v}" for k, v in depois.items()) or "nenhum teste instalado"))
+    for t in regressoes:
+        linhas.append(f"  REGRESSÃO {t}: {saidas.get(t, '')}")
+    reiniciar = os.path.exists("/var/run/reboot-required")
+
+    if up.returncode == 0 and not regressoes:
+        return terminar("ok", f"{len(pacotes)} pacote(s) atualizado(s); testes de fumaça ok" +
+                        nota_retidos + ("; reinicie quando puder" if reiniciar else ""), linhas, dados, False, em_dia=True)
+
+    motivo = "o apt upgrade falhou" if up.returncode != 0 else f"testes que passavam e falharam: {', '.join(regressoes)}"
+    if pre is None or pos is None:
+        return terminar("critico", f"{motivo}, e não há par de snapshots para voltar. Veja o relatório e rode "
+                        "'gros doctor'", linhas, dados, True, codigo=1)
+    linhas.append(f"ROLLBACK: snapper undochange {pre}..{pos}")
+    rb = c.rodar(snapper() + ["-c", "root", "undochange", f"{pre}..{pos}"], timeout=1800)
+    dados["rollback_codigo"] = rb.returncode
+    linhas += [f"    {x}" for x in (rb.stdout + rb.stderr).strip().splitlines()[-20:]]
+    if rb.returncode != 0:
+        return terminar("critico", f"{motivo}; o ROLLBACK FALHOU. Não reinicie antes de ver o relatório; "
+                        f"para tentar de novo: sudo snapper -c root undochange {pre}..{pos}", linhas, dados, True, codigo=1)
+    final, _ = fumaca()
+    dados["fumaca_apos_rollback"] = final
+    linhas.append("fumaça após o rollback: " + (", ".join(f"{k}={v}" for k, v in final.items()) or "-"))
+    return terminar("falhou", f"{motivo}; voltei o sistema ao snapshot {pre} (rollback automático ok). "
+                    "Reinicie para garantir que nada da versão nova ficou carregado.", linhas, dados, True)
+
+
+if __name__ == "__main__":
+    c.principal(ROTINA, rodar)

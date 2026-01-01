@@ -1,0 +1,12 @@
+# GROS: tudo que vai para o Linux é LF, sempre (o repositório também é editado no Windows).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.iso binary
+*.deb binary
+*.vdi binary
+*.vmdk binary
+*.gpg binary
+*.pgm binary
+mime/fixos/** binary
+mime/fixos/LEIA-ME.md text diff merge eol=lf

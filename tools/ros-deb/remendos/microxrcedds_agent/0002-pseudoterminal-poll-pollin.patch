@@ -1,0 +1,21 @@
+Description: transporte "pseudoterminal" do agente passa a receber dados (poll sem POLLIN)
+ O PseudoTerminalAgent abre o pseudo-terminal mas nunca põe POLLIN em poll_fd_.events (o TermiosAgent,
+ do "serial", põe). O poll() só acorda com POLLHUP: o agente não recebe nada e o cliente do outro lado
+ nunca acha o agente. Visto na forja com o exemplo PingAgentSerial do Micro-XRCE-DDS-Client v3.0.1
+ ("no agent available", agente sem nenhum recv_message em -v6). Uma linha. O "serial" (placa de
+ verdade em /dev/ttyUSB*, ESP32 etc.) não muda.
+Author: GROS (tools/ros-deb, ADR 0017)
+Forwarded: no
+---
+diff --git a/src/cpp/transport/serial/PseudoTerminalAgentLinux.cpp b/src/cpp/transport/serial/PseudoTerminalAgentLinux.cpp
+index c96aae7..b926234 100644
+--- a/src/cpp/transport/serial/PseudoTerminalAgentLinux.cpp
++++ b/src/cpp/transport/serial/PseudoTerminalAgentLinux.cpp
+@@ -71,6 +71,7 @@ bool PseudoTerminalAgent::init()
+         cfsetispeed(&attrs, baudrate_);
+         cfsetospeed(&attrs, baudrate_);
+         tcsetattr(poll_fd_.fd, TCSANOW, &attrs);
++        poll_fd_.events = POLLIN;   // as TermiosAgent does; without it poll() never reports incoming data
+         rv = true;
+     }
+     else

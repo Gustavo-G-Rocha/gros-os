@@ -1,0 +1,14 @@
+# GROS (ADR 0047): desligado por padrão. Ligar agora: systemctl --user start node-red. Só atende em 127.0.0.1:1880.
+[Unit]
+Description=Node-RED, em http://127.0.0.1:1880
+Documentation=https://nodered.org/docs/
+
+[Service]
+ExecStart=/usr/bin/node-red --port 1880
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+SyslogIdentifier=node-red
+
+[Install]
+WantedBy=default.target
