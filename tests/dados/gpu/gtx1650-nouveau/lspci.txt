@@ -1,0 +1,19 @@
+00:00.0 Host bridge [0600]: Intel Corporation Comet Lake-S 6c Host Bridge/DRAM Controller [8086:9b53] (rev 03)
+	Subsystem: ASUSTeK Computer Inc. Device [1043:8694]
+	Kernel driver in use: skl_uncore
+	Kernel modules: ie31200_edac
+00:01.0 PCI bridge [0604]: Intel Corporation 6th-10th Gen Core Processor PCIe Controller (x16) [8086:1901] (rev 03)
+	Subsystem: ASUSTeK Computer Inc. Device [1043:8694]
+	Kernel driver in use: pcieport
+00:14.0 USB controller [0c03]: Intel Corporation Comet Lake PCH-V USB Controller [8086:a3af]
+	Subsystem: ASUSTeK Computer Inc. Device [1043:8694]
+	Kernel driver in use: xhci_hcd
+	Kernel modules: xhci_pci
+01:00.0 VGA compatible controller [0300]: NVIDIA Corporation TU117 [GeForce GTX 1650] [10de:1f82] (rev a1)
+	Subsystem: ASUSTeK Computer Inc. Device [1043:8774]
+	Kernel driver in use: nouveau
+	Kernel modules: nvidiafb, nouveau, nvidia_drm, nvidia
+01:00.1 Audio device [0403]: NVIDIA Corporation Device [10de:10fa] (rev a1)
+	Subsystem: ASUSTeK Computer Inc. Device [1043:8774]
+	Kernel driver in use: snd_hda_intel
+	Kernel modules: snd_hda_intel

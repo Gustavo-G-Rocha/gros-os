@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=CAD proprietário: peça em STEP
+Name[en]=Proprietary CAD: ask for STEP
+Comment=Explica por que o arquivo não abre e o que pedir a quem enviou
+Comment[en]=Explains why the file does not open and what to ask the sender for
+Exec=/usr/lib/gros/mime/acao pedir-step %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=dialog-information
+Terminal=false
+NoDisplay=true
+Categories=Graphics;Engineering;
+MimeType=application/x-gros-cad-fechado;

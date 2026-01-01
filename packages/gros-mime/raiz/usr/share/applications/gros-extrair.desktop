@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Extrair imagem do macOS
+Name[en]=Extract macOS image
+Comment=Extrai o DMG numa pasta ao lado e abre a pasta
+Comment[en]=Extracts the DMG to a folder next to it and opens the folder
+Exec=/usr/lib/gros/mime/acao extrair %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=archive-extract
+Terminal=false
+NoDisplay=true
+Categories=Utility;Archiving;
+MimeType=application/x-apple-diskimage;

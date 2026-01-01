@@ -1,0 +1,66 @@
+#!/usr/bin/python3 -I
+"""/usr/lib/gros/agent/definir-plano pro|max — roda como root, chamado por `gros agent plan` (plano 5.14).
+
+Troca só a linha `perfil = ...` da seção [plano] de /etc/gros/agent.conf; o resto do arquivo (comentários,
+ajustes do dono) fica como está. Escrita atômica (arquivo novo + rename).
+"""
+import os
+import re
+import sys
+
+# ajuste de teste só fora do pacote (como root, o ambiente não escolhe o arquivo; ADR 0012, "Junção")
+ETC = "/etc/gros" if os.path.realpath(__file__).startswith("/usr/lib/gros/") else os.environ.get("GROS_ETC", "/etc/gros")
+
+
+def trocar(texto: str, valor: str) -> str:
+    linhas = texto.splitlines(keepends=True)
+    secao, feito = None, False
+    for i, linha in enumerate(linhas):
+        m = re.match(r"^\s*\[([^\]]+)\]\s*$", linha)
+        if m:
+            if secao == "plano" and not feito:          # [plano] sem a chave: entra no fim da seção
+                linhas.insert(i, f"perfil = {valor}\n")
+                feito = True
+                break
+            secao = m.group(1).strip()
+            continue
+        if secao == "plano" and re.match(r"^\s*perfil\s*[=:]", linha):
+            comentario = re.search(r"\s+#.*$", linha.rstrip("\n"))
+            linhas[i] = f"perfil = {valor}" + (comentario.group(0) if comentario else "") + "\n"
+            feito = True
+            break
+    if not feito:
+        if secao == "plano":
+            if linhas and not linhas[-1].endswith("\n"):
+                linhas[-1] += "\n"
+            linhas.append(f"perfil = {valor}\n")
+        else:
+            linhas.append(f"\n[plano]\nperfil = {valor}\n")
+    return "".join(linhas)
+
+
+def main(argv):
+    if len(argv) != 1 or argv[0] not in ("pro", "max"):
+        print("uso: definir-plano pro|max", file=sys.stderr)
+        return 2
+    if os.geteuid() != 0 and "GROS_ETC" not in os.environ:
+        print("definir-plano: precisa de root", file=sys.stderr)
+        return 1
+    caminho = os.path.join(ETC, "agent.conf")
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            texto = f.read()
+    except FileNotFoundError:
+        texto = ""
+    novo = trocar(texto, argv[0])
+    tmp = caminho + ".novo"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(novo)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, caminho)
+    print(f"perfil do plano: {argv[0]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,81 @@
+#!/bin/sh
+# GROS — snapshots antes/depois do apt (plano mestre 3.6; ADR 0013).
+# Chamado por /etc/apt/apt.conf.d/80gros-snapper:  snapper-apt pre|post
+#
+# Atualização automática (ADR 0025): uma rodada do unattended-upgrade chama o dpkg várias vezes (tira kernel velho,
+# atualiza, tira sobra) e gastaria vários dos 10 pares guardados. O drop-in do apt-daily-upgrade.service chama
+# rodada-inicio e rodada-fim: entre os dois, as chamadas do unattended-upgrade dividem um par só, e quem mais
+# usar o apt continua com o par dele. A data do arquivo ULTIMA é a da última rodada que chamou o dpkg: a
+# atualizacao-ociosa não deixa haver outra no mesmo dia.
+#
+# Faz o mesmo que o gancho do pacote snapper (/etc/apt/apt.conf.d/80snapper), com três diferenças:
+#   · a descrição leva o comando que chamou o apt ("apt install htop"), não só "apt";
+#   · os dois snapshots levam a marca origem=apt (userdata): é por ela que o `gros changes undo apt-…`
+#     acha o par, inclusive o da atualização automática e o do Discover, cuja descrição não diz "apt";
+#   · some a linha "quota not working (qgroup not set)", que o snapper imprime em toda limpeza com
+#     faixa mín-máx (a limpeza por espaço livre do GROS) quando a cota do btrfs está desligada.
+# Só age quando o gancho do pacote está desligado (DISABLE_APT_SNAPSHOT="yes" em /etc/default/snapper)
+# e existe /etc/gros/snapshots-do-apt — os dois são postos pelo gros-primeiro-boot. Nunca falha.
+ESTADO=/var/tmp/gros-snapper-apt
+RODADA=/run/gros/rodada-apt              # existe = rodada aberta; com número dentro = o "pre" dela já foi feito
+ULTIMA=/var/lib/gros/ultima-atualizacao
+
+comando() {   # quem chamou o apt: este script <- sh -c (do apt) <- apt
+    avo="$(awk '{print $4}' "/proc/$PPID/stat" 2>/dev/null)"
+    c="$(tr '\0' ' ' < "/proc/${avo:-0}/cmdline" 2>/dev/null)"
+    c="${c% }"
+    case "$c" in
+        *unattended-upgrade*) c="unattended-upgrade (atualização automática)" ;;
+        *packagekit*)         c="PackageKit (Discover)" ;;
+        /usr/bin/*|/usr/sbin/*|/bin/*|/sbin/*) c="${c##*/bin/}" ;;
+    esac
+    printf '%.150s' "${c:-apt}"
+}
+
+na_rodada=0
+case "${1:-}" in
+    pre|post)
+        d="$(comando)"
+        case "$d" in unattended-upgrade*) if [ -e "$RODADA" ]; then na_rodada=1; fi ;; esac
+        if [ "$na_rodada" = 1 ]; then mkdir -p "${ULTIMA%/*}" && : > "$ULTIMA"; fi
+        ;;
+    rodada-inicio)      # não herda o "pre" de uma rodada que morreu no meio
+        rm -f "$RODADA" "$RODADA.desc"
+        mkdir -p "${RODADA%/*}" && : > "$RODADA"
+        exit 0
+        ;;
+esac
+
+[ -e /etc/gros/snapshots-do-apt ] || exit 0
+[ -e /etc/snapper/configs/root ] || exit 0
+command -v snapper >/dev/null 2>&1 || exit 0
+DISABLE_APT_SNAPSHOT=no
+# shellcheck disable=SC1091
+[ -r /etc/default/snapper ] && . /etc/default/snapper
+[ "$DISABLE_APT_SNAPSHOT" = yes ] || exit 0        # o gancho do pacote está ligado: ele faz o par
+
+sem_ruido() { grep -v 'quota not working' >&2 || true; }
+
+antes() {     # antes ARQUIVO: tira o "pre" e guarda o número dele no arquivo
+    rm -f "$1.desc"
+    printf '%s' "$d" > "$1.desc"
+    snapper create -d "$d" -c number -t pre -p -u origem=apt 2>&1 >"$1" | sem_ruido
+    snapper cleanup number 2>&1 | sem_ruido
+}
+depois() {    # depois ARQUIVO: tira o "post" do "pre" guardado no arquivo
+    if [ -s "$1" ]; then
+        dono="$(cat "$1.desc" 2>/dev/null)"
+        snapper create -d "${dono:-apt}" -c number -t post --pre-number "$(cat "$1")" -u origem=apt 2>&1 | sem_ruido
+        snapper cleanup number 2>&1 | sem_ruido
+    fi
+    rm -f "$1" "$1.desc"
+}
+
+case "${1:-}-$na_rodada" in
+    pre-1)      [ -s "$RODADA" ] || antes "$RODADA" ;;
+    post-1)     ;;                                         # quem fecha o par é o rodada-fim
+    pre-0)      rm -f "$ESTADO"; antes "$ESTADO" ;;
+    post-0)     depois "$ESTADO" ;;
+    rodada-fim-0) depois "$RODADA" ;;
+esac
+exit 0

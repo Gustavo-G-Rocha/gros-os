@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GROS: isolamento do Claude
+Name[pt_BR]=GROS: isolamento do Claude
+Comment=Liga uma vez o isolamento do Claude Code nos projetos deste usuário
+Exec=/usr/lib/gros/agent/padrao-dev --se-preciso
+NoDisplay=true
+X-KDE-autostart-phase=2

@@ -1,0 +1,60 @@
+Description: abre um .db3 avulso
+ De fábrica o carregador só aceita o metadata.yaml da pasta de uma gravação completa. No GROS o .db3 abre com
+ dois cliques, e um .db3 recebido de outra pessoa vem sem o metadata.yaml: o rosbag2 lê o arquivo sozinho.
+ O plugin de armazenamento sqlite3 não vem com o rosbag2_transport: entra nas dependências.
+Origin: GROS, 22/12/2026
+Forwarded: no
+---
+diff --git a/package.xml b/package.xml
+index 14d9abd..a43ec9c 100644
+--- a/package.xml
++++ b/package.xml
+@@ -18,6 +18,7 @@
+     <depend>rclcpp</depend>
+     <depend>rcpputils</depend>
+     <depend>rosbag2_transport</depend>
++    <exec_depend>rosbag2_storage_sqlite3</exec_depend>
+ 
+     <depend>plotjuggler</depend>
+     <depend>plotjuggler_msgs</depend>
+diff --git a/src/DataLoadROS2/dataload_ros2.cpp b/src/DataLoadROS2/dataload_ros2.cpp
+index 11fa54c..3325165 100644
+--- a/src/DataLoadROS2/dataload_ros2.cpp
++++ b/src/DataLoadROS2/dataload_ros2.cpp
+@@ -32,6 +32,7 @@
+ DataLoadROS2::DataLoadROS2()
+ {
+   _extensions.push_back("yaml");
++  _extensions.push_back("db3");
+   loadDefaultSettings();
+ }
+ 
+@@ -51,9 +52,17 @@ bool DataLoadROS2::readDataFromFile(PJ::FileLoadInfo* info, PJ::PlotDataMapRef&
+   }
+ 
+   rosbag2_storage::StorageOptions storageOptions;
+-  const auto bag_metadata = metadata_io->read_metadata(bagDir.toStdString());
+-  storageOptions.uri = bagDir.toStdString();
+-  storageOptions.storage_id = bag_metadata.storage_identifier;
++  if (QFileInfo(info->filename).suffix().toLower() == "db3")
++  {
++    // a single storage file: works without the metadata.yaml that a complete bag has
++    storageOptions.uri = QFileInfo(info->filename).absoluteFilePath().toStdString();
++    storageOptions.storage_id = "sqlite3";
++  }
++  else
++  {
++    storageOptions.uri = bagDir.toStdString();
++    storageOptions.storage_id = metadata_io->read_metadata(bagDir.toStdString()).storage_identifier;
++  }
+   rosbag2_cpp::ConverterOptions converterOptions;
+   converterOptions.input_serialization_format = "cdr";
+   converterOptions.output_serialization_format = rmw_get_serialization_format();
+@@ -75,6 +84,7 @@ bool DataLoadROS2::readDataFromFile(PJ::FileLoadInfo* info, PJ::PlotDataMapRef&
+   }
+ 
+   QDir::setCurrent(oldPath);
++  const auto bag_metadata = temp_bag_reader->get_metadata();
+ 
+   // Temporarily change the current directory as a workaround for rosbag2 relative directories not
+   // working properly

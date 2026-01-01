@@ -1,0 +1,141 @@
+#!/bin/sh
+# GROS — primeiro boot do sistema instalado: liga os snapshots (plano mestre 3.6 e 5.13; ADR 0013).
+#
+#   1. snapper para / — com o subvolume @snapshots (montado em /.snapshots pelo fstab) separado de @
+#   2. retenção do plano: 10 pares recentes + 7 diários + 4 semanais, e limpeza por espaço livre;
+#      snapshots antes/depois do apt pelo gancho do GROS (/usr/lib/gros/snapper-apt)
+#   3. timers do snapper (linha do tempo e limpeza)
+#   4. grub-btrfsd: o submenu "Snapshots do GROS" do GRUB se refaz sozinho
+#   5. etckeeper: /etc em git, com um commit do estado recém-instalado
+#   6. primeiro snapshot ("GROS recém-instalado") e update-grub
+#
+# Roda uma vez (gros-primeiro-boot.service, até existir o carimbo). É idempotente: rodar de novo só
+# confere e completa. Aguenta rodar sem systemd vivo (chroot de teste): aí só habilita as unidades.
+# Snapper sempre com --no-dbus: no boot o snapperd/D-Bus podem ainda não estar de pé.
+#
+# Teste: GROS_ESTADO (padrão /var/lib/gros) muda onde fica o carimbo.
+set -u
+
+ESTADO="${GROS_ESTADO:-/var/lib/gros}"
+CARIMBO="$ESTADO/primeiro-boot.feito"
+
+log() {
+    echo "gros-primeiro-boot: $*"
+    if command -v logger >/dev/null 2>&1; then logger -t gros-primeiro-boot -- "$*" 2>/dev/null || true; fi
+}
+vivo() { [ -d /run/systemd/system ]; }
+existe_unidade() { [ -e "/usr/lib/systemd/system/$1" ] || [ -e "/lib/systemd/system/$1" ] || [ -e "/etc/systemd/system/$1" ]; }
+habilitar() {   # habilita (e inicia, se o systemd estiver vivo) as unidades que existirem
+    for u in "$@"; do
+        existe_unidade "$u" || { log "unidade $u não existe (pacote faltando?)"; continue; }
+        systemctl enable "$u" >/dev/null 2>&1 || log "não consegui habilitar $u"
+        if vivo; then systemctl start --no-block "$u" >/dev/null 2>&1 || true; fi
+    done
+}
+
+fs="$(findmnt -no FSTYPE / 2>/dev/null || true)"
+if grep -qw 'boot=casper' /proc/cmdline 2>/dev/null || [ "$fs" = overlay ]; then
+    log "sessão ao vivo: nada a fazer"
+    exit 0
+fi
+mkdir -p "$ESTADO"
+if [ "$fs" != btrfs ]; then
+    log "raiz em '${fs:-?}', não btrfs: sem snapshots nem rollback (o plano 3.6 pede btrfs)"
+    touch "$CARIMBO"
+    exit 0
+fi
+if ! command -v snapper >/dev/null 2>&1; then
+    log "snapper não está instalado: sem snapshots (tento de novo no próximo boot)"
+    exit 0
+fi
+
+# ---------------------------------------------------------------- 1. snapper para /
+if [ ! -e /etc/snapper/configs/root ]; then
+    # Com @snapshots separado, /.snapshots já existe (é ponto de montagem) e o create-config,
+    # que quer criar ali um subvolume aninhado em @, falharia. Receita: desmonta, cria a
+    # configuração, apaga o subvolume aninhado (vazio) e monta o @snapshots de volta.
+    separado=0
+    if findmnt -sn /.snapshots >/dev/null 2>&1; then
+        separado=1
+        if mountpoint -q /.snapshots; then
+            umount /.snapshots || { log "não consegui desmontar /.snapshots"; exit 1; }
+        fi
+        rmdir /.snapshots 2>/dev/null || true
+        if [ -e /.snapshots ]; then
+            log "/.snapshots não está vazio dentro de @; não mexo (confira à mão)"
+            mount /.snapshots 2>/dev/null || true
+            exit 1
+        fi
+    fi
+    if ! snapper --no-dbus -c root create-config /; then
+        log "snapper create-config falhou"
+        if [ $separado = 1 ]; then mkdir -p /.snapshots; mount /.snapshots || true; fi
+        exit 1
+    fi
+    if [ $separado = 1 ]; then
+        # só apaga o que acabou de ser criado: subvolume vazio, logo abaixo de /
+        if [ -z "$(ls -A /.snapshots 2>/dev/null)" ] && btrfs subvolume show /.snapshots >/dev/null 2>&1; then
+            btrfs subvolume delete /.snapshots >/dev/null || { log "não consegui tirar o .snapshots aninhado"; exit 1; }
+            mkdir /.snapshots
+        fi
+        mount /.snapshots || { log "não consegui montar o @snapshots em /.snapshots"; exit 1; }
+    fi
+    chmod 0750 /.snapshots 2>/dev/null || true
+    log "snapper configurado para / (snapshots em $(findmnt -no SOURCE /.snapshots 2>/dev/null || echo /.snapshots))"
+fi
+
+# ---------------------------------------------------------------- 2. retenção (plano 3.6)
+# NUMBER_LIMIT conta snapshots, e cada par antes/depois do apt são dois: 20 = 10 pares.
+# Faixas "mín-máx": acima do mínimo o snapper só apaga se faltar espaço (FREE_LIMIT = 20% livre).
+# Sem cota (qgroups) de propósito: pesa em máquina fraca; SPACE_LIMIT fica sem efeito.
+snapper --no-dbus -c root set-config \
+    NUMBER_CLEANUP=yes NUMBER_MIN_AGE=1800 NUMBER_LIMIT=4-20 NUMBER_LIMIT_IMPORTANT=4-10 \
+    TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes TIMELINE_MIN_AGE=1800 \
+    TIMELINE_LIMIT_HOURLY=0 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=4 \
+    TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 \
+    EMPTY_PRE_POST_CLEANUP=yes FREE_LIMIT=0.2 \
+    || log "não consegui ajustar a retenção do snapper"
+# O snapperd só lê as configurações ao subir. Se a sessão o chamou antes desta linha, ele passa quase dois minutos
+# respondendo que a configuração "root" não existe. Com ele parado, o try-restart não faz nada.
+if vivo; then systemctl try-restart --no-block snapperd.service >/dev/null 2>&1 || true; fi
+
+# ---------------------------------------------------------------- 2b. snapshots do apt
+# O pacote snapper traz o gancho 80snapper; o GROS usa o seu (80gros-snapper -> /usr/lib/gros/snapper-apt):
+# o mesmo par antes/depois, com o comando na descrição e sem o aviso "quota not working" que as faixas
+# acima fazem o snapper imprimir a cada apt. A troca: desliga o do pacote e liga o do GROS.
+if [ -x /usr/lib/gros/snapper-apt ] && [ -e /etc/default/snapper ]; then
+    if grep -q '^DISABLE_APT_SNAPSHOT=' /etc/default/snapper; then
+        sed -i 's/^DISABLE_APT_SNAPSHOT=.*/DISABLE_APT_SNAPSHOT="yes"/' /etc/default/snapper
+    else
+        echo 'DISABLE_APT_SNAPSHOT="yes"' >> /etc/default/snapper
+    fi
+    mkdir -p /etc/gros
+    [ -e /etc/gros/snapshots-do-apt ] || printf '%s\n' \
+        "# GROS: snapshots antes/depois do apt ligados (/usr/lib/gros/snapper-apt; ADR 0013)." \
+        "# Apagar este arquivo desliga os snapshots do apt." > /etc/gros/snapshots-do-apt
+fi
+
+# ---------------------------------------------------------------- 3 e 4. timers e grub-btrfsd
+habilitar snapper-timeline.timer snapper-cleanup.timer grub-btrfsd.service
+# snapshot a cada boot (snapper-boot.timer) sai: comeria a cota de pares do apt (ADR 0013)
+if existe_unidade snapper-boot.timer; then systemctl disable snapper-boot.timer >/dev/null 2>&1 || true; fi
+
+# ---------------------------------------------------------------- 5. etckeeper
+if command -v etckeeper >/dev/null 2>&1; then
+    [ -d /etc/.git ] || etckeeper init >/dev/null 2>&1 || log "etckeeper init falhou"
+    etckeeper commit "GROS: estado do sistema recém-instalado (primeiro boot)" >/dev/null 2>&1 || true
+else
+    log "etckeeper não está instalado: /etc sem histórico em git"
+fi
+
+# ---------------------------------------------------------------- 6. primeiro snapshot e GRUB
+touch "$CARIMBO"     # antes do snapshot: voltar a ele não roda o primeiro boot de novo
+if ! snapper --no-dbus -c root list --columns description 2>/dev/null | grep -q 'GROS recém-instalado'; then
+    snapper --no-dbus -c root create --description "GROS recém-instalado" \
+        --cleanup-algorithm number --userdata important=yes || log "não consegui criar o primeiro snapshot"
+fi
+if [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+    update-grub >/dev/null 2>&1 || log "update-grub falhou (o menu de snapshots fica para o próximo)"
+fi
+log "pronto"
+exit 0

@@ -1,0 +1,13 @@
+# GROS — Claude Code (Anthropic), canal stable. Entregue pelo pacote gros-repos (ADR 0007); não edite aqui.
+X-Repolib-Name: Claude Code (Anthropic)
+Types: deb
+URIs: https://downloads.claude.ai/claude-code/apt/stable
+Suites: stable
+Components: main
+Architectures-Remove: i386 armhf
+Signed-By: /usr/share/keyrings/gros-anthropic.asc
+X-Gros-Fornecedor: Anthropic
+X-Gros-Impressao: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+X-Gros-Chave-Url: https://downloads.claude.ai/keys/claude-code.asc
+X-Gros-Documentacao: https://code.claude.com/docs/en/setup.md
+X-Gros-Pacotes: claude-code
