@@ -1,0 +1,14 @@
+# GROS (ADR 0012, §5): sobe o Remote Control quando o dono entra, se ele estiver ligado (gros agent remote). O systemd dele já
+# estava de pé desde o boot, e o default.target não passa de novo.
+[Unit]
+Description=GROS — Remote Control ao entrar na área de trabalho
+ConditionUser=!@system
+ConditionPathExists=!/etc/gros/agent.disabled
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'if systemctl --user -q is-enabled gros-remote.service; then systemctl --user --no-block start gros-remote.service; fi'
+
+[Install]
+WantedBy=graphical-session.target

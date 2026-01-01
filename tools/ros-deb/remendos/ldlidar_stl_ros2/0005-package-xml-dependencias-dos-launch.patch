@@ -1,0 +1,24 @@
+Description: package.xml declara o que os launch files usam (tf2_ros, launch, launch_ros...)
+ Os launch files ld06/ld19/stl27l sobem o static_transform_publisher do tf2_ros e importam launch e
+ launch_ros; os viewer_* importam também ament_index_python. O package.xml só declarava rclcpp,
+ sensor_msgs e ros2launch: num Ubuntu 26.04 limpo, só com o repositório do ROS, o
+ "ros2 launch ldlidar_stl_ros2 ld06.launch.py" morria com "package 'tf2_ros' not found". O rviz2 dos
+ viewer_* fica de fora de propósito (puxaria a pilha gráfica inteira para um robô sem tela): vira
+ Suggests pelo campo "sugere" do fontes.ini.
+Author: GROS (tools/ros-deb, ADR 0017)
+Forwarded: no
+---
+diff --git a/package.xml b/package.xml
+--- a/package.xml
++++ b/package.xml
+@@ -13,6 +13,10 @@
+   <depend>sensor_msgs</depend>
+
+   <exec_depend>ros2launch</exec_depend>
++  <exec_depend>launch</exec_depend>
++  <exec_depend>launch_ros</exec_depend>
++  <exec_depend>ament_index_python</exec_depend>
++  <exec_depend>tf2_ros</exec_depend>
+
+   <test_depend>ament_lint_auto</test_depend>
+   <test_depend>ament_lint_common</test_depend>

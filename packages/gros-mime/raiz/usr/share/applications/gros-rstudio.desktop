@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=RStudio (abrir arquivo)
+Name[en]=RStudio (open file)
+Comment=Abre programas, documentos e dados do R
+Comment[en]=Opens R scripts, documents and data
+Exec=/usr/lib/gros/mime/acao rstudio %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=rstudio
+Terminal=false
+NoDisplay=true
+Categories=Science;Math;
+MimeType=text/x-r-source;text/x-r-markdown;text/x-quarto-markdown;application/x-r-data;

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# Tira a entrada "driver livre" do menu do GRUB (sem o gpu-escolher o grub-extras não a gera).
+case "$1" in
+    remove)
+        if [ -d /run/systemd/system ] && [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+            update-grub >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+exit 0

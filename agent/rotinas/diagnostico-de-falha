@@ -1,0 +1,108 @@
+#!/usr/bin/python3 -I
+"""Rotina diagnostico-de-falha (plano 5.10) — roda como root quando uma unidade gros-* falha
+(OnFailure=gros-agent-diagnostico@%n.service, ligado a todas as gros-*.service por um drop-in de prefixo).
+
+Plano B sem IA: junta status, propriedades e o fim do journal da unidade, procura causas conhecidas
+(disco cheio, permissão, arquivo ou comando ausente, memória, rede/DNS, apt ocupado, porta em uso…),
+escreve relatório e deixa uma PENDÊNCIA com a causa provável e o que fazer.
+Com IA (pro e max): o mensageiro pede ao Claude, como o usuário e só lendo, uma explicação melhor.
+Uma mesma unidade é diagnosticada no máximo 1× a cada 30 min (unidade que fica caindo não vira enxurrada).
+
+Uso: diagnostico-de-falha [--usuario] <unidade>      (ex.: gros-agent-saude-diaria.service)
+--usuario: a unidade é do systemd do usuário, e a rotina roda como ele (gros-agent-diagnostico@ de usuário).
+"""
+import json
+import os
+import re
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _comum as c  # noqa: E402
+
+ROTINA = "diagnostico-de-falha"
+INTERVALO_S = 1800
+
+CAUSAS = [
+    (r"No space left on device|ENOSPC|Disk quota exceeded", "disco cheio",
+     "libere espaço (gros doctor mostra quanto há; 'sudo apt clean' e 'gros snapshot list' ajudam)"),
+    (r"Out of memory|oom-kill|OOM|Killed process|MemoryHigh|memory\.max", "falta de memória",
+     "feche programas pesados ou use a sessão GROS Sim; veja 'free -h'"),
+    (r"Permission denied|EACCES|Operation not permitted|EPERM", "permissão negada",
+     "algum arquivo ou dispositivo sem permissão para a unidade (dono, grupo ou AppArmor)"),
+    (r"status=203/EXEC|Exec format error|No such file or directory|command not found|not found", "arquivo ou comando ausente",
+     "um programa ou arquivo que a unidade usa sumiu: reinstale o pacote dono dele (dpkg -S <arquivo>)"),
+    (r"Temporary failure in name resolution|Could not resolve|Name or service not known|Network is unreachable",
+     "rede ou DNS fora", "confira a conexão; a rotina tenta de novo na próxima vez"),
+    (r"Could not get lock|Unable to acquire the dpkg frontend lock|dpkg was interrupted", "apt ocupado ou interrompido",
+     "outro apt estava rodando; se persistir: sudo dpkg --configure -a"),
+    (r"Address already in use|EADDRINUSE", "porta em uso", "outro programa ocupa a porta; veja 'ss -ltnp'"),
+    (r"Connection refused|ECONNREFUSED", "conexão recusada", "o serviço de que esta unidade depende não está de pé"),
+    (r"Read-only file system|EROFS", "sistema de arquivos só leitura",
+     "o disco pode estar com erro: rode 'gros doctor' e veja o SMART; não reinicie antes de salvar seus dados"),
+    (r"Start request repeated too quickly|start-limit-hit", "reiniciou demais", "a unidade caiu várias vezes seguidas"),
+    (r"timed out|Timeout|TimeoutStartSec", "tempo esgotado", "a unidade demorou demais (máquina ocupada ou travada)"),
+]
+
+
+def recente(unidade):
+    marca = os.path.join(c.dir_relatorios(ROTINA), ".ultima-" + re.sub(r"[^\w@.-]", "_", unidade))
+    try:
+        if time.time() - os.path.getmtime(marca) < INTERVALO_S:
+            return True
+    except OSError:
+        pass
+    with open(marca, "w") as f:
+        f.write(str(time.time()))
+    return False
+
+
+def causas_provaveis(texto):
+    achadas = []
+    for rx, causa, conserto in CAUSAS:
+        m = re.search(rx, texto, re.I)
+        if m:
+            linha = next((l for l in texto.splitlines() if re.search(rx, l, re.I)), m.group(0))
+            achadas.append({"causa": causa, "conserto": conserto, "evidencia": linha.strip()[:240]})
+    return achadas
+
+
+def rodar(args):
+    do_usuario = ["--user"] if "--usuario" in args else []
+    args = [a for a in args if a != "--usuario"]
+    if not args or not re.match(r"^[\w@:.\\-]+$", args[0]):
+        print("uso: diagnostico-de-falha [--usuario] <unidade>", file=sys.stderr)
+        return 2
+    unidade = args[0]
+    if recente(unidade):
+        print(f"{unidade}: já diagnosticada nos últimos {INTERVALO_S // 60} min")
+        return 0
+    status = c.rodar(["systemctl", *do_usuario, "status", "--no-pager", "-l", "-n", "0", unidade], timeout=30)
+    props = c.rodar(["systemctl", *do_usuario, "show", unidade, "-p", "Result,ExecMainCode,ExecMainStatus,NRestarts,"
+                     "ActiveEnterTimestamp,InactiveEnterTimestamp,FragmentPath,Description"], timeout=30)
+    log = c.rodar(["journalctl", *do_usuario, "-u", unidade, "-b", "-n", "150", "--no-pager", "-o", "short-iso"], timeout=60)
+    texto_log = log.stdout + "\n" + status.stdout
+    p = dict(l.split("=", 1) for l in props.stdout.splitlines() if "=" in l)
+    causas = causas_provaveis(texto_log)
+    if p.get("ExecMainStatus") and p.get("ExecMainStatus") not in ("0", ""):
+        resumo_saida = f"saiu com código {p.get('ExecMainStatus')} ({p.get('Result', '?')})"
+    else:
+        resumo_saida = f"resultado: {p.get('Result', '?')}"
+    principal = causas[0] if causas else None
+    resumo = (f"{unidade} falhou — {resumo_saida}; causa provável: {principal['causa']}. {principal['conserto']}"
+              if principal else f"{unidade} falhou — {resumo_saida}; causa não reconhecida sem IA: veja o relatório")
+    texto = (f"GROS — diagnóstico de falha · {unidade}\n\n{resumo}\n\n"
+             + ("CAUSAS PROVÁVEIS:\n" + "\n".join(f"  - {x['causa']}: {x['conserto']}\n      evidência: {x['evidencia']}"
+                                                  for x in causas) + "\n\n" if causas else "")
+             + "PROPRIEDADES:\n" + "\n".join(f"  {k} = {v}" for k, v in p.items())
+             + "\n\nSTATUS:\n" + status.stdout + "\nJOURNAL (fim):\n" + "\n".join(log.stdout.splitlines()[-80:]))
+    rel = c.salvar_relatorio(ROTINA, texto, {"unidade": unidade, "propriedades": p, "causas": causas})
+    c.registrar(ROTINA, "problema", resumo, rel, pedir_ia=c.quer_ia(ROTINA, True), unidade=unidade)
+    c.registro.anotar({"tipo": "pendencia", "origem": "rotina", "rotina": ROTINA, "unidade": unidade,
+                       "resumo": resumo[:240], "relatorio": rel})
+    print(texto)
+    return 0
+
+
+if __name__ == "__main__":
+    c.principal(ROTINA, rodar)

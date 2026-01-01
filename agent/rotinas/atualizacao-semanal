@@ -1,0 +1,564 @@
+#!/usr/bin/python3 -I
+"""Rotina atualizacao-semanal (plano 5.10, 5.14; ADR 0012, §5) — roda como root, 1×/semana (quando: _comum.condicoes).
+
+Quem executa é sempre este script, em lotes (Noite.aplicar):
+  testes de fumaça ANTES -> snapshot pré -> apt -> snapshot pós -> testes de fumaça DEPOIS -> teste que passava e
+  passou a falhar (conferido 2×) ou apt que falhou -> rollback automático (snapper undochange pré..pós) -> testes de novo.
+Comparar antes × depois evita rollback por causa de algo que já estava quebrado antes da atualização.
+
+Quem decide a ordem e o que segurar:
+  * a IA, numa conversa curta e sem ferramenta nenhuma (_conduz.py), pedindo etapas a este script; ela escreve o relatório;
+  * sem IA (atualizacao_com_ia = nao, --agora, nível 0, Claude ausente) ou quando ela falha no meio, o plano fixo: tudo o
+    que falta num lote só, menos o que já quebrou nesta noite. A conversa é fechada antes: nunca os dois ao mesmo tempo.
+
+Sem snapshot (raiz não-btrfs) não instala nada sozinho (princípio 3 do plano): só avisa o que há.
+O lote com tudo usa --with-new-pkgs: sem ele o `apt-get upgrade` nunca instala pacote novo, e o kernel (cada versão é um
+pacote) ficaria retido para sempre. Nada é removido; o que o apt ainda segurar aparece no relatório. Com menos de
+LIVRE_MIN_GB livres não começa. Nunca reinicia a máquina: só diz quando é preciso.
+Sem rede fica "incompleta" (tenta de novo em algumas horas) e só avisa na primeira vez.
+Parada de emergência é conferida entre as etapas; o apt em andamento nunca é derrubado no meio.
+
+Testes de fumaça: executáveis em /usr/lib/gros/rotinas/fumaca.d/ (0 = passou, 77 = não se aplica, outro = falhou).
+Variáveis para teste: GROS_APT_CMD, GROS_SNAPPER_CMD, GROS_FUMACA_DIR, GROS_LIVRE_GB (só do repositório, fora do root: _comum.T).
+"""
+import fcntl
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import sys
+import time
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _comum as c  # noqa: E402
+
+ROTINA = "atualizacao-semanal"
+FUMACA_DIR = c.T("GROS_FUMACA_DIR", os.path.join(os.path.dirname(os.path.realpath(__file__)), "fumaca.d"))
+LIVRE_MIN_GB = 5
+FUMACA_TETO_S = 600        # por teste; o 45-sim-nivel0 sobe uma simulação inteira
+ENV_APT = {"DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_SUSPEND": "1", "APT_LISTCHANGES_FRONTEND": "none"}
+MAX_LOTES_IA = 4
+MAX_NOVIDADES = 8           # pacotes com changelog na primeira mensagem
+SEMANAS_SEGURADO = 3        # depois disso o pacote entra, com a IA querendo ou não
+# os que costumam mexer com o PC inteiro: o changelog deles vai na primeira mensagem
+RE_DELICADO = re.compile(r"^(linux-(image|generic)|nvidia-driver|xserver-xorg-video|mesa-|libgl1-mesa|kwin|plasma-(desktop|workspace)|sddm|"
+                         r"systemd$|grub-|libc6$|ros-\w+-(rclcpp|rmw-|navigation2|ros-gz)|gz-|claude-code|network-manager$|docker)")
+OPC_APT = ["-o", "DPkg::Lock::Timeout=900", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+
+
+def apt():
+    return shlex.split(c.T("GROS_APT_CMD", "/usr/bin/apt-get"))
+
+
+def snapper():
+    return shlex.split(c.T("GROS_SNAPPER_CMD", "/usr/bin/snapper"))
+
+
+def tem_snapper():
+    if c.T("GROS_SNAPPER_CMD"):
+        return True
+    return bool(shutil.which("snapper")) and os.path.exists("/etc/snapper/configs/root")
+
+
+def fumaca():
+    """{nome: 'ok' | 'pulou' | 'falhou'}, mais a saída de quem falhou."""
+    resultado, saidas = {}, {}
+    try:
+        nomes = sorted(n for n in os.listdir(FUMACA_DIR) if not n.startswith(".") and not n.endswith("~"))
+    except OSError:
+        nomes = []
+    for nome in nomes:
+        caminho = os.path.join(FUMACA_DIR, nome)
+        if not os.access(caminho, os.X_OK) or os.path.isdir(caminho):
+            continue
+        r = c.rodar([caminho], timeout=FUMACA_TETO_S)
+        resultado[nome] = "ok" if r.returncode == 0 else "pulou" if r.returncode == 77 else "falhou"
+        if resultado[nome] == "falhou":
+            saidas[nome] = (r.stdout + r.stderr).strip()[-600:]
+    return resultado, saidas
+
+
+def retidos(saida):
+    """Os pacotes que o apt segurou (saída do -s em inglês): os que pedem remover algo e os que a distribuição ainda
+    está soltando aos poucos (phasing)."""
+    nomes, dentro = [], False
+    for linha in saida.splitlines():
+        if re.match(r"(The following packages have been kept back|The following upgrades have been deferred|Not upgrading)", linha):
+            dentro = True
+        elif dentro and linha.startswith(" "):
+            nomes += linha.split()
+        else:
+            dentro = False
+    return sorted(set(nomes))
+
+
+def livre_gb():
+    if c.T("GROS_LIVRE_GB"):
+        return float(c.T("GROS_LIVRE_GB"))
+    return min(shutil.disk_usage(p).free for p in ("/", "/var", "/var/cache") if os.path.isdir(p)) / 2**30
+
+
+def criar_snapshot(tipo, pre=None):
+    args = snapper() + ["-c", "root", "create", "--type", tipo, "--print-number", "--cleanup-algorithm", "number",
+                        "--description", "gros: atualização semanal", "--userdata", "origem=gros-rotina"]
+    if pre is not None:
+        args += ["--pre-number", str(pre)]
+    r = c.rodar(args, timeout=120)
+    linha = (r.stdout.strip().splitlines() or [""])[-1].strip()
+    return int(linha) if r.returncode == 0 and linha.isdigit() else None
+
+
+def terminar(nivel, resumo, linhas, dados, problema, codigo=0, em_dia=False, ia=None):
+    """em_dia: o sistema ficou atualizado; é a data que o gros doctor confere. ia: o que o _conduz.conduzir devolveu."""
+    texto = f"GROS — atualização semanal · {datetime.now():%d/%m/%Y %H:%M}\n\nRESULTADO: {resumo}\n\n"
+    escrito = (ia or {}).get("texto")
+    if escrito:                                      # recuado: nenhuma linha dela passa por linha do script
+        texto += "O que o Claude, que conduziu, escreveu:\n\n" + "\n".join("    " + x for x in escrito.splitlines()) + \
+            "\n\nO que o script fez e conferiu:\n\n"
+    rel = c.salvar_relatorio(ROTINA, texto + "\n".join(linhas), dados)
+    c.registrar(ROTINA, nivel, resumo, rel, pedir_ia=not escrito and c.quer_ia(ROTINA, problema),
+                **{k: dados.get(k) for k in ("pre", "pos")})
+    if ia:                                           # o mensageiro soma o gasto na conta do dono e respeita o limite
+        c.registrar(f"ia:{ROTINA}", "info", f"conduziu a atualização em {ia['gasto']['turnos']} turno(s)" if ia["terminou"]
+                    else f"IA pulada: {ia['motivo']}; o script seguiu sozinho", rel, gasto=ia["gasto"], limite=ia["limite"])
+    if em_dia:
+        c.anotar_execucao(ROTINA, em_dia=time.time())
+    print(texto + "\n".join(linhas))
+    return codigo
+
+
+def ler_simulacao(saida):
+    """{nome: {de, para, origem, seguranca}} do que o apt -s instalaria, e os nomes do que ele removeria. de vazio =
+    pacote que ainda não existe aqui."""
+    novos, tirados = {}, []
+    for linha in saida.splitlines():
+        m = re.match(r"Inst ([a-z0-9][a-z0-9+.:-]*)(?: \[([^\]]*)\])? \((\S+)(?: (.*?))?(?: \[[^\]]*\])?\)", linha)
+        if m:
+            origem = m[4] or ""
+            novos[m[1]] = {"de": m[2] or "", "para": m[3], "origem": origem, "seguranca": "-security" in origem}
+        elif linha.startswith("Inst ") and len(linha.split()) > 1:         # formato que não conheço: conta, sem detalhes
+            novos[linha.split()[1]] = {"de": "?", "para": "?", "origem": "", "seguranca": False}
+        elif linha.startswith("Remv ") and len(linha.split()) > 1:
+            tirados.append(linha.split()[1])
+    return novos, tirados
+
+
+def limpo(texto):
+    """Sem caractere de controle: vai para o relatório e para a conversa com a IA."""
+    return "".join(x for x in str(texto).replace("\t", " ") if x == "\n" or x.isprintable()).strip()
+
+
+def frase(texto, tamanho=200):
+    return " ".join(limpo(texto or "").split())[:tamanho]
+
+
+def lista(nomes, mostrar=20):
+    nomes = sorted(nomes)
+    return ", ".join(nomes[:mostrar]) + (f" … e mais {len(nomes) - mostrar}" if len(nomes) > mostrar else "")
+
+
+class Noite:
+    """O que há para atualizar nesta noite, os lotes já feitos e as regras do que a IA pode pedir."""
+
+    def __init__(self, linhas, dados, novos):
+        self.linhas, self.dados, self.novos = linhas, dados, novos
+        self.lotes = []                              # em ordem; estado: ok | voltou | desfeito | critico
+        self.segurados = {}                          # nome -> motivo, só nesta noite
+        self.base = None                             # os testes de fumaça antes de cada lote
+        self.parou = ""                              # emergência ou falta de snapshot: nada mais é instalado
+        e = c.execucao(ROTINA)
+        self.quebras = [q for q in e.get("quebras") or [] if isinstance(q, dict)]
+        self.esperou = {k: v for k, v in (e.get("segurados") or {}).items() if isinstance(v, int)}
+        self.no_meio = False                         # entre o apt começar e o lote estar conferido
+
+    # ------------------------------------------------ contas
+
+    def feitos(self):
+        return {p for l in self.lotes if l["estado"] == "ok" for p in l["pacotes"]}
+
+    def voltaram(self):
+        """Os de um lote que voltou atrás e que não entraram depois noutro lote."""
+        return {p for l in self.lotes if l["estado"] != "ok" for p in l["pacotes"]} - self.feitos()
+
+    def faltam(self):
+        return [p for p in self.novos if p not in self.feitos()]
+
+    def sem_decisao(self):
+        """O que ainda dá para instalar. Pacote novo não conta: ele só entra junto de quem o pede."""
+        return sorted(p for p in set(self.faltam()) - self.voltaram() - set(self.segurados) if self.novos[p]["de"])
+
+    def sem_resposta(self):
+        """O que a IA ainda não segurou nem instalou, contando o de um lote que voltou atrás (o culpado e os inocentes)."""
+        return sorted(p for p in set(self.faltam()) - set(self.segurados) if self.novos[p]["de"])
+
+    def critico(self):
+        return any(l["estado"] == "critico" for l in self.lotes)
+
+    def pedido(self, nomes):
+        return ["--only-upgrade", "--no-remove", "install", *sorted(p for p in nomes if self.novos[p]["de"])]
+
+    def simular(self, nomes):
+        """(pacotes que entrariam, erro) para um lote com estes nomes."""
+        s = c.rodar(apt() + ["-s", "-o", "Debug::NoLocking=1", *self.pedido(nomes)], timeout=600,
+                    env=dict(ENV_APT, LC_ALL="C"))
+        entram, saem = ler_simulacao(s.stdout)
+        if s.returncode != 0 or saem:
+            return entram, "o apt não consegue instalar só estes" + (f" (tiraria {lista(saem)})" if saem else "")
+        return entram, ""
+
+    # ------------------------------------------------ executar
+
+    def aplicar(self, nomes=None):
+        """Um lote: testes, snapshot, apt, snapshot, testes e, se quebrou, a volta. nomes=None: tudo o que há.
+        Devolve o lote, ou None quando nem começou (self.parou diz por quê)."""
+        if c.ganchos.parado():
+            self.parou = "emergencia"
+            return None
+        n = len(self.lotes) + 1
+        pedido = ["--with-new-pkgs", "upgrade"] if nomes is None else self.pedido(nomes)
+        lote = {"pacotes": sorted(self.faltam() if nomes is None else nomes), "estado": "ok", "motivo": ""}
+        if nomes is not None or n > 1:
+            self.linhas += ["", f"Lote {n}: {len(lote['pacotes'])} pacote(s): {lista(lote['pacotes'])}"]
+        if self.base is None:
+            self.base, _ = fumaca()
+            self.linhas.append("fumaça antes: " + (", ".join(f"{k}={v}" for k, v in self.base.items()) or "nenhum teste instalado"))
+        lote["fumaca_antes"] = antes = dict(self.base)
+        pre = lote["pre"] = criar_snapshot("pre") if tem_snapper() else None
+        if tem_snapper() and pre is None:
+            self.parou = "snapshot"
+            return None
+        if c.ganchos.parado():
+            self.parou = "emergencia"
+            return None
+        # sem teto: matar o apt-get no meio deixaria o dpkg pela metade (revisão do WP 07). Se travar, a unidade
+        # fica ativa (systemctl status gros-agent-atualizacao-semanal) até alguém olhar.
+        self.no_meio = True
+        up = c.rodar(apt() + ["-y", *OPC_APT, *pedido], timeout=None, env=ENV_APT)
+        lote["upgrade_codigo"] = up.returncode
+        cauda = (up.stdout + up.stderr).strip().splitlines()[-40:]
+        lote["saida"] = "\n".join(cauda[-15:])
+        self.linhas += [f"apt upgrade: {'ok' if up.returncode == 0 else 'FALHOU (código %d)' % up.returncode}", ""] + \
+            [f"    {x}" for x in cauda] + [""]
+        pos = lote["pos"] = criar_snapshot("post", pre) if pre is not None else None
+        self.lotes.append(lote)
+
+        depois, regressoes, saidas = self.comparar(antes)
+        self.no_meio = False
+        lote.update(fumaca_depois=depois, regressoes=regressoes)
+        self.linhas.append("fumaça depois: " + (", ".join(f"{k}={v}" for k, v in depois.items()) or "nenhum teste instalado"))
+        self.linhas += [f"  REGRESSÃO {t}: {saidas.get(t, '')}" for t in regressoes]
+        if up.returncode == 0 and not regressoes:
+            self.base = depois
+            return lote
+        lote["motivo"] = "o apt upgrade falhou" if up.returncode != 0 else f"testes que passavam e falharam: {', '.join(regressoes)}"
+        lote["falha"] = lote["saida"] if up.returncode != 0 else "\n".join(f"{t}: {saidas.get(t, '')}" for t in regressoes)
+        self.quebras.append({"quando": f"{datetime.now():%d/%m/%Y}", "pacotes": lote["pacotes"][:30], "total": len(lote["pacotes"]),
+                             "motivo": lote["motivo"], "saida": limpo(lote["falha"])[-300:]})
+        if pre is None or pos is None:
+            lote["estado"], lote["sem_par"] = "critico", True
+            return lote
+        return self.voltar(lote, "voltou")
+
+    def comparar(self, antes):
+        """(testes agora, os que passavam e pararam de passar, a saída deles)."""
+        depois, saidas = fumaca()
+        # "pulou" depois de "ok" também é regressão: o que o teste conferia sumiu com a atualização
+        regressoes = [t for t, v in depois.items() if v != "ok" and antes.get(t) == "ok"]
+        if regressoes:                               # confere de novo: teste instável não derruba atualização
+            de_novo, saidas2 = fumaca()
+            regressoes = [t for t in regressoes if de_novo.get(t) != "ok"]
+            saidas.update(saidas2)
+            depois.update({t: "ok" for t, v in de_novo.items() if v == "ok"})
+        return depois, regressoes, saidas
+
+    def voltar(self, lote, estado):
+        pre, pos = lote["pre"], lote["pos"]
+        self.linhas.append(f"ROLLBACK: snapper undochange {pre}..{pos}")
+        rb = c.rodar(snapper() + ["-c", "root", "undochange", f"{pre}..{pos}"], timeout=1800)
+        lote["rollback_codigo"] = rb.returncode
+        self.linhas += [f"    {x}" for x in (rb.stdout + rb.stderr).strip().splitlines()[-20:]]
+        if rb.returncode != 0:
+            lote["estado"] = "critico"
+            return lote
+        lote["estado"] = estado
+        final, _ = fumaca()
+        lote["fumaca_apos_rollback"] = final
+        self.base = dict(lote["fumaca_antes"])
+        self.linhas.append("fumaça após o rollback: " + (", ".join(f"{k}={v}" for k, v in final.items()) or "-"))
+        return lote
+
+    def fixo(self, fora):
+        """O plano sem IA: tudo o que falta, num lote só, menos os de fora."""
+        fora = set(fora) & set(self.faltam())
+        nomes = {p for p in set(self.faltam()) - fora if self.novos[p]["de"] or not fora}
+        if self.parou or self.critico() or not nomes:
+            return
+        if not fora:
+            self.aplicar()
+            return
+        entram, erro = self.simular(nomes)
+        if erro or fora & set(entram):               # alguém puxa um dos de fora: tira só quem puxa
+            sozinhos = {p: self.simular([p]) for p in nomes}
+            nomes = {p for p, (junto, e) in sozinhos.items() if not e and not fora & set(junto)}
+            entram, erro = self.simular(nomes) if nomes else ({}, "nada sobrou")
+            if erro or fora & set(entram):
+                self.linhas.append("o resto depende do que ficou de fora; tento de novo na próxima semana")
+                return
+        self.aplicar(set(entram) & set(self.novos))
+
+    # ------------------------------------------------ a interface da IA
+
+    def dado(self, d):
+        marca = "dados-" + secrets.token_hex(6)      # quem escreveu o changelog não adivinha onde o dado acaba
+        return f"<{marca}>\n{json.dumps(d, ensure_ascii=False, indent=0)}\n</{marca}>"
+
+    def novidades(self, nomes):
+        """O changelog de cada pacote, só do que é mais novo que a versão instalada."""
+        r = {}
+        for nome in nomes:
+            s = c.rodar(apt() + ["-qq", "changelog", nome], timeout=40, env=dict(ENV_APT, LC_ALL="C", PAGER="cat"))
+            texto, de = s.stdout, self.novos[nome]["de"]
+            if s.returncode != 0 or not texto.strip():
+                r[nome] = "sem changelog disponível"
+                continue
+            corte = re.search(r"^\S+ \(" + re.escape(de) + r"\)", texto, re.M) if de else None
+            r[nome] = limpo(texto[:corte.start()] if corte else texto[:6000])[:1500]
+        return r
+
+    def situacao(self):
+        return {"instalados": len(self.feitos()), "sem_decisao": self.sem_resposta()[:300], "segurados": self.segurados,
+                "voltaram_atras": sorted(self.voltaram())[:100], "lotes_que_restam": MAX_LOTES_IA - len(self.lotes)}
+
+    def apresentar(self):
+        linhas = [f"{n} {d['de'] or '(novo)'} -> {d['para']} ({d['origem']})" + (" SEGURANÇA" if d["seguranca"] else "")
+                  for n, d in self.novos.items()]
+        quebrou = {p for q in self.quebras for p in q.get("pacotes") or []}
+        delicados = sorted((n for n in self.novos if n in quebrou or RE_DELICADO.match(n)), key=lambda n: (n not in quebrou, n))
+        d = {"pacotes": linhas[:300], **({"e_mais": list(self.novos)[300:1500]} if len(linhas) > 300 else {}),
+             "retidos_pelo_apt": self.dados.get("retidos"), "novidades": self.novidades(delicados[:MAX_NOVIDADES]),
+             "o_que_ja_quebrou_neste_pc": self.quebras[-8:],
+             "semanas_seguidas_segurado": {k: v for k, v in self.esperou.items() if k in self.novos}}
+        return (f"Há {len(linhas)} atualização(ões). Você pode instalar em até {MAX_LOTES_IA} lotes. O que há de novo:\n"
+                f"{self.dado(d)}\nMande a primeira etapa.")
+
+    def nomes_pedidos(self, passo):
+        """(nomes que valem, os que não estão na lista)."""
+        pedidos = passo.get("pacotes")
+        if pedidos in ("todos", ["todos"]):
+            return set(self.faltam()) - set(self.segurados), []
+        pedidos = [str(p) for p in pedidos] if isinstance(pedidos, list) else [pedidos] if isinstance(pedidos, str) else []
+        return {p for p in pedidos if p in self.novos and p not in self.feitos()}, [p[:80] for p in pedidos if p not in self.novos]
+
+    def fazer(self, passo):
+        """Confere a etapa pedida, executa e responde. None: parou tudo."""
+        nomes, estranhos = self.nomes_pedidos(passo)
+        resposta = getattr(self, "ia_" + passo["etapa"])(nomes, passo)
+        if self.parou or self.critico():
+            return None
+        if estranhos:
+            resposta["fora_da_lista"] = estranhos[:10]
+        self.linhas.append(f"[Claude] {passo['etapa']}: " + str(resposta.get("recusado") and "recusado: " + resposta["recusado"]
+                                                                 or resposta.get("feito") or "ok"))
+        return f"{self.dado({**resposta, 'situacao': self.situacao()})}\nMande a próxima etapa."
+
+    def ia_listar(self, nomes, _):
+        return {"novidades": self.novidades(sorted(nomes)[:4])} if nomes else {}
+
+    def nao_se_segura(self, nomes):
+        """{pacote: por quê} dos que têm de entrar. Vale também para o desfazer, que é outro jeito de deixar de fora."""
+        quebrou = self.voltaram() | {p for q in self.quebras for p in q.get("pacotes") or []}
+        nao = {p: "é de segurança e nunca quebrou aqui" for p in nomes if self.novos[p]["seguranca"] and p not in quebrou}
+        nao.update({p: f"já esperou {SEMANAS_SEGURADO} semanas" for p in nomes if self.esperou.get(p, 0) >= SEMANAS_SEGURADO})
+        return nao
+
+    def ia_segurar(self, nomes, passo):
+        motivo = frase(passo.get("motivo"))
+        if not nomes or not motivo:
+            return {"recusado": "diga os pacotes da lista e o motivo"}
+        nao = self.nao_se_segura(nomes)
+        sim = sorted(nomes - set(nao))
+        self.segurados.update({p: motivo for p in sim})
+        return {"feito": f"segurou {lista(sim)} ({motivo})" if sim else "nenhum segurado",
+                **({"nao_segurei": dict(sorted(nao.items())[:20])} if nao else {})}
+
+    def ia_atualizar(self, nomes, _):
+        if len(self.lotes) >= MAX_LOTES_IA:
+            return {"recusado": f"já foram {MAX_LOTES_IA} lotes; termine com o relatorio"}
+        nomes -= set(self.segurados)
+        if not nomes:
+            return {"recusado": "nenhum pacote para instalar (não está na lista, já entrou ou está segurado)"}
+        entram, erro = self.simular(nomes)
+        if erro or not entram:
+            return {"recusado": erro or "o apt não tem nada para instalar com estes nomes"}
+        # o que vem junto por dependência entra no lote; o que o apt retém ou a IA segurou, não
+        puxa = {p for p, d in entram.items() if p in self.segurados or (d["de"] and p not in self.novos)}
+        if puxa:
+            return {"recusado": "estes pacotes puxam outros que estão segurados: " + lista(puxa)}
+        nomes = set(entram) & set(self.novos)
+        for l in self.lotes:
+            if l["estado"] != "ok" and set(l["pacotes"]) <= nomes:
+                return {"recusado": "este conjunto já voltou atrás hoje; deixe o culpado de fora"}
+        tudo = nomes == set(self.faltam())
+        lote = self.aplicar(None if tudo else nomes)
+        if lote is None:
+            return {}
+        if lote["estado"] == "ok":
+            return {"feito": f"instalou {len(lote['pacotes'])} pacote(s), testes ok", "testes": lote["fumaca_depois"],
+                    "saida_do_apt": limpo(lote["saida"])[-1200:]}
+        return {"feito": f"voltou atrás: {lote['motivo']}", "motivo": lote["motivo"], "saida": limpo(lote.get("falha", ""))[-2500:]}
+
+    def ia_conferir(self, _, __):
+        testes, saidas = fumaca()
+        return {"feito": "testes: " + (", ".join(f"{k}={v}" for k, v in testes.items()) or "nenhum"), "testes": testes,
+                "saidas": {k: limpo(v)[-600:] for k, v in saidas.items()}}
+
+    def ia_desfazer(self, _, passo):
+        ultimo = self.lotes[-1] if self.lotes else {}
+        if ultimo.get("estado") != "ok":
+            return {"recusado": "não há lote instalado hoje para desfazer"}
+        motivo = "desfeito pelo Claude: " + (frase(passo.get("motivo")) or "sem motivo")
+        _, regressoes, _ = self.comparar(ultimo["fumaca_antes"])
+        nao = {} if regressoes else self.nao_se_segura(ultimo["pacotes"])
+        if nao:
+            return {"recusado": "os testes passam e o lote tem pacote que não pode ficar de fora: " + lista(nao, 5)}
+        if not regressoes:                           # conta como segurado: também tem prazo
+            self.segurados.update({p: motivo for p in ultimo["pacotes"] if self.novos[p]["de"]})
+        ultimo["motivo"] = motivo
+        self.voltar(ultimo, "desfeito")
+        return {"feito": f"desfez o lote de {len(ultimo['pacotes'])} pacote(s)"}
+
+    # ------------------------------------------------ o fim
+
+    def guardar(self):
+        """O que quebrou e há quantas semanas cada um está segurado: a próxima semana começa sabendo."""
+        ficaram = set(self.segurados) & set(self.faltam())
+        c.anotar_execucao(ROTINA, quebras=self.quebras[-8:], segurados={p: self.esperou.get(p, 0) + 1 for p in sorted(ficaram)})
+        self.dados["lotes"] = [{k: v for k, v in l.items() if k not in ("saida", "falha")} for l in self.lotes]
+        self.dados["segurados"] = {p: self.segurados[p] for p in sorted(ficaram)}
+        return ficaram
+
+    def fechar(self, nota, ia):
+        """Compõe o resultado. As chaves soltas de dados descrevem o saldo da noite (quem lê: gros-mcp); os lotes, o caminho."""
+        ficaram, voltaram, feitos = self.guardar(), self.voltaram(), self.feitos()
+        linhas, dados = self.linhas, self.dados
+        bons = [l for l in self.lotes if l["estado"] == "ok"]
+        ruins = [l for l in self.lotes if l["estado"] != "ok"]
+        for k in ("pre", "pos", "upgrade_codigo", "fumaca_antes", "fumaca_depois", "regressoes", "rollback_codigo", "fumaca_apos_rollback"):
+            de = (bons[0] if k in ("pre", "fumaca_antes") else bons[-1]) if bons else (ruins or [{}])[-1]
+            if k in de:
+                dados[k] = de[k]
+        if feitos and len(feitos) < len(self.novos):
+            dados["disponiveis"], dados["pacotes"] = dados["pacotes"], sorted(feitos)
+        if ficaram:
+            linhas += ["", "segurados pelo Claude até a próxima semana:"] + [f"    {p}: {self.segurados[p]}" for p in sorted(ficaram)]
+            nota = f"; {len(ficaram)} segurado(s) pelo Claude até a próxima semana" + nota
+        esperando = f"{len(self.sem_decisao())} atualização(ões) esperando"
+        ruim = next((l for l in ruins if l["estado"] == "critico"), None)
+        if ruim:
+            dados.update({k: ruim[k] for k in ("pre", "pos", "upgrade_codigo", "rollback_codigo", "regressoes") if k in ruim})
+            if ruim.get("sem_par"):
+                return terminar("critico", f"{ruim['motivo']}, e não há par de snapshots para voltar. Veja o relatório e rode "
+                                "'gros doctor'", linhas, dados, True, codigo=1, ia=ia)
+            return terminar("critico", f"{ruim['motivo']}; o ROLLBACK FALHOU. Não reinicie antes de ver o relatório; para tentar "
+                            f"de novo: sudo snapper -c root undochange {ruim['pre']}..{ruim['pos']}", linhas, dados, True, codigo=1, ia=ia)
+        if self.parou and not self.lotes:
+            if self.parou == "snapshot":
+                return terminar("aviso", "não consegui criar o snapshot pré: atualização não começou (sem como desfazer)",
+                                linhas, dados, True, ia=ia)
+            return terminar("info", "parada de emergência acionada: atualização não começou", linhas, dados, False,
+                            codigo=c.INCOMPLETA, ia=ia)
+        if self.parou:
+            porque = "não consegui criar o snapshot do lote seguinte" if self.parou == "snapshot" else "parada de emergência acionada"
+            return terminar("aviso", f"{porque}: parei no meio, com {len(feitos)} pacote(s) atualizado(s) e testado(s); {esperando}",
+                            linhas, dados, self.parou == "snapshot", codigo=c.INCOMPLETA, ia=ia)
+        reiniciar = "; reinicie quando puder" if os.path.exists("/var/run/reboot-required") else ""
+        if feitos and not voltaram:
+            sobra = f"; {esperando}" if self.sem_decisao() else ""
+            return terminar("ok", f"{len(feitos)} pacote(s) atualizado(s); testes de fumaça ok{sobra}{nota}{reiniciar}", linhas, dados,
+                            False, em_dia=True, ia=ia)
+        if not self.lotes:
+            return terminar("aviso", "nada foi instalado" + nota, linhas, dados, True, ia=ia)
+        motivo = "; ".join(dict.fromkeys(l["motivo"] for l in ruins if l["motivo"]))
+        if feitos:
+            return terminar("problema", f"{len(feitos)} pacote(s) atualizado(s); {lista(voltaram, 5)} ficou de fora porque quebra: "
+                            f"{motivo} (rollback automático ok){nota}. Reinicie quando puder.", linhas, dados, True, ia=ia)
+        return terminar("falhou", f"{motivo}; voltei o sistema ao snapshot {ruins[0]['pre']} (rollback automático ok). "
+                        "Reinicie para garantir que nada da versão nova ficou carregado.", linhas, dados, True, ia=ia)
+
+
+def com_ia():
+    """O módulo da conversa, se a IA conduz esta noite. Chamada na hora (--agora: o dono ou o próprio Claude, pelo
+    gros-mcp, já estão decidindo) fica no plano fixo."""
+    if c.AGORA or c.ganchos.nivel() == 0 or not tem_snapper() or not c.ia_ligada(ROTINA) \
+            or c.conf_rotinas("atualizacao_com_ia", "sim").lower() not in ("sim", "yes", "1"):
+        return None
+    import _conduz
+    return _conduz if _conduz.instalado() else None
+
+
+def rodar(args):
+    # o timer e o "atualize agora" do gros-mcp podem cair juntos: só um atualiza
+    with open(os.path.join(c.dir_relatorios(ROTINA), ".trava"), "w") as trava:
+        try:
+            fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print("já há uma atualização rodando; esta não começou")
+            return c.INCOMPLETA
+        return atualizar()
+
+
+def atualizar():
+    linhas, dados = [], {}
+    u = c.rodar(apt() + ["-o", "DPkg::Lock::Timeout=900", "update"], timeout=1200, env=ENV_APT)
+    linhas.append(f"apt update: {'ok' if u.returncode == 0 else 'FALHOU'}")
+    if u.returncode != 0:
+        dados["erro_update"] = (u.stdout + u.stderr)[-1500:]
+        repetida = bool(c.execucao(ROTINA).get("falhas"))
+        return terminar("info" if repetida else "aviso", "apt update falhou (sem rede ou repositório fora do ar); nada foi "
+                        f"instalado; tento de novo em {c.ESPERA_H} h", linhas + ["", dados["erro_update"]], dados,
+                        not repetida, codigo=c.INCOMPLETA)
+    s = c.rodar(apt() + ["-s", "-o", "Debug::NoLocking=1", "--with-new-pkgs", "upgrade"], timeout=600,
+                env=dict(ENV_APT, LC_ALL="C"))
+    if s.returncode != 0:                            # sem isto, uma simulação quebrada virava "nada para atualizar"
+        dados["erro_simulacao"] = (s.stdout + s.stderr)[-1500:]
+        return terminar("problema", "o apt não conseguiu calcular a atualização; nada foi instalado",
+                        linhas + ["", dados["erro_simulacao"]], dados, True)
+    novos, _ = ler_simulacao(s.stdout)
+    pacotes = dados["pacotes"] = list(novos)
+    linhas.append(f"atualizações disponíveis: {len(pacotes)}" + (f" ({lista(pacotes)})" if pacotes else ""))
+    dados["retidos"] = presos = retidos(s.stdout)
+    nota_retidos = f"; {len(presos)} retido(s) pelo apt" if presos else ""
+    if presos:
+        linhas.append(f"retidos pelo apt (não entram sozinhos): {', '.join(presos)}")
+    if not pacotes:
+        return terminar("ok", "nada para atualizar" + nota_retidos, linhas, dados, False, em_dia=True)
+    if not tem_snapper() and c.conf_rotinas("atualizar_sem_snapshot", "nao").lower() not in ("sim", "yes", "1"):
+        return terminar("aviso", f"{len(pacotes)} atualização(ões) esperando; sem snapshot (raiz não é btrfs) não instalo "
+                        "sozinho. Para instalar: sudo apt upgrade", linhas, dados, True)
+    livre = livre_gb()
+    linhas.append(f"espaço livre: {livre:.1f} GB")
+    if livre < LIVRE_MIN_GB:
+        return terminar("aviso", f"{len(pacotes)} atualização(ões) esperando, mas só há {livre:.1f} GB livres (preciso de "
+                        f"{LIVRE_MIN_GB}); nada foi instalado. Para liberar: sudo apt clean", linhas, dados, True)
+
+    noite, ia, conduz = Noite(linhas, dados, novos), None, None
+    if not c.ganchos.parado():
+        conduz = com_ia()
+    if conduz:
+        ia = conduz.conduzir(noite)                  # volta com o processo do Claude já fora
+        dados["ia"] = {k: v for k, v in ia.items() if k != "texto"}
+        linhas.append("[Claude] terminou" if ia["terminou"] else f"[Claude] saiu: {ia['motivo']}; o script segue sozinho")
+        if not ia["terminou"]:                       # de quem falhou no meio não se aproveita a decisão, só o que os testes viram
+            noite.segurados.clear()
+            for lote in noite.lotes:
+                if lote["estado"] == "desfeito":
+                    lote["pacotes"], lote["motivo"] = [], ""
+    noite.fixo(noite.voltaram() | set(noite.segurados))
+    return noite.fechar(nota_retidos, ia)
+
+
+if __name__ == "__main__":
+    c.principal(ROTINA, rodar)
