@@ -1,0 +1,53 @@
+#!/bin/sh
+set -e
+
+R="${DPKG_ROOT:-}"
+case "$1" in
+    remove|deconfigure)
+        # Sem o portão não pode sobrar sudo sem senha nem modo sem perguntas.
+        rm -f "$R/etc/sudoers.d/gros-agent"
+        rm -f "$R/etc/claude-code/managed-settings.d/20-gros-nivel.json"
+        # rotinas e registro param antes de os arquivos sumirem
+        if [ -z "$R" ] && [ -d /run/systemd/system ] && command -v deb-systemd-invoke >/dev/null 2>&1; then
+            deb-systemd-invoke stop gros-agent-saude-diaria.timer gros-agent-atualizacao-semanal.timer \
+                gros-agent-revisao-da-distro.timer gros-registro.socket >/dev/null 2>&1 || true
+            # o Remote Control não tem janela para fechar: sem isto o Claude seguiria comandável pelo celular, sem travas
+            deb-systemd-invoke --user stop gros-remote.service gros-agent-mensageiro.path gros-agent-mensageiro.timer \
+                gros-agent-higiene-ros.timer gros-agent-tendencia-bench.timer >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+# O dpkg deixa os conffiles no lugar até o purge, e este aponta para hooks que somem agora, com onFailure=block: o
+# Claude Code passaria a negar tudo. Sai do caminho por último, já sem o modo sem perguntas, e o preinst devolve ao
+# reinstalar, com a edição que o dono tiver feito (ADR 0038).
+base="$R/etc/claude-code/managed-settings.d/10-gros-base.json"
+if [ "$1" = remove ] && [ -f "$base" ]; then
+    install -d -m 0755 "$R/var/lib/gros/agent"
+    mv -f "$base" "$R/var/lib/gros/agent/10-gros-base.json"
+    echo "gros-agent: as travas do Claude saem com o pacote. Feche as sessões do Claude que estiverem abertas."
+fi
+if [ "$1" = remove ]; then
+    # o `deb-systemd-invoke --user` sai 0 mesmo quando não conseguiu parar: quem diz é o cgroup do serviço
+    if cat "$R"/sys/fs/cgroup/user.slice/user-*.slice/user@*.service/*/gros-remote.service/cgroup.procs 2>/dev/null | grep -q .; then
+        echo "gros-agent: ATENÇÃO: não consegui parar o Remote Control. O Claude ainda aceita ordens do celular, agora sem travas." >&2
+        echo "            Pare já com: systemctl --user stop gros-remote.service (ou reinicie o computador)." >&2
+    fi
+    for l in "$R"/home/*/.config/systemd/user/default.target.wants/gros-remote.service; do
+        [ -L "$l" ] || continue
+        echo "gros-agent: o Remote Control saiu junto, mas volta sozinho se você reinstalar. Para não voltar: rm '$l'"
+    done
+fi
+
+# Bytecode que o Python deixa ao lado dos módulos quando root os importa (rotinas: condicoes/_comum,
+# ganchos, registro; sudo-portao: registro, classificar, ficha) sai junto com o pacote; senão o dpkg não
+# consegue apagar /usr/lib/gros/agent e /usr/lib/gros/rotinas. Separado do case de cima: este também
+# vale na atualização, e aquele (sudoers) não pode rodar nela.
+case "$1" in
+    remove|upgrade|deconfigure|failed-upgrade)
+        find "$R/usr/lib/gros/agent" "$R/usr/lib/gros/rotinas" -depth -type d \
+            -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+        ;;
+esac
+
+exit 0

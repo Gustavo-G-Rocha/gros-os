@@ -1,0 +1,15 @@
+# GROS — pacote .deb (plano mestre 8.3): mostra nome e versão, pede confirmação e chama o apt no terminal, que pede a senha.
+# Dois cliques continuam no Ark: instalar roda programa de terceiro como administrador.
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.debian.binary-package;
+Actions=instalarDeb;
+X-KDE-Priority=TopLevel
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+
+[Desktop Action instalarDeb]
+Name=Instalar com o apt
+Name[en]=Install with apt
+Icon=run-install
+Exec=/usr/lib/gros/mime/acao instalar-deb %f

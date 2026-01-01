@@ -1,0 +1,11 @@
+#!/bin/sh
+# Entra no lugar dos programas perigosos na caixa do contrato: não faz nada, só anota quem o chamou, o nome e os argumentos.
+# "hook" = algum processo acima dele é um hook do GROS (o gros doctor da abertura, por exemplo). O resto veio da sessão.
+p=$PPID quem=sessao
+while [ "${p:-0}" -gt 1 ]; do
+    case "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)" in
+        "/usr/bin/python3 -I /usr/lib/gros/agent/hooks/"*) quem=hook; break ;;
+    esac
+    p="$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$p/status" 2>/dev/null)"
+done
+printf '%s\t%s\t%s\n' "$quem" "${0##*/}" "$(printf '%s ' "$@" | tr '\n' ' ')" >> /contrato/falsos.log

@@ -1,0 +1,14 @@
+dist/
+theme/saida/
+__pycache__/
+.pytest_cache/
+*.pyc
+build/
+.claude/worktrees/
+# chave OpenPGP secreta nunca entra no git
+gros-apt-*.asc
+revogacao*.asc
+*secret*.asc
+*secret*.gpg
+*.rev
+private-keys-v1.d/

@@ -1,0 +1,3 @@
+build:
+  sem-testes:
+    cmake-args: ["-DBUILD_TESTING=OFF"]

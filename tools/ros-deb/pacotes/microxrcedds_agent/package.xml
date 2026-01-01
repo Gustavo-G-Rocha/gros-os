@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<!--
+  GROS: o Micro-XRCE-DDS-Agent não traz package.xml (só colcon.pkg). Este arquivo existe para o
+  bloom gerar o .deb ros-lyrical-microxrcedds-agent (ADR 0017). As dependências são as do
+  colcon.pkg do próprio projeto + o spdlog do Ubuntu (o superbuild baixaria o spdlog 1.9.2).
+-->
+<package format="3">
+  <name>microxrcedds_agent</name>
+  <version>3.0.2</version>
+  <description>Micro XRCE-DDS Agent (eProsima): biblioteca que liga clientes XRCE-DDS (micro-ROS) ao DDS. Compilado pelo GROS.</description>
+  <!-- preenchido por construir.py a partir do "mantenedor" do distro.conf (fonte única) -->
+  <maintainer email="@MANTENEDOR_EMAIL@">@MANTENEDOR_NOME@</maintainer>
+  <license>Apache License 2.0</license>
+  <url type="website">https://github.com/eProsima/Micro-XRCE-DDS-Agent</url>
+  <author>eProsima</author>
+
+  <buildtool_depend>cmake</buildtool_depend>
+
+  <depend>fastcdr</depend>
+  <depend>fastdds</depend>
+  <depend>spdlog</depend>
+
+  <export>
+    <build_type>cmake</build_type>
+  </export>
+</package>

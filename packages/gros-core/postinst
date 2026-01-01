@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        # Só aplica ao vivo num sistema de verdade (não em chroot/contêiner de build).
+        if [ -d /run/systemd/system ]; then
+            sysctl --quiet --system >/dev/null 2>&1 || true
+            udevadm control --reload >/dev/null 2>&1 || true
+            systemctl daemon-reload >/dev/null 2>&1 || true
+            systemd-tmpfiles --create /usr/lib/tmpfiles.d/gros-modo.conf >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+exit 0

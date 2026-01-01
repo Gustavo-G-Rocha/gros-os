@@ -1,0 +1,22 @@
+#!/bin/bash
+# Gancho de montagem do gros-mime (tools/build-deb.sh): montar <dir-do-pacote> <raiz-do-repo>
+# Copia o gerador do corpus, o conferidor e os dados dele (a fonte fica em mime/ e tools/, sem duplicar no git).
+set -euo pipefail
+d="$1"
+r="$2"
+install -D -m 0644 "$r/mime/corpus.py" "$d/usr/lib/gros/mime/corpus.py"
+install -D -m 0644 "$r/mime/formatos.py" "$d/usr/lib/gros/mime/formatos.py"
+install -D -m 0644 "$r/mime/abrir.py" "$d/usr/lib/gros/mime/abrir.py"
+install -D -m 0755 "$r/tools/checar-mime.py" "$d/usr/lib/gros/mime/checar-mime"
+install -D -m 0644 "$r/mime/tipos-resolute.tsv" "$d/usr/share/gros/mime/tipos-resolute.tsv"
+install -D -m 0644 "$r/mime/aplicativos.ini" "$d/usr/share/gros/mime/aplicativos.ini"
+install -D -m 0644 "$r/mime/abertura.ini" "$d/usr/share/gros/mime/abertura.ini"
+# de onde o checar-mime tira o que é da Lite e os programas de cada metapacote
+install -D -m 0644 "$r/packages/metapacotes.ini" "$d/usr/share/gros/mime/metapacotes.ini"
+# os fixos (arquivos feitos com codificador de verdade) são parte do corpus: sem eles o pacote não sai
+[ -f "$r/mime/fixos/LEIA-ME.md" ] || { echo "gros-mime: falta mime/fixos (tests/corpus-chroot.sh --fixos)" >&2; exit 1; }
+(cd "$r/mime/fixos" && find . -type f -print0) | while IFS= read -r -d '' f; do
+    install -D -m 0644 "$r/mime/fixos/$f" "$d/usr/share/gros/mime/fixos/${f#./}"
+done
+# cache de bytecode de algum teste não vai para o pacote
+find "$d" -name __pycache__ -prune -exec rm -rf {} +

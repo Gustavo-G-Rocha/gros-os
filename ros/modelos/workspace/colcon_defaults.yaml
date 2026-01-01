@@ -1,0 +1,4 @@
+# Opções que o colcon usa sempre que roda nesta pasta. A linha de comando vence.
+build:
+  symlink-install: true
+  # mixin: [sem-testes]
