@@ -1,0 +1,31 @@
+# tools/checar-pacotes.py --tamanho na forja, 22/12/2026, commit e5c5bf0 — ADR 0004
+archive Ubuntu: 387/387 pacotes com candidato
+ROS 2 lyrical (rosdistro): 41/41 pacotes liberados
+fornecedor, conferidos por tools/checar-fornecedores.py: claude-code, claude-desktop, code, firefox, firefox-l10n-pt-br, ros-dev-tools
+Flatpak (15 IDs), conferidos por tools/checar-fornecedores.py
+
+tamanho de cada metapacote sobre uma base mínima (apt-get --simulate, com Recommends):
+  gros-ros                           199 pacotes       212 MB de download
+  gros-robot-drivers                 184 pacotes        98 MB de download
+  gros-claude                          4 pacotes         1 MB de download
+  gros-dev-native                    617 pacotes       867 MB de download
+  gros-dev-web                       783 pacotes       306 MB de download
+  gros-dev-db                        311 pacotes       243 MB de download
+  gros-embedded                      477 pacotes       352 MB de download
+  gros-files                        1826 pacotes      1385 MB de download
+  gros-office                       1009 pacotes      1034 MB de download
+  gros-media                        1054 pacotes       781 MB de download
+  gros-eng-eletrica                  469 pacotes       548 MB de download
+  gros-eng-cad                       543 pacotes       565 MB de download
+  gros-eng-civil                     534 pacotes       480 MB de download
+  gros-eng-mecanica                  494 pacotes       476 MB de download
+  gros-eng-controle                  581 pacotes       524 MB de download
+  gros-ciencia                      1607 pacotes       918 MB de download
+  gros-estatistica                  1582 pacotes      1362 MB de download
+  gros-maker                         555 pacotes       590 MB de download
+  gros-compat                        600 pacotes       657 MB de download
+  gros-extra-radio                   500 pacotes       359 MB de download
+  gros-extra-engenharia-reversa       18 pacotes        12 MB de download
+  gros-extra-perifericos             374 pacotes       263 MB de download
+  gros-extra-jogos                   497 pacotes       457 MB de download
+  gros-extra-cfd                     484 pacotes       469 MB de download

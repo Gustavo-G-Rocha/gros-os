@@ -1,0 +1,47 @@
+=== START CALAMARES 3.3.14
+2026-12-22 - 20:27:29 [6]:     Building partition information map
+2026-12-22 - 20:27:29 [6]:     .. partitions on "/dev/nbd0"
+2026-12-22 - 20:27:29 [6]:     ..  mapping for "" "unallocated"
+     mountPoint: :   ""
+     fs: :   "unknown"
+     claimed :   "false"
+2026-12-22 - 20:27:29 [6]:     ..  mapping for "" "New Partition"
+     mountPoint: :   "/boot/efi"
+     fs: :   "fat32"
+     claimed :   "true"
+2026-12-22 - 20:27:29 [6]:     ..  mapping for "" "New Partition"
+     mountPoint: :   "/"
+     fs: :   "btrfs"
+     claimed :   "true"
+2026-12-22 - 20:27:29 [6]: QStringList findEssentialLVs(const QList<PartitionCoreModule::DeviceInfo*>&)
+2026-12-22 - 20:27:29 [6]:     Checking LVM use on 1 devices
+2026-12-22 - 20:27:29 [6]: QVariantList FillGlobalStorageJob::createPartitionList() const
+2026-12-22 - 20:27:29 [6]:     Building partition information map
+2026-12-22 - 20:27:29 [6]:     .. partitions on "/dev/nbd0"
+2026-12-22 - 20:27:29 [6]:     ..  mapping for "" "unallocated"
+     mountPoint: :   ""
+     fs: :   "unknown"
+     claimed :   "false"
+2026-12-22 - 20:27:29 [6]:     ..  mapping for "" "New Partition"
+     mountPoint: :   "/boot/efi"
+     fs: :   "fat32"
+     claimed :   "true"
+2026-12-22 - 20:27:29 [6]:     ..  mapping for "" "New Partition"
+     mountPoint: :   "/"
+     fs: :   "btrfs"
+     claimed :   "true"
+2026-12-22 - 20:27:31 [6]: QStringList findEssentialLVs(const QList<PartitionCoreModule::DeviceInfo*>&)
+2026-12-22 - 20:27:31 [6]:     Checking LVM use on 1 devices
+2026-12-22 - 20:27:31 [6]: void Calamares::JobThread::finalize()
+2026-12-22 - 20:27:31 [6]:     There are 10 jobs, total weight 2
+2026-12-22 - 20:27:31 [6]:     .. Job 1 "gros_freio" +wt 1 tot.wt 1
+2026-12-22 - 20:27:31 [6]:     .. Job 2 "Gerenciando configurações de auto-montagem…" +wt 0.111111 tot.wt 1.11111
+2026-12-22 - 20:27:31 [6]:     .. Job 3 "Limpando todas as montagens temporárias…" +wt 0.111111 tot.wt 1.22222
+2026-12-22 - 20:27:31 [6]:     .. Job 4 "Limpar as montagens para as operações nas partições em /dev/nbd0" +wt 0.111111 tot.wt 1.33333
+2026-12-22 - 20:27:31 [6]:     .. Job 5 "Criando nova tabela de partições gpt em /dev/nbd0…" +wt 0.111111 tot.wt 1.44444
+2026-12-22 - 20:27:31 [6]:     .. Job 6 "Criar nova partição de 300MiB em /dev/nbd0 (nbd0)" +wt 0.111111 tot.wt 1.55556
+2026-12-22 - 20:27:31 [6]:     .. Job 7 "Definir marcadores na partição fat32 de 300MiB" +wt 0.111111 tot.wt 1.66667
+2026-12-22 - 20:27:31 [6]:     .. Job 8 "Criar nova partição de 51015MiB em /dev/nbd0 (nbd0) com entradas gros" +wt 0.111111 tot.wt 1.77778
+2026-12-22 - 20:27:31 [6]:     .. Job 9 "Definir informações da partição" +wt 0.111111 tot.wt 1.88889
+2026-12-22 - 20:27:31 [6]:     .. Job 10 "Gerenciando configurações de auto-montagem…" +wt 0.111111 tot.wt 2
+2026-12-22 - 20:27:31 [6]: virtual void Calamares::JobThread::run()

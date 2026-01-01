@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Visualizar robô (RViz)
+Comment=Mostra o URDF/Xacro no RViz com robot_state_publisher
+Exec=/usr/lib/gros/mime/acao robo %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=view-preview
+Terminal=false
+NoDisplay=true
+Categories=Science;Robotics;
+MimeType=application/x-urdf+xml;application/x-xacro+xml;
