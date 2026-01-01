@@ -1,0 +1,553 @@
+#!/usr/bin/python3
+"""fontes — repositórios apt de fornecedor do GROS (ADR 0007). Parte do pacote gros-repos.
+
+    fontes estado [--todos-ligados]   cada repositório: ligado, fora (e por quê), chave conferida
+    fontes verificar           confere a impressão digital e a validade de cada chave entregue
+    fontes sincronizar [-q]    liga ou desliga cada repositório (link em /etc/apt/sources.list.d)
+    fontes problemas           só o que precisa de atenção, "nível<TAB>texto" por linha (lido pelo gros doctor)
+    fontes desfazer            tira todos os links (o postrm faz o mesmo em sh)
+
+Regras do "sincronizar" (rodado pelo postinst e pelo gatilho em /etc/apt/sources.list.d):
+  - a chave do repositório tem de ter a impressão digital documentada (X-Gros-Impressao); senão ele
+    NÃO é ligado e o comando sai com 1;
+  - se o mesmo repositório (endereço + suite) já está configurado em outro arquivo — pelo administrador,
+    ou pelo pacote oficial do fornecedor (ex.: ros2-apt-source do ROS) — o do GROS fica de fora:
+    duas definições com chaves diferentes fazem o apt parar ("Conflicting values set for option Signed-By");
+  - o apt compara o Signed-By por endereço + suite, sem olhar deb ou deb-src. Se o outro arquivo só tem o
+    código-fonte (deb-src), o do GROS é ligado quando as chaves não brigam e, se brigam, fica de fora com aviso;
+  - outra coisa no lugar do link (o ADR ensina "ln -sf /dev/null"; arquivo comum também vale) é o administrador
+    desligando: fica como está, calado. Só há aviso se o arquivo não tem o campo Types, porque aí o apt para.
+
+Só biblioteca padrão. GROS_RAIZ=/outro/lugar trabalha numa árvore de teste (pytest).
+"""
+from __future__ import annotations
+
+import base64
+import glob
+import hashlib
+import os
+import re
+import sys
+import time
+
+RAIZ = os.environ.get("GROS_RAIZ", "/")
+REPOS = "/usr/share/gros/repos"
+LISTA_D = "/etc/apt/sources.list.d"
+SOURCES_LIST = "/etc/apt/sources.list"
+PREFIXO = "gros-"
+AVISO_DIAS = 180          # avisa quando uma chave vence em menos que isso
+
+FALSO = {"no", "false", "without", "off", "disable", "0"}
+NOME_VALIDO = re.compile(r"^[A-Za-z0-9_.:-]+$")   # o apt ignora arquivos com outros caracteres
+
+
+def caminho(p: str) -> str:
+    return os.path.join(RAIZ, p.lstrip("/"))
+
+
+# ------------------------------------------------------------------ deb822 e formato de uma linha
+
+def ler_deb822(texto: str, estrito: bool = True) -> list[dict[str, str]]:
+    """Estrofes de um arquivo deb822 (.sources). Chaves em minúsculas; continuação vira quebra de linha.
+
+    estrito=False (arquivos que não são do GROS): tolera o que não entende, como o apt costuma tolerar.
+    """
+    estrofes, atual, chave = [], {}, None
+    for linha in texto.splitlines() + [""]:
+        if linha.startswith("#"):
+            continue
+        if not linha.strip():
+            if atual:
+                estrofes.append(atual)
+            atual, chave = {}, None
+            continue
+        if linha[0] in " \t":
+            if chave is None:
+                if estrito:
+                    raise ValueError(f"linha de continuação sem campo: {linha!r}")
+                continue
+            atual[chave] += "\n" + linha.strip()
+            continue
+        if ":" not in linha:
+            if estrito:
+                raise ValueError(f"linha sem ':': {linha!r}")
+            continue
+        k, v = linha.split(":", 1)
+        chave = k.strip().lower()
+        if chave in atual and estrito:
+            raise ValueError(f"campo repetido: {k}")
+        atual[chave] = v.strip()
+    return estrofes
+
+
+def ativa(estrofe: dict[str, str]) -> bool:
+    return estrofe.get("enabled", "yes").strip().lower() not in FALSO
+
+
+def normalizar(uri: str) -> str:
+    """http://Packages.ros.org/ros2/ubuntu/ -> packages.ros.org/ros2/ubuntu (esquema e barra final não contam)."""
+    u = re.sub(r"^[A-Za-z0-9+.-]*://", "", uri.strip()).rstrip("/")
+    host, _, resto = u.partition("/")
+    return host.lower() + ("/" + resto if resto else "")
+
+
+def pares_deb822(estrofe: dict[str, str]) -> set[tuple[str, str]]:
+    return {(normalizar(u), s) for u in estrofe.get("uris", "").split() for s in estrofe.get("suites", "").split()}
+
+
+def entradas_deb822(estrofe: dict[str, str]) -> list[dict]:
+    """[{pares, tipos, chave}] de uma estrofe ativa. chave = Signed-By ("" se não há)."""
+    tipos = set(estrofe.get("types", "").split()) & {"deb", "deb-src"}
+    if not tipos or not ativa(estrofe):
+        return []
+    return [{"pares": pares_deb822(estrofe), "tipos": tipos, "chave": estrofe.get("signed-by", "")}]
+
+
+def entradas_lista(texto: str) -> list[dict]:
+    """O mesmo para o formato antigo (uma linha)."""
+    entradas = []
+    for linha in texto.splitlines():
+        linha = linha.split("#", 1)[0].strip()
+        opcoes = re.search(r"\[([^\]]*)\]", linha)
+        p = re.sub(r"\[[^\]]*\]", " ", linha, count=1).split()
+        if len(p) >= 3 and p[0] in ("deb", "deb-src"):
+            chave = re.search(r"(?:^|\s)signed-by=(\S+)", opcoes.group(1), re.I) if opcoes else None
+            entradas.append({"pares": {(normalizar(p[1]), p[2])}, "tipos": {p[0]}, "chave": chave.group(1) if chave else ""})
+    return entradas
+
+
+# ------------------------------------------------------------------ OpenPGP (só o necessário para conferir)
+
+def crc24(dados: bytes) -> int:
+    crc = 0xB704CE
+    for b in dados:
+        crc ^= b << 16
+        for _ in range(8):
+            crc <<= 1
+            if crc & 0x1000000:
+                crc ^= 0x1864CFB
+    return crc & 0xFFFFFF
+
+
+INICIO, FIM = "-----BEGIN PGP PUBLIC KEY BLOCK-----", "-----END PGP PUBLIC KEY BLOCK-----"
+
+
+def desarmorar(dados: bytes) -> bytes:
+    """Todos os blocos do .asc, juntos: o apt confia em todos, não só no primeiro. O que não for armadura
+    bem formada é recusado, nunca pulado — o gpgv poderia ler o que este leitor deixasse passar."""
+    if b"-----BEGIN PGP" not in dados:
+        return dados                                   # já é binário (.gpg)
+    bruto, bloco, cabecalho, soma = b"", None, False, None
+    for linha in (l.strip() for l in dados.decode("ascii", "strict").splitlines()):
+        if bloco is None:
+            if linha == INICIO:
+                bloco, cabecalho, soma = [], True, None
+            elif linha:
+                raise ValueError(f"texto fora do bloco da chave: {linha[:40]!r}")
+        elif linha == FIM:
+            pedaco = base64.b64decode("".join(bloco), validate=True)
+            if soma is not None and soma != crc24(pedaco):
+                raise ValueError("soma CRC24 da armadura não confere")
+            bruto, bloco = bruto + pedaco, None
+        elif not linha:
+            cabecalho = False
+        elif cabecalho and re.match(r"[A-Za-z]+: ", linha):
+            continue                                   # "Version: ...", "Comment: ..."
+        elif soma is None and re.fullmatch(r"=[A-Za-z0-9+/]{4}", linha):
+            soma = int.from_bytes(base64.b64decode(linha[1:]), "big")
+        elif soma is None and re.fullmatch(r"[A-Za-z0-9+/]+=*", linha):
+            bloco.append(linha)
+            cabecalho = False
+        else:
+            raise ValueError(f"linha estranha na armadura: {linha[:40]!r}")
+    if bloco is not None:
+        raise ValueError("bloco de chave sem fim")
+    return bruto
+
+
+def pacotes(b: bytes):
+    i = 0
+    while i < len(b):
+        cab = b[i]
+        i += 1
+        if not cab & 0x80:
+            raise ValueError("pacote OpenPGP inválido")
+        if cab & 0x40:                                 # formato novo
+            tag = cab & 0x3F
+            o = b[i]
+            i += 1
+            if o < 192:
+                n = o
+            elif o < 224:
+                n = ((o - 192) << 8) + b[i] + 192
+                i += 1
+            elif o == 255:
+                n = int.from_bytes(b[i:i + 4], "big")
+                i += 4
+            else:
+                raise ValueError("comprimento parcial não é usado em chaves públicas")
+        else:                                          # formato antigo
+            tag = (cab >> 2) & 0x0F
+            t = cab & 3
+            if t == 3:
+                n = len(b) - i
+            else:
+                k = (1, 2, 4)[t]
+                n = int.from_bytes(b[i:i + k], "big")
+                i += k
+        if i + n > len(b):
+            raise ValueError("pacote OpenPGP cortado")
+        yield tag, b[i:i + n]
+        i += n
+
+
+def impressao(corpo: bytes) -> str:
+    v = corpo[0]
+    if v == 4:
+        return hashlib.sha1(b"\x99" + len(corpo).to_bytes(2, "big") + corpo).hexdigest().upper()
+    if v == 6:
+        return hashlib.sha256(b"\x9b" + len(corpo).to_bytes(4, "big") + corpo).hexdigest().upper()
+    if v == 5:
+        return hashlib.sha256(b"\x9a" + len(corpo).to_bytes(4, "big") + corpo).hexdigest().upper()
+    raise ValueError(f"versão de chave OpenPGP não suportada: {v}")
+
+
+def subpacotes(b: bytes):
+    i = 0
+    while i < len(b):
+        o = b[i]
+        i += 1
+        if o < 192:
+            n = o
+        elif o < 255:
+            n = ((o - 192) << 8) + b[i] + 192
+            i += 1
+        else:
+            n = int.from_bytes(b[i:i + 4], "big")
+            i += 4
+        yield b[i] & 0x7F, b[i + 1:i + n]
+        i += n
+
+
+def assinatura(corpo: bytes) -> dict:
+    v = corpo[0]
+    if v not in (4, 6):
+        return {"tipo": None}
+    tipo = corpo[1]
+    k = 2 if v == 4 else 4
+    nh = int.from_bytes(corpo[4:4 + k], "big")
+    hashed = corpo[4 + k:4 + k + nh]
+    j = 4 + k + nh
+    nu = int.from_bytes(corpo[j:j + k], "big")
+    unhashed = corpo[j + k:j + k + nu]
+    s = {"tipo": tipo, "criada": 0, "validade": None, "emissor": set()}
+    for area, confiavel in ((hashed, True), (unhashed, False)):
+        for t, d in subpacotes(area):
+            if t == 2 and confiavel:
+                s["criada"] = int.from_bytes(d[:4], "big")
+            elif t == 9 and confiavel:
+                s["validade"] = int.from_bytes(d[:4], "big")
+            elif t == 16:
+                s["emissor"].add(d.hex().upper())
+            elif t == 33:
+                s["emissor"].add(d[1:].hex().upper())
+    return s
+
+
+def chaves(dados: bytes) -> list[dict]:
+    """[{impressao, criada, expira (epoch ou None), revogada, uids, subchaves: [{impressao, criada, expira}]}]"""
+    lista, atual, alvo = [], None, None
+    for tag, corpo in pacotes(desarmorar(dados)):
+        if tag == 6:
+            atual = {"impressao": impressao(corpo), "criada": int.from_bytes(corpo[1:5], "big"),
+                     "expira": None, "revogada": False, "uids": [], "subchaves": [], "_auto": []}
+            lista.append(atual)
+            alvo = atual
+        elif atual is None:
+            continue
+        elif tag == 13:
+            atual["uids"].append(corpo.decode("utf-8", "replace"))
+            alvo = atual
+        elif tag == 14:
+            alvo = {"impressao": impressao(corpo), "criada": int.from_bytes(corpo[1:5], "big"), "expira": None, "_auto": []}
+            atual["subchaves"].append(alvo)
+        elif tag == 2:
+            s = assinatura(corpo)
+            fp = atual["impressao"]
+            if s["emissor"] and not any(fp.endswith(e) for e in s["emissor"]):
+                continue                               # certificação de terceiro: não conta
+            if s["tipo"] == 0x20:
+                atual["revogada"] = True
+            elif (alvo is atual and s["tipo"] in (0x10, 0x11, 0x12, 0x13, 0x1F)) or (alvo is not atual and s["tipo"] == 0x18):
+                alvo["_auto"].append(s)
+    for k in lista:
+        for item in [k] + k["subchaves"]:
+            auto = sorted(item.pop("_auto"), key=lambda s: s["criada"])
+            if auto and auto[-1]["validade"]:
+                item["expira"] = item["criada"] + auto[-1]["validade"]
+    return lista
+
+
+# ------------------------------------------------------------------ repositórios do GROS
+
+def repos_do_gros() -> list[dict]:
+    lista = []
+    for arq in sorted(glob.glob(os.path.join(caminho(REPOS), "*.sources"))):
+        nome = os.path.basename(arq)[:-len(".sources")]
+        with open(arq, encoding="utf-8") as f:
+            estrofes = ler_deb822(f.read())
+        if len(estrofes) != 1:
+            raise ValueError(f"{arq}: precisa ter exatamente uma estrofe (tem {len(estrofes)})")
+        lista.append({"nome": nome, "arquivo": arq, "e": estrofes[0],
+                      "link": os.path.join(caminho(LISTA_D), f"{PREFIXO}{nome}.sources")})
+    return lista
+
+
+def conferir_chave(repo: dict, agora: float | None = None) -> tuple[str, str]:
+    """('ok'|'aviso'|'erro', mensagem)."""
+    agora = time.time() if agora is None else agora
+    e = repo["e"]
+    esperado = e.get("x-gros-impressao", "").replace(" ", "").upper()
+    anel = e.get("signed-by", "")
+    if not esperado:
+        return "erro", "sem X-Gros-Impressao"
+    if not anel.startswith("/"):
+        return "erro", "Signed-By precisa ser o caminho de um chaveiro"
+    try:
+        with open(caminho(anel), "rb") as f:
+            ks = chaves(f.read())
+    except (OSError, ValueError, IndexError) as ex:
+        return "erro", f"chaveiro {anel} ilegível ({ex})"
+    if [k["impressao"] for k in ks] != [esperado]:
+        return "erro", f"{anel}: impressão digital {', '.join(k['impressao'] for k in ks) or 'nenhuma'} ≠ {esperado}"
+    k = ks[0]
+    if k["revogada"]:
+        return "erro", f"{anel}: chave revogada"
+    if k["expira"] and k["expira"] <= agora:
+        return "aviso", f"chave vencida em {time.strftime('%d/%m/%Y', time.gmtime(k['expira']))}"
+    if k["expira"] and k["expira"] - agora < AVISO_DIAS * 86400:
+        return "aviso", f"chave vence em {time.strftime('%d/%m/%Y', time.gmtime(k['expira']))}: atualize o gros-repos"
+    return "ok", esperado
+
+
+def mostrar(arq: str) -> str:
+    return "/" + os.path.relpath(arq, caminho("/")).replace(os.sep, "/")
+
+
+def nosso_link(p: str) -> bool:
+    return os.path.islink(p) and os.path.realpath(p).startswith(os.path.realpath(caminho(REPOS)) + os.sep)
+
+
+def fontes_do_sistema() -> list[tuple[str, list[dict]]]:
+    """(arquivo, entradas ativas) de tudo que o apt lê, menos os links do GROS."""
+    arquivos = [caminho(SOURCES_LIST)] + sorted(glob.glob(os.path.join(caminho(LISTA_D), "*")))
+    saida = []
+    for arq in arquivos:
+        nome = os.path.basename(arq)
+        if not os.path.isfile(arq) or nosso_link(arq) or not NOME_VALIDO.match(nome):
+            continue
+        try:
+            with open(arq, encoding="utf-8", errors="replace") as f:
+                texto = f.read()
+            if nome.endswith(".sources"):
+                entradas = [x for e in ler_deb822(texto, estrito=False) for x in entradas_deb822(e)]
+            elif nome.endswith(".list") or arq == caminho(SOURCES_LIST):
+                entradas = entradas_lista(texto)
+            else:
+                continue
+        except (OSError, ValueError):
+            continue
+        saida.append((arq, entradas))
+    return saida
+
+
+def situacao(repo: dict, sistema=None) -> dict:
+    """ligado      o link do GROS existe
+    fora_por    arquivos que já trazem os programas (deb) deste repositório
+    so_fonte    arquivos só com o código-fonte (deb-src) dele e com outra chave
+    briga       algum desses arquivos usa outra chave: junto com o do GROS, o apt para
+    admin       há um arquivo do administrador no lugar do link
+    quebrado    e ele tem estrofe sem o campo Types: o apt recusa todas as fontes ("Malformed stanza")
+    chave, msg  resultado de conferir_chave"""
+    sistema = fontes_do_sistema() if sistema is None else sistema
+    meus, minha = pares_deb822(repo["e"]), repo["e"].get("signed-by", "")
+    fora, so_fonte, briga = [], [], False
+    for arq, entradas in sistema:
+        iguais = [x for x in entradas if x["pares"] & meus]
+        outra = any(x["chave"] not in ("", minha) for x in iguais)      # sem Signed-By o apt não vê conflito
+        briga |= outra
+        if any("deb" in x["tipos"] for x in iguais):
+            fora.append(arq)
+        elif outra:
+            so_fonte.append(arq)
+    chave, msg = conferir_chave(repo)
+    link = repo["link"]
+    admin = os.path.exists(link) and not nosso_link(link)
+    return {"ligado": nosso_link(link), "fora_por": fora, "so_fonte": so_fonte, "briga": briga,
+            "admin": admin, "quebrado": admin and sem_tipo(link), "chave": chave, "msg": msg}
+
+
+def sem_tipo(arq: str) -> bool:
+    try:
+        with open(arq, encoding="utf-8", errors="replace") as f:
+            return any("types" not in e for e in ler_deb822(f.read(), estrito=False))
+    except OSError:
+        return False
+
+
+def aviso_quebrado(repo: dict) -> str:
+    arq = mostrar(repo["link"])
+    return f"{arq} não tem o campo Types e o apt para inteiro. Para desligar este repositório: sudo ln -sf /dev/null {arq}"
+
+
+def nomes(arquivos: list[str]) -> str:
+    return ", ".join(mostrar(a) for a in arquivos)
+
+
+def aviso_so_fonte(s: dict) -> str:
+    return (f"{nomes(s['so_fonte'])} só tem o código-fonte (deb-src) deste repositório, com outra chave: os programas "
+            "não chegam. Apague essa linha, ou use nela o mesmo Signed-By do GROS, e rode: sudo gros repos sincronizar")
+
+
+def sincronizar(quieto: bool = False) -> int:
+    codigo = 0
+    sistema = fontes_do_sistema()
+    for r in repos_do_gros():
+        s = situacao(r, sistema)
+        link, alvo = r["link"], os.path.relpath(r["arquivo"], os.path.dirname(r["link"]))
+        if s["fora_por"]:
+            motivo = "já configurado em " + nomes(s["fora_por"])
+            querer = False
+        elif s["admin"]:                               # desligado pelo administrador: não mexe
+            if s["quebrado"]:
+                print(f"fontes: aviso: {r['nome']}: {aviso_quebrado(r)}", file=sys.stderr)
+            continue
+        elif s["so_fonte"]:
+            motivo, querer = "só o código-fonte em " + nomes(s["so_fonte"]), False
+            print(f"fontes: aviso: {r['nome']}: {aviso_so_fonte(s)}", file=sys.stderr)
+        elif s["chave"] == "erro":
+            motivo = "CHAVE NÃO CONFERE: " + s["msg"]
+            querer, codigo = False, 1
+            print(f"fontes: {r['nome']}: {motivo} — repositório NÃO ligado", file=sys.stderr)
+        else:
+            motivo, querer = "", True
+            if s["chave"] == "aviso":
+                print(f"fontes: aviso: {r['nome']}: {s['msg']}", file=sys.stderr)
+        if querer:
+            if os.path.lexists(link) and not nosso_link(link):
+                print(f"fontes: aviso: {link} existe e não é do gros-repos; deixei como está", file=sys.stderr)
+                continue
+            if not nosso_link(link) or os.readlink(link) != alvo:
+                os.makedirs(os.path.dirname(link), exist_ok=True)
+                if os.path.lexists(link):
+                    os.remove(link)
+                os.symlink(alvo, link)
+                if not quieto:
+                    print(f"fontes: {r['nome']}: ligado")
+        elif nosso_link(link):
+            os.remove(link)
+            if not quieto:
+                print(f"fontes: {r['nome']}: fora ({motivo})")
+    # links do GROS que apontam para repositório que não existe mais
+    for l in glob.glob(os.path.join(caminho(LISTA_D), f"{PREFIXO}*.sources")):
+        if os.path.islink(l) and not os.path.exists(l) and "/usr/share/gros/repos/" in os.readlink(l):
+            os.remove(l)
+    return codigo
+
+
+def desfazer() -> int:
+    for r in repos_do_gros():
+        if nosso_link(r["link"]):
+            os.remove(r["link"])
+    return 0
+
+
+def verificar() -> int:
+    codigo = 0
+    for r in repos_do_gros():
+        nivel, msg = conferir_chave(r)
+        print(f"{nivel:5s}  {r['nome']:16s} {msg}")
+        codigo |= nivel == "erro"
+    return codigo
+
+
+def estado(todos_ligados: bool = False) -> int:
+    """Sai com 1 se algum repositório precisa de atenção (desligado sem motivo, em conflito, chave errada).
+    todos_ligados=True (montagem da ISO): sai com 1 também se algum ficou de fora."""
+    sistema = fontes_do_sistema()
+    codigo = 0
+    for r in repos_do_gros():
+        s = situacao(r, sistema)
+        e = r["e"]
+        if s["ligado"] and (s["fora_por"] or s["so_fonte"]):
+            onde = f"ligado E TAMBÉM em {nomes(s['fora_por'] + s['so_fonte'])} (rode: sudo gros repos sincronizar)"
+            codigo = 1
+        elif s["ligado"]:
+            onde = "ligado"
+        elif s["fora_por"]:
+            onde = "fora: já configurado em " + nomes(s["fora_por"])
+            codigo |= todos_ligados
+        elif s["quebrado"]:
+            onde = "DESLIGADO: " + aviso_quebrado(r)
+            codigo = 1
+        elif s["admin"]:
+            onde = "desligado pelo administrador em " + mostrar(r["link"])
+            codigo |= todos_ligados
+        elif s["so_fonte"]:
+            onde = "fora: " + aviso_so_fonte(s)
+            codigo = 1
+        else:
+            onde = "DESLIGADO (rode: sudo gros repos sincronizar)"
+            codigo = 1
+        chave = "chave ok" if s["chave"] == "ok" else f"chave: {s['msg']}"
+        codigo |= s["chave"] == "erro"
+        print(f"{r['nome']:16s} {e.get('x-gros-fornecedor', '?'):14s} {onde}")
+        print(f"{'':16s} {e.get('uris', '')} {e.get('suites', '')} · {chave}")
+    return codigo
+
+
+def problemas() -> int:
+    """Uma linha "falha|aviso<TAB>texto" por problema; nada se está tudo certo. Nada roda o sincronizar quando alguém
+    acrescenta uma fonte à mão (o gatilho é do dpkg): é por aqui que o gros doctor descobre."""
+    sistema = fontes_do_sistema()
+    for r in repos_do_gros():
+        s = situacao(r, sistema)
+        if s["chave"] == "erro":
+            print(f"falha\t{r['nome']}: {s['msg']}")
+        elif s["ligado"] and s["briga"]:
+            print(f"falha\t{r['nome']}: também configurado em {nomes(s['fora_por'] + s['so_fonte'])}, com outra chave: "
+                  "o apt para inteiro. Rode: sudo gros repos sincronizar")
+        elif s["ligado"] and s["fora_por"]:
+            print(f"aviso\t{r['nome']}: repetido em {nomes(s['fora_por'])}. Rode: sudo gros repos sincronizar")
+        elif s["ligado"]:
+            if s["chave"] == "aviso":
+                print(f"aviso\t{r['nome']}: {s['msg']}")
+        elif s["quebrado"]:
+            print(f"falha\t{r['nome']}: {aviso_quebrado(r)}")
+        elif s["fora_por"] or s["admin"]:
+            continue
+        elif s["so_fonte"]:
+            print(f"aviso\t{r['nome']}: {aviso_so_fonte(s)}")
+        else:
+            print(f"aviso\t{r['nome']}: desligado. Rode: sudo gros repos sincronizar")
+    return 0
+
+
+def main(args: list[str]) -> int:
+    acao = args[0] if args else "estado"
+    if acao == "sincronizar":
+        return sincronizar(quieto="-q" in args)
+    if acao == "verificar":
+        return verificar()
+    if acao == "estado":
+        return estado(todos_ligados="--todos-ligados" in args)
+    if acao == "problemas":
+        return problemas()
+    if acao == "desfazer":
+        return desfazer()
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

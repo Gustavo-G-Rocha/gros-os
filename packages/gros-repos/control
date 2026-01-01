@@ -1,0 +1,18 @@
+Package: gros-repos
+Architecture: all
+Section: admin
+Priority: optional
+Depends: python3 (>= 3.10), ca-certificates
+Suggests: gros-core
+Description: repositórios apt de fornecedor do GROS, com as chaves conferidas
+ Configura, no formato deb822, os repositórios oficiais de onde o GROS (GR OS)
+ instala programas de terceiros: ROS 2 (Open Robotics), Claude Code e Claude
+ Desktop (Anthropic), Firefox (Mozilla), Visual Studio Code (Microsoft) e
+ Google Chrome (Google, o navegador do Claude).
+ .
+ Cada chave vem no pacote e só é usada se a impressão digital bater com a
+ publicada pelo fornecedor. Repositório que já estiver configurado em outro
+ arquivo (pelo administrador ou pelo pacote oficial do fornecedor) fica de
+ fora, para o apt nunca ver duas definições com chaves diferentes. O Firefox
+ da Mozilla tem prioridade sobre o firefox de transição (snap) do Ubuntu, e
+ cada fornecedor só entrega os próprios programas.

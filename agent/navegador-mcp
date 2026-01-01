@@ -1,0 +1,16 @@
+#!/usr/bin/python3 -I
+"""Servidor MCP do navegador do Claude (navegador.py). Quem chama é o Claude Code; --registrar é o login do Plasma."""
+import os
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import navegador  # noqa: E402
+
+try:
+    if sys.argv[1:] == ["--registrar"]:
+        sys.exit(navegador.ligar(no_login=True))
+    navegador.servir()
+except (navegador.Erro, OSError, subprocess.SubprocessError) as e:
+    sys.exit(f"navegador-mcp: {e}")

@@ -1,0 +1,9 @@
+{
+  "name": "chrome-devtools-mcp",
+  "version": "1.17.0",
+  "private": true,
+  "license": "BSD-3-Clause",
+  "dependencies": {
+    "chrome-devtools-mcp": "1.17.0"
+  }
+}

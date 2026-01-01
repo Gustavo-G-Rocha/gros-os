@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GROS: o shared-mime-info do Ubuntu 26.04 não conhece *.ino (plano mestre 8.3: .ino abre no Arduino IDE). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-arduino">
+    <comment>Arduino sketch</comment>
+    <comment xml:lang="pt_BR">Programa (sketch) do Arduino</comment>
+    <sub-class-of type="text/x-c++src"/>
+    <glob pattern="*.ino"/>
+  </mime-type>
+</mime-info>

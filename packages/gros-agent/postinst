@@ -1,0 +1,59 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        if ! getent group gros-agent >/dev/null; then
+            addgroup --system --quiet gros-agent
+        fi
+        install -d -m 0755 /var/lib/gros /var/lib/gros/agent /var/lib/gros/rotinas
+        # registro do agente em /var/log (@log), fora da raiz: um rollback não reescreve a auditoria (achado 4).
+        # Quem vem de versão antiga tem o registro em /var/lib/gros/agent/registro: muda para cá sem apagar nada.
+        novo=/var/log/gros/agent/registro
+        install -d -m 0755 /var/log/gros /var/log/gros/agent "$novo"
+        antigo=/var/lib/gros/agent/registro
+        if [ -d "$antigo" ] && [ ! -L "$antigo" ]; then
+            for f in "$antigo"/*.jsonl "$antigo"/*.jsonl.*; do
+                [ -f "$f" ] || continue
+                n="$(basename "$f")"
+                if [ -e "$novo/$n" ]; then
+                    mv "$f" "$novo/$n.$(date +%Y%m%d%H%M%S)-migrado"
+                else
+                    mv "$f" "$novo/$n"
+                fi
+            done
+            rm -f "$antigo"/.*.trava "$antigo"/.*.taxa 2>/dev/null || true
+            rmdir "$antigo" 2>/dev/null || true
+        fi
+        install -d -m 0755 /run/gros /run/gros/fichas 2>/dev/null || true
+        # o isolamento do perfil Dev precisa disto no AppArmor do Ubuntu (ADR 0020). Arquivo do dono fica como está.
+        extra=/etc/apparmor.d/local/bwrap-userns-restrict
+        if [ ! -e "$extra" ]; then
+            install -D -m 0644 /usr/share/gros/agent/apparmor/bwrap-userns-restrict "$extra"
+            if [ -e /etc/apparmor.d/bwrap-userns-restrict ] && aa-enabled --quiet 2>/dev/null; then
+                apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict || true
+            fi
+        fi
+        # Instalação nova nasce no nível 1 (consulta). O nível 3 — padrão do GROS — é ligado pelo
+        # assistente de primeiro boot, depois da tela de riscos, ou por: gros agent level 3
+        if [ ! -e /etc/gros/agent.level ]; then
+            /usr/lib/gros/agent/definir-nivel 1 >/dev/null
+        fi
+        # registro do agente (socket do root) e timers das rotinas de sistema (ADR 0012)
+        if [ -d /run/systemd/system ]; then
+            systemd-tmpfiles --create gros-agent.conf >/dev/null 2>&1 || true
+            systemctl --system daemon-reload >/dev/null || true
+            if command -v deb-systemd-invoke >/dev/null 2>&1; then
+                deb-systemd-invoke start gros-registro.socket gros-agent-saude-diaria.timer \
+                    gros-agent-atualizacao-semanal.timer gros-agent-revisao-da-distro.timer >/dev/null 2>&1 || true
+            fi
+        fi
+        ;;
+    abort-remove)
+        # a remoção não foi até o fim: os hooks continuam aqui e o portão volta (ver prerm)
+        guardada="${DPKG_ROOT:-}/var/lib/gros/agent/10-gros-base.json"
+        if [ -f "$guardada" ]; then mv "$guardada" "${DPKG_ROOT:-}/etc/claude-code/managed-settings.d/10-gros-base.json"; fi
+        ;;
+esac
+
+exit 0

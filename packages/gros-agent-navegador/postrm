@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+case "$1" in
+    remove|abort-install|disappear)
+        for a in google-chrome com.google.Chrome; do
+            f="/usr/share/applications/$a.desktop"
+            dpkg-divert --package gros-agent-navegador --rename --divert "$f.gros-guardado" --remove "$f" >/dev/null
+        done
+        regras=/etc/opt/chrome/policies/managed/gros-navegador.json
+        if [ "$(readlink "$regras")" = /usr/share/gros/agent/navegador-regras.json ]; then
+            rm -f "$regras"
+            ( cd /etc/opt && rmdir -p --ignore-fail-on-non-empty chrome/policies/managed )
+        fi
+        ;;
+esac
+
+exit 0

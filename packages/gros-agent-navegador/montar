@@ -1,0 +1,8 @@
+#!/bin/bash
+# Gancho de montagem (tools/build-deb.sh chama: bash montar <dir-do-pacote> <raiz-do-repo>).
+set -euo pipefail
+install -D -m 0644 "$2/agent/navegador.py" "$1/usr/lib/gros/agent/navegador.py"
+install -D -m 0755 "$2/agent/navegador-mcp" "$1/usr/lib/gros/agent/navegador-mcp"
+install -D -m 0755 "$2/agent/navegador-chrome" "$1/usr/lib/gros/agent/navegador-chrome"
+# o pacote do Chrome se oferece como navegador do sistema a cada atualização: o postinst desfaz, por este gatilho
+printf 'interest-noawait /opt/google/chrome\n' > "$1/DEBIAN/triggers"

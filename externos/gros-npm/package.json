@@ -1,0 +1,11 @@
+{
+  "name": "gros-npm",
+  "version": "2026.12.22",
+  "private": true,
+  "description": "pnpm e Angular CLI do GROS, sem npm na máquina do usuário (ADR 0047)",
+  "license": "MIT",
+  "dependencies": {
+    "@angular/cli": "21.2.34",
+    "pnpm": "11.29.1"
+  }
+}

@@ -1,0 +1,4 @@
+# Digital: .jar oficial do fornecedor, reempacotado sem recompilar (ADR 0016).
+
+# Layout do GROS para binário de fornecedor: /opt/gros-extras/<pacote> (como o ROS em /opt/ros).
+hneemann-digital: dir-or-file-in-opt

@@ -1,0 +1,53 @@
+# GROS — preferências dos repositórios de fornecedor (ADR 0007). Entregue pelo pacote gros-repos.
+#
+# 1) Cada repositório de fornecedor só entrega os próprios programas: o resto do que aparecer lá
+#    (hoje ou no futuro) fica com prioridade -1 e nunca é instalado nem substitui pacote do Ubuntu.
+#    A Microsoft serve vários produtos no mesmo endereço (Edge, PowerShell...): a regra dela vale só para o
+#    repositório do VS Code (Origin "code stable"), para não travar a atualização de um Edge que você instale.
+#    O ROS é a exceção: o repositório dele é um ecossistema inteiro (milhares de pacotes ros-*).
+# 2) Firefox: o da Mozilla (prioridade 1000) vence o "firefox" de transição do Ubuntu, que só instala
+#    o snap; o do Ubuntu fica com -1, para nunca voltar nem quando a Mozilla estiver fora do ar.
+#
+# A lista de pacotes de cada fornecedor é o campo X-Gros-Pacotes de /usr/share/gros/repos/*.sources;
+# o pytest do gros-os confere que as duas listas batem.
+
+Package: *
+Pin: origin downloads.claude.ai
+Pin-Priority: -1
+
+Package: claude-code claude-desktop
+Pin: origin downloads.claude.ai
+Pin-Priority: 500
+
+Package: *
+Pin: release o=code stable
+Pin-Priority: -1
+
+Package: code
+Pin: release o=code stable
+Pin-Priority: 500
+
+Package: *
+Pin: origin packages.mozilla.org
+Pin-Priority: -1
+
+Package: firefox firefox-l10n-*
+Pin: origin packages.mozilla.org
+Pin-Priority: 1000
+
+Package: firefox firefox-l10n-*
+Pin: release o=Ubuntu
+Pin-Priority: -1
+
+Package: *
+Pin: origin dl.google.com
+Pin-Priority: -1
+
+Package: google-chrome-stable
+Pin: origin dl.google.com
+Pin-Priority: 500
+
+# O Google serve o Earth no mesmo endereço: quem ligar o repositório dele continua recebendo atualização.
+Package: google-earth-*
+Pin: origin dl.google.com
+Pin-Priority: 500

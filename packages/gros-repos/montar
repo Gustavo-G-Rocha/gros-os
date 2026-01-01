@@ -1,0 +1,44 @@
+# Gancho de montagem do gros-repos (lido por tools/build-deb.sh com: bash montar <dir-do-pacote> <raiz-do-repo>).
+# Gatilho de arquivo: quando outro pacote instala ou remove algo em /etc/apt/sources.list.d (o ros2-apt-source,
+# por exemplo), o dpkg roda o postinst do gros-repos com "triggered" e ele refaz os links.
+set -euo pipefail
+# O do Chrome é porque o postinst dele grava uma fonte com outra chave se o /etc/default/google-chrome (nosso postinst) sumiu ou
+# diz que pode, e arquivo gravado por postinst não dispara o primeiro gatilho: o apt inteiro pararia.
+printf 'interest-noawait %s\n' /etc/apt/sources.list.d /opt/google/chrome > "$1/DEBIAN/triggers"
+# cache de Python que um teste rodado no repositório tenha deixado não vai para o pacote
+find "$1" -name __pycache__ -type d -prune -exec rm -rf {} +
+
+# Claude Code retido na versão que passou no contrato (ADR 0021): distro.conf [claude] -> preferences.d.
+# O nome vem antes de gros-fornecedores: no apt vale o primeiro registro que casa com a versão.
+mkdir -p "$1/etc/apt/preferences.d"
+python3 - "$2/distro.conf" > "$1/etc/apt/preferences.d/gros-claude-code" <<'PY'
+import configparser
+import re
+import sys
+
+c = configparser.ConfigParser(interpolation=None)
+c.read(sys.argv[1], encoding="utf-8")
+versao = c["claude"]["versao_aprovada"].strip()
+if not re.fullmatch(r"[0-9]+(\.[0-9]+)+-[0-9]+", versao):      # curinga aqui soltaria a retenção
+    sys.exit(f"gros-repos: [claude] versao_aprovada inválida no distro.conf: {versao!r} (ex.: 2.1.352-1)")
+print(f"""\
+# GROS: Claude Code retido na versão que passou no teste de contrato (ADR 0021). Gerado do distro.conf: não edite.
+#
+# 1) A aprovada tem a prioridade normal (500).
+# 2) A instalada fica com 100. Precisa ser dito: estando também no repositório, ela cairia na regra 3 e perderia
+#    para a mais nova se a aprovada sumisse de lá.
+# 3) As outras ficam com 50: o apt não troca sozinho, e uma máquina nova sem a aprovada ainda acha candidata.
+# Urgência (falha de segurança antes de o GROS aprovar): sudo apt install claude-code=<versão>
+
+Package: claude-code
+Pin: version {versao}
+Pin-Priority: 500
+
+Package: claude-code
+Pin: release a=now
+Pin-Priority: 100
+
+Package: claude-code
+Pin: origin downloads.claude.ai
+Pin-Priority: 50""")
+PY

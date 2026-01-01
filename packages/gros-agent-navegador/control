@@ -1,0 +1,17 @@
+Package: gros-agent-navegador
+Architecture: all
+Section: web
+Priority: optional
+Depends: gros-agent (= ${versao}), python3 (>= 3.10), nodejs (>= 22.12)
+Recommends: xwayland
+Suggests: google-chrome-stable, chrome-devtools-mcp, claude-code
+Description: GROS Agent — navegador só do Claude, separado do Firefox do dono
+ Liga ao Claude Code um Google Chrome com perfil próprio, sem as contas do
+ dono: janela com nome e cor do GROS, downloads na quarentena do leitor e
+ conversa entre os dois programas sem porta de rede. A parada de emergência
+ fecha a janela.
+ .
+ O Chrome deixa de aparecer no menu e de receber links do sistema: quem abre
+ é o Claude ou o comando "gros agent navegador". As regras em
+ /etc/opt/chrome/policies/managed valem para todo Google Chrome da máquina.
+ Remover este pacote tira as regras e devolve os atalhos do Chrome ao menu.

@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+# Tira os links que o postinst criou em /etc/apt/sources.list.d (um link que sobra quebraria o "apt update").
+case "$1" in
+    remove|purge|abort-install|disappear)
+        for l in /etc/apt/sources.list.d/gros-*.sources; do
+            [ -L "$l" ] || continue
+            case "$(readlink "$l")" in
+                */usr/share/gros/repos/*) rm -f "$l" ;;
+            esac
+        done
+        # vazio é o que o postinst criou: ficando, o Chrome não teria de onde se atualizar. Com conteúdo é do dono
+        if [ "$1" = purge ] && [ ! -s /etc/default/google-chrome ]; then
+            rm -f /etc/default/google-chrome
+        fi
+        ;;
+esac
+
+exit 0

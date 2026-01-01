@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=GROS Welcome
+Name[pt_BR]=Boas-vindas do GROS
+Comment=First-run assistant of GROS (once per user; welcome screen in the live session)
+Comment[pt_BR]=Assistente de primeiro uso do GROS (uma vez por usuário; boas-vindas na sessão ao vivo)
+Exec=/usr/bin/gros-boas-vindas --autostart
+Icon=start-here-kde
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

@@ -1,0 +1,38 @@
+#!/bin/sh
+# GROS — chaves e identificadores que têm de ser só desta máquina (ADR 0023).
+#
+#   chaves-da-maquina apagar    na montagem da ISO: tira o que os pacotes geraram ao serem instalados
+#   chaves-da-maquina refazer   no primeiro boot da máquina instalada (gros-chaves-da-maquina.service)
+#
+# Sem isto, toda instalação pela mesma ISO teria a mesma chave privada. O MySQL, o iSCSI e o systemd refazem os deles
+# sozinhos quando ligam; o certificado local (PostgreSQL) e as chaves do SSH são refeitos aqui.
+# Teste: GROS_RAIZ muda a raiz em que o "apagar" mexe.
+set -eu
+MARCA=/var/lib/gros/chaves-da-maquina.refazer
+
+apagar() {
+    R="${GROS_RAIZ:-}"
+    # num sistema ligado, isto derrubaria o SSH e apagaria o histórico do /etc
+    if [ -z "$R" ] && [ -d /run/systemd/system ]; then echo "chaves-da-maquina: apagar só vale na montagem da ISO" >&2; exit 1; fi
+    rm -f "$R"/etc/ssh/ssh_host_*_key "$R"/etc/ssh/ssh_host_*_key.pub
+    rm -f "$R/etc/ssl/private/ssl-cert-snakeoil.key" "$R/etc/ssl/certs/ssl-cert-snakeoil.pem"
+    if [ -d "$R/etc/ssl/certs" ]; then find "$R/etc/ssl/certs" -type l -lname '*ssl-cert-snakeoil.pem' -delete; fi
+    rm -f "$R/var/lib/mysql/auto.cnf" "$R"/var/lib/mysql/*.pem
+    rm -f "$R/var/lib/systemd/random-seed" "$R/var/lib/systemd/credential.secret"
+    if [ -e "$R/etc/iscsi/initiatorname.iscsi" ]; then echo GenerateName=yes > "$R/etc/iscsi/initiatorname.iscsi"; fi
+    # o etckeeper guarda /etc em git desde a instalação dele, com cópia de cada chave acima; o primeiro boot recomeça
+    rm -rf "$R/etc/.git"
+    mkdir -p "$R/var/lib/gros"
+    : > "$R$MARCA"
+}
+
+refazer() {
+    if [ -x /usr/sbin/sshd ]; then ssh-keygen -A; fi
+    if [ -x /usr/sbin/make-ssl-cert ]; then /usr/sbin/make-ssl-cert generate-default-snakeoil; fi
+    rm -f "$MARCA"            # só no fim: se algo falhar, tenta de novo no próximo boot
+}
+
+case "${1:-}" in
+    apagar|refazer) "$1" ;;
+    *) echo "uso: chaves-da-maquina apagar|refazer" >&2; exit 2 ;;
+esac

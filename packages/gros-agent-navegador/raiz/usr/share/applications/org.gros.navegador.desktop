@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Navegador do Claude
+Comment=Janela que o Claude usa para navegar, separada do seu Firefox
+Exec=/usr/bin/gros agent navegador abrir
+Icon=google-chrome
+Terminal=false
+Categories=Network;
+StartupWMClass=org.gros.navegador

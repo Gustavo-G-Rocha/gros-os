@@ -1,0 +1,104 @@
+# RASCUNHO (ADR 0018): monta o repositório APT do GROS, assina com a chave do Gustavo e publica no GitHub Pages
+# em https://<conta>.github.io/gros-os/apt (o endereço de distro.conf [apt]).
+#
+# Por enquanto só roda à mão (Actions → "Repositório APT" → Run workflow). Depois do primeiro teste manual
+# (passo 👤 7 do ADR 0018), descomente o "push": publica quando o distro.conf muda na main, que é onde a versão sobe.
+# Publicar é subir a versão: pacote com a mesma versão e outro conteúdo é recusado (--publicado).
+#
+# O que o Gustavo cria (ninguém mais vê os valores; a IA não manipula):
+#   Secret   GROS_APT_CHAVE_PRIVADA  a SUBCHAVE de assinatura: gpg --armor --export-secret-subkeys <SUBCHAVE>!
+#   Secret   GROS_APT_SENHA          a senha dela (fica sem criar se a subchave não tiver senha)
+#   Variável GROS_APT_CHAVE          a impressão digital da chave (não é segredo)
+#   Ambiente apt-assinatura          Settings → Environments; os dois Secrets ficam só nele
+#   Pages                            Settings → Pages → Source: GitHub Actions
+#
+# Ações de terceiros fixadas por commit (o job que mexe na chave não roda código de tag que pode mudar).
+name: Repositório APT
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+  #   paths: [distro.conf]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repositorio-apt
+  cancel-in-progress: false
+
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    environment: apt-assinatura
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ferramentas
+        run: tools/ci-dependencias.sh          # a lista é uma só, para este workflow e o ci.yml
+
+      # Os programas externos (RStudio, Arduino IDE..., ADR 0016) NÃO sobem para este repositório (ADR 0016, "Como os
+      # externos chegam ao repositório público"): os metapacotes publicados só os SUGEREM. Com Depends, "apt install
+      # gros-estatistica" pelo repositório público não resolveria.
+      - name: Testes e pacotes .deb + lintian (metapacotes sem os externos)
+        run: |
+          make teste
+          GROS_SEM_EXTERNOS=1 make lint
+
+      - name: O gros-archive-keyring existe (chave pública no git)
+        run: |
+          ls dist/gros-archive-keyring_*_all.deb \
+            || { echo "::error::falta packages/gros-archive-keyring/chave-publica.asc (ADR 0018, passo 3)"; exit 1; }
+
+      - name: Importa a chave de assinatura num GNUPGHOME temporário
+        env:
+          CHAVE: ${{ secrets.GROS_APT_CHAVE_PRIVADA }}
+        run: |
+          [ -n "$CHAVE" ] || { echo "::error::falta o Secret GROS_APT_CHAVE_PRIVADA no ambiente apt-assinatura (ADR 0018, passo 5)"; exit 1; }
+          GNUPGHOME="$(mktemp -d "$RUNNER_TEMP/gnupg.XXXXXX")"
+          chmod 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$CHAVE" | gpg --homedir "$GNUPGHOME" --batch --quiet --import
+          gpg --homedir "$GNUPGHOME" --batch --list-secret-keys --keyid-format long
+
+      - name: Monta e assina o repositório (tools/repo-apt.sh)
+        env:
+          GROS_APT_CHAVE: ${{ vars.GROS_APT_CHAVE }}
+          GROS_APT_SENHA: ${{ secrets.GROS_APT_SENHA }}
+        run: |
+          [ -n "$GROS_APT_CHAVE" ] || { echo "::error::falta a variável GROS_APT_CHAVE (ADR 0018, passo 5)"; exit 1; }
+          tools/repo-apt.sh --saida _site/apt --publicado conf
+
+      - name: Apaga a chave do runner (sempre, mesmo se algo falhou)
+        if: always()
+        run: |
+          if [ -n "${GNUPGHOME:-}" ]; then gpgconf --homedir "$GNUPGHOME" --kill all || true; rm -rf "$GNUPGHOME"; fi
+
+      - name: Confere como um sistema instalado confere (só a chave do gros-archive-keyring)
+        run: |
+          x="$(mktemp -d)"
+          dpkg-deb -x dist/gros-archive-keyring_*_all.deb "$x"
+          gpgv --keyring "$x/usr/share/keyrings/gros-archive-keyring.gpg" _site/apt/dists/resolute/InRelease
+          gpgv --keyring "$x/usr/share/keyrings/gros-archive-keyring.gpg" \
+            _site/apt/dists/resolute/Release.gpg _site/apt/dists/resolute/Release
+          du -sh _site                                   # o Pages aceita até 1 GB
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: _site
+
+  publicar:
+    needs: montar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}apt/
+    steps:
+      - id: publicacao
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

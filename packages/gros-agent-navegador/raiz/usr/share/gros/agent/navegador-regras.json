@@ -1,0 +1,20 @@
+{
+  "URLBlocklist": ["file://*"],
+  "ExtensionInstallBlocklist": ["*"],
+  "DefaultBrowserSettingEnabled": false,
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "ImportAutofillFormData": false,
+  "ImportBookmarks": false,
+  "ImportHistory": false,
+  "ImportHomepage": false,
+  "ImportSavedPasswords": false,
+  "ImportSearchEngine": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "BackgroundModeEnabled": false,
+  "MetricsReportingEnabled": false,
+  "PromotionsEnabled": false,
+  "WebAppInstallByUserEnabled": false
+}

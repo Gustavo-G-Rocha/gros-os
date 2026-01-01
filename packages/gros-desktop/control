@@ -1,0 +1,36 @@
+Package: gros-desktop
+Architecture: all
+Section: kde
+Priority: optional
+Depends: gros-core (= ${versao}), gros-theme (= ${versao}), python3 (>= 3.10),
+ plasma-desktop, plasma-workspace, plasma-session-wayland, kwin-wayland, kwin-x11, plasma-session-x11,
+ sddm, sddm-theme-breeze, kde-config-sddm, systemsettings,
+ konsole, dolphin, kate, ark, gwenview, okular, kde-spectacle, kcalc, filelight,
+ partitionmanager, ksystemlog, kinfocenter, plasma-systemmonitor, plasma-disks, kmenuedit,
+ plasma-nm, plasma-pa, powerdevil, bluedevil, kscreen, libkscreen-bin, plasma-widgets-addons,
+ kde-config-gtk-style, breeze-gtk-theme, breeze-icon-theme, breeze-cursor-theme, plasma-integration,
+ xdg-desktop-portal-kde, kio-extras, kdegraphics-thumbnailers, ffmpegthumbs,
+ kimageformat6-plugins, qt6-image-formats-plugins, kde-cli-tools, kdialog,
+ kwalletmanager, libpam-kwallet5, polkit-kde-agent-1, ksshaskpass, systemd-oomd, procps,
+ pipewire, pipewire-pulse, wireplumber, network-manager,
+ fonts-inter, fonts-jetbrains-mono, fonts-noto-core, fonts-noto-color-emoji,
+ plymouth, plymouth-theme-spinner, plasma-workspace-wallpapers,
+ language-pack-pt, language-pack-kde-pt, hunspell-pt-br,
+ flatpak, plasma-discover, plasma-discover-backend-flatpak, xdg-user-dirs, bash-completion, mesa-utils, vulkan-tools, ubuntu-drivers-common,
+ btrfs-progs, snapper, etckeeper, gros-mime (= ${versao})
+Conflicts: brltty, modemmanager, snapd, plasma-discover-backend-snap, plasma-discover-notifier
+Description: desktop do GROS — Plasma enxuto com os padrões do sistema
+ Sessão KDE Plasma (Wayland, com X11 de reserva) e os padrões do GROS (GR OS):
+ indexação de arquivos desligada, efeitos reduzidos, sem restauração de sessão,
+ perfis do Konsole (Padrão, ROS, Claude, Embarcados) e aplicativos padrão.
+ .
+ Para ROS: Modo ROS no atalho Meta+R, RViz, Gazebo e rqt abertos via
+ XWayland na sessão Wayland, e a sessão de login "GROS Sim" (só KWin,
+ Konsole e RViz) para máquina com pouca memória.
+ .
+ Faltou RAM, o systemd-oomd fecha o programa que a comeu, nunca a sessão. Toda
+ chave SSH que o ssh-agent guarda pede um clique a cada uso.
+ .
+ Tira do caminho o que atrapalha robótica: snapd (RAM e boot), ModemManager e
+ brltty (sequestram portas seriais de Arduino, ESP32 e LiDAR). O Discover vem
+ com Flatpak, sem snap e sem o notificador que rodaria em todo login.

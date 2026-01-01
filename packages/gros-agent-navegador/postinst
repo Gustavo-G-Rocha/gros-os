@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+# O pacote do Chrome se inscreve como navegador do sistema (prioridade 200, acima do Firefox). Roda também como gatilho,
+# a cada atualização dele.
+#
+# As regras do Chrome entram por link, e não como arquivo de /etc do pacote: esse o "apt remove" deixaria para trás, valendo
+# sem o navegador do Claude. O que o administrador puser no lugar do link fica.
+regras=/etc/opt/chrome/policies/managed/gros-navegador.json
+case "$1" in
+    configure|triggered)
+        for n in x-www-browser gnome-www-browser; do
+            update-alternatives --remove "$n" /usr/bin/google-chrome-stable >/dev/null 2>&1 || true
+        done
+        if [ ! -e "$regras" ] && [ ! -L "$regras" ]; then
+            mkdir -p "${regras%/*}"
+            ln -s /usr/share/gros/agent/navegador-regras.json "$regras"
+        fi
+        # instalados juntos, o Chrome pode ser configurado depois daqui e se inscrever de novo: o gatilho fica para o fim
+        if [ "$1" = configure ]; then dpkg-trigger --no-await /opt/google/chrome || true; fi
+        ;;
+esac
+
+exit 0

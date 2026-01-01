@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+# Os atalhos do Chrome abririam outro perfil e receberiam os links do sistema: saem do menu (dpkg-divert), mesmo que o
+# Chrome chegue ou se atualize depois. O postrm devolve.
+case "$1" in
+    install|upgrade)
+        for a in google-chrome com.google.Chrome; do
+            f="/usr/share/applications/$a.desktop"
+            dpkg-divert --package gros-agent-navegador --rename --divert "$f.gros-guardado" --add "$f" >/dev/null
+        done
+        ;;
+esac
+
+exit 0

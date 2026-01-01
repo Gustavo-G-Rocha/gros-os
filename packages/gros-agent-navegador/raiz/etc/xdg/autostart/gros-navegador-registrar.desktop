@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GROS: navegador do Claude
+Comment=Registra uma vez o navegador do Claude no Claude Code deste usuário
+Exec=/usr/lib/gros/agent/navegador-mcp --registrar
+TryExec=/usr/lib/gros/agent/navegador-mcp
+NoDisplay=true
+X-KDE-autostart-phase=2

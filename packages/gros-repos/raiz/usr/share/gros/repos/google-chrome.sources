@@ -1,0 +1,14 @@
+# GROS — Google Chrome, usado só como navegador do Claude. Entregue pelo pacote gros-repos (ADR 0007); não edite aqui.
+# O postinst do gros-repos impede o pacote do Chrome de gravar outra fonte igual a esta.
+X-Repolib-Name: Google Chrome (Google)
+Types: deb
+URIs: https://dl.google.com/linux/chrome-stable/deb
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/gros-google.asc
+X-Gros-Fornecedor: Google
+X-Gros-Impressao: EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+X-Gros-Chave-Url: https://dl.google.com/linux/linux_signing_key.pub
+X-Gros-Documentacao: https://www.google.com/linuxrepositories/
+X-Gros-Pacotes: google-chrome-stable
