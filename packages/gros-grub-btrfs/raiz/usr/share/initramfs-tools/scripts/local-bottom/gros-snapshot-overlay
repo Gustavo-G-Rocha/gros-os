@@ -1,0 +1,44 @@
+#!/bin/sh
+# GROS (gros-grub-btrfs): iniciar num snapshot pelo menu "Snapshots do GROS".
+#
+# Os snapshots do snapper são só leitura; o sistema não sobe direito numa raiz assim. Se a raiz
+# montada pelo initramfs for um subvolume btrfs só leitura, este script põe por cima uma camada
+# gravável na RAM (overlayfs + tmpfs). Nada é gravado no snapshot; o que mudar some ao desligar.
+# Para tornar o snapshot o sistema de verdade: gros snapshot undo (plano mestre 5.13).
+#
+# Mesma ideia do gancho do grub-btrfs para o Arch (initramfs/Arch Linux/overlay_snap_ro-hook).
+# Variáveis: rootmnt (do initramfs-tools); GROS_OVERLAY_BASE só para teste fora do initramfs.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0 ;;
+esac
+
+aviso() { echo "gros-snapshot-overlay: $*" >&2; }
+
+[ -n "${rootmnt:-}" ] || exit 0
+command -v btrfs >/dev/null 2>&1 || exit 0
+[ "$(btrfs property get -ts "${rootmnt}" ro 2>/dev/null)" = "ro=true" ] || exit 0
+
+base="${GROS_OVERLAY_BASE:-/gros-snapshot}"
+baixo="$base/baixo"
+ram="$base/ram"
+mkdir -p "$baixo" "$ram" || exit 0
+if ! mount -t tmpfs -o mode=0755,size=50% gros-snapshot "$ram"; then
+    aviso "sem tmpfs; o snapshot sobe só leitura"
+    exit 0
+fi
+mkdir -p "$ram/upper" "$ram/work"
+if ! mount -n -o move "${rootmnt}" "$baixo"; then
+    umount "$ram"
+    aviso "não consegui mover a raiz; o snapshot sobe só leitura"
+    exit 0
+fi
+if ! mount -t overlay -o "lowerdir=$baixo,upperdir=$ram/upper,workdir=$ram/work" gros-snapshot "${rootmnt}"; then
+    mount -n -o move "$baixo" "${rootmnt}"
+    umount "$ram"
+    aviso "overlayfs falhou; o snapshot sobe só leitura"
+    exit 0
+fi
+aviso "snapshot só leitura com camada temporária na RAM (nada do que mudar fica salvo)"
+exit 0

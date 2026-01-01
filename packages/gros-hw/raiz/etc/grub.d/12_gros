@@ -1,0 +1,11 @@
+#! /bin/sh
+# GROS — entradas extras do menu do GRUB ("simula PC B", "baixa latência" e "driver livre"). ADR 0014.
+# O trabalho fica em /usr/lib/gros/hw/grub-extras (sai junto com o pacote gros-hw).
+# Para tirar as entradas: sudo chmod -x /etc/grub.d/12_gros && sudo update-grub
+set -e
+GRUB_D="$(dirname "$0")"
+export GRUB_D
+if [ -x /usr/lib/gros/hw/grub-extras ]; then
+    exec /usr/lib/gros/hw/grub-extras
+fi
+exit 0

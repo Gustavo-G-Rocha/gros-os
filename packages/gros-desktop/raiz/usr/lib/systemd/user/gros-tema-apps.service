@@ -1,0 +1,16 @@
+# GROS (ADR 0028): põe o Konsole, inclusive as janelas abertas, no tema em uso. Roda também ao entrar na sessão,
+# porque o tema pode ter virado com o usuário fora. Sem nada a trocar, sai em um segundo.
+[Unit]
+Description=GROS — leva o tema em uso para os terminais
+ConditionPathExists=/usr/lib/gros/cli/_tema_apps.py
+# o Plasma grava o kdeglobals dezenas de vezes numa troca de tema: sem limite de partidas
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/lib/gros/cli/_tema_apps.py seguir
+Nice=10
+TimeoutStartSec=2min
+
+[Install]
+WantedBy=graphical-session.target

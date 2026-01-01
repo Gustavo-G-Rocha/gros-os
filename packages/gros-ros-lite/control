@@ -1,0 +1,12 @@
+Package: gros-ros-lite
+Architecture: all
+Section: science
+Priority: optional
+Depends: gros-ros (= ${versao}), gros-core (= ${versao})
+Description: perfis leves de Nav2 e Gazebo para PC fraco
+ Perfis "lite" do GROS (GR OS) para rodar Nav2 e Gazebo em máquina com pouca
+ RAM e vídeo integrado: frequências menores, costmaps mais baratos, controlador
+ Regulated Pure Pursuit, LiDAR com menos feixes, sem câmera e composição ligada.
+ .
+ Instala os perfis em /usr/share/gros/ros/perfis, usados por "gros sim" e
+ "gros bench". Os valores são pontos de partida, afinados por medição.

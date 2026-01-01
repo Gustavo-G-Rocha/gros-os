@@ -1,0 +1,6 @@
+# GROS (ADR 0020): o isolamento do Claude Code cria um namespace dentro do bwrap, e o Ubuntu tira de quem roda dentro do
+# bwrap a permissão de que ele precisa: sem esta linha nenhum comando do perfil Dev roda. Ela deixa os filhos do bwrap no
+# perfil do próprio bwrap. O preço: qualquer programa seu consegue, pelo bwrap, o que essa restrição do Ubuntu evita.
+# Para desligar, deixe este arquivo vazio (apagado, ele volta na próxima atualização) e rode:
+#   sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+priority=10 allow ix /**,

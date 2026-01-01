@@ -1,0 +1,10 @@
+#!/bin/sh
+# Carrega o perfil AppArmor que libera a sandbox do Electron (ver /etc/apparmor.d/gros-arduino-ide).
+# Mesmo trecho que o dh_apparmor gera; fora de um sistema com AppArmor ativo (chroot), não faz nada.
+set -e
+if [ "$1" = configure ] && [ -f /etc/apparmor.d/gros-arduino-ide ]; then
+    if aa-enabled --quiet 2>/dev/null; then
+        apparmor_parser -r -T -W /etc/apparmor.d/gros-arduino-ide || true
+    fi
+fi
+exit 0
