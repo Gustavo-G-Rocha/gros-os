@@ -1,0 +1,53 @@
+#!/usr/bin/python3 -I
+"""Hook SessionEnd do GROS — `fechamento` (plano 5.6, ADR 0038).
+
+Entrada (docs oficiais): session_id, cwd, hook_event_name="SessionEnd", reason (clear | resume | logout | …).
+Saída: nada (o Claude Code descarta). Um resumo por sessão que mudou algo: aviso no registro, linha no journal e
+notificação (em rotina, sem notificação: o `resumo` já avisou). Sessão retomada e fechada de novo só conta o que veio
+depois.
+"""
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()                      # antes de qualquer programa: nada de ~/.local/bin (ADR 0012, "Junção")
+import registro  # noqa: E402
+
+
+def main():
+    dados = ganchos.ler_entrada()
+    sessao = dados.get("session_id") or "?"
+    caminho, ja = ganchos.ids_vistos("fechamento", sessao)
+    regs = registro.ler(sistema=False, giros=1)
+    novas = [r for r in registro.da_sessao(regs, sessao) if r["id"] not in ja]
+    mud = [r for r in novas if r["tipo"] == "mudanca"]
+    if not mud:
+        ganchos.sair()
+    ganchos.guardar_ids(caminho, ja | {r["id"] for r in novas})
+    falhas = sum(1 for r in mud if r.get("resultado") == "falhou")
+    abertas = {p["id"] for p in registro.pendencias(regs)}
+    pend = sum(1 for r in novas if r["id"] in abertas)
+    texto = f"{len(mud)} mudança(s)" + (f", {falhas} com falha" if falhas else "") + \
+        (f", {pend} pendência(s) esperando você" if pend else "")
+    rotina = ganchos.em_rotina()
+    registro.anotar({"tipo": "aviso", "origem": "fechamento", "sessao": sessao, "rotina": rotina or None,
+                     "resumo": f"sessão do Claude encerrada: {texto}"})
+    registro.journal(f"sessão encerrada: {texto}", 6, evento="SessionEnd", sessao=sessao, rotina=rotina or None)
+    if not rotina:
+        ganchos.notificar("Sessão do Claude encerrada", f"{texto}.\nVer e desfazer: gros changes list"
+                          + ("\nPendências: gros agent pendencias" if pend else ""))
+    ganchos.sair()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001
+        print(f"fechamento: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GROS: ferramentas do Claude
+Name[pt_BR]=GROS: ferramentas do Claude
+Comment=Registra uma vez o gros-mcp no Claude Code deste usuário
+Exec=/usr/lib/gros/mcp/registrar --se-preciso --silencioso
+NoDisplay=true
+X-KDE-autostart-phase=2

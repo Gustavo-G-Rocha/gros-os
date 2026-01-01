@@ -1,0 +1,57 @@
+#!/bin/bash
+# Roda DENTRO do KWin da sessão "GROS Sim" (ver ./iniciar). Quando este script termina, o KWin
+# termina e a sessão acaba: ele dura enquanto o Konsole estiver aberto.
+log() { echo "gros-sim: $*" >&2; }
+GROS="${GROS_CMD:-gros}"
+ROS_BIN="${GROS_ROS_BIN:-/usr/lib/gros/ros/bin}"
+
+# o que o KWin acabou de definir (WAYLAND_DISPLAY, DISPLAY) vale também para apps ativados por D-Bus
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP \
+        XDG_SESSION_TYPE XDG_SESSION_DESKTOP KDE_SESSION_VERSION >/dev/null 2>&1 || true
+fi
+
+filhos=()
+# agente de senha do polkit: sem ele o Modo ROS não consegue pedir senha para parar um banco
+agente=""
+for a in "${GROS_POLKIT_AGENTE:-}" /usr/lib/*/libexec/polkit-kde-authentication-agent-1 \
+         /usr/libexec/polkit-kde-authentication-agent-1; do
+    if [ -x "$a" ]; then "$a" & agente=$!; filhos+=("$agente"); break; fi
+done
+
+# Espera o agente se registrar no polkit: antes disso, parar um banco falha com "Interactive authentication
+# required" e o serviço fica rodando. O objeto abaixo só responde quando o laço de eventos dele começa, e o main()
+# dele registra o agente antes disso (polkit-kde-agent-1 6.6.4). Ter o nome no D-Bus não basta: o nome vem antes.
+esperar_agente() {
+    [ -n "$agente" ] && command -v busctl >/dev/null 2>&1 || return 0
+    local fim=$((SECONDS + 15))
+    while [ $SECONDS -lt $fim ]; do
+        kill -0 "$agente" 2>/dev/null || { log "o agente de senha do polkit não ficou de pé; serviços do sistema podem não parar"; return 0; }
+        busctl --user --auto-start=no --timeout=5 call org.kde.polkit-kde-authentication-agent-1 /org/kde/Polkit1AuthAgent \
+            org.freedesktop.DBus.Introspectable Introspect >/dev/null 2>&1 && return 0
+        sleep 0.2
+    done
+    log "o agente de senha do polkit não respondeu em 15 s; sigo sem esperar"
+}
+
+encerrar() {
+    "$GROS" mode normal --quieto || log "gros mode normal falhou (rode à mão na próxima sessão)"
+    [ ${#filhos[@]} -gt 0 ] && kill "${filhos[@]}" 2>/dev/null
+    log "sessão encerrada $(date '+%F %T')"
+}
+trap encerrar EXIT
+
+esperar_agente
+"$GROS" mode normal --quieto || true     # sobra de uma sessão anterior
+"$GROS" mode ros || log "gros mode ros falhou; a sessão segue sem ele"
+
+# RViz leve; sem ROS instalado o wrapper só avisa no log
+if [ -x "$ROS_BIN/rviz2" ]; then
+    "$ROS_BIN/rviz2" & filhos+=($!)
+fi
+
+if command -v konsole >/dev/null 2>&1; then
+    konsole --profile GROS-ROS.profile
+else
+    log "konsole não encontrado; encerrando"
+fi

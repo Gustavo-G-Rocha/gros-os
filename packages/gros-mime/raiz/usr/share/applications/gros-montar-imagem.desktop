@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Montar imagem de disco
+Name[en]=Mount disk image
+Comment=Monta ISO ou IMG só para leitura e abre a pasta
+Comment[en]=Mounts an ISO or IMG read-only and opens the folder
+Exec=/usr/lib/gros/mime/acao montar %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=media-optical
+Terminal=false
+NoDisplay=true
+Categories=System;
+MimeType=application/vnd.efi.iso;application/vnd.efi.img;

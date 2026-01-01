@@ -1,0 +1,4 @@
+# o actionlint 1.7.12 ainda não conhece esta imagem do GitHub (disponível desde 2026); tire quando ele conhecer
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

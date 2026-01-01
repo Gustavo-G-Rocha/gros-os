@@ -1,0 +1,6 @@
+#!/bin/bash
+# Gancho "preparar" (tools/gerar-metapacotes.py chama: bash preparar <build/meta> <raiz-do-repo>), antes de o
+# tools/build-deb.sh procurar os control. O gros-archive-keyring só vira pacote quando existe
+# packages/gros-archive-keyring/chave-publica.asc; sem ela, avisa e o build segue sem ele (ADR 0018).
+set -euo pipefail
+exec python3 "$2/packages/gros-archive-keyring/chave.py" preparar "$1" "$2"

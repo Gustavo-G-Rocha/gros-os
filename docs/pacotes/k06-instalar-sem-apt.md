@@ -1,0 +1,23 @@
+# k06-instalar-sem-apt: gros install que funciona na Lite sem o APT público, com Flatpaks, pipx e externos num comando
+
+- Prioridade 1 · uso da forja: pesado · prova em VM: não
+- Depende de: k00-terreno
+- Arquivos principais: tools/gros/cli/apps.py; tools/gerar-metapacotes.py (externos, metas opcionais e aviso); packages/metapacotes.ini (gros-lite, gros-full e avisos); iso/ganchos/gros-30-repo-local.sh e apps-20-pipx.sh (novos); packages/gros-externos/ (novo); tests/test_cli_apps.py (novo); docs/adr/0024-instalar-sem-apt-publico.md (novo)
+- Lacunas que fecha: base-e-pacotes/3.7-gros-install, base-e-pacotes/4-apt-deps-fora-do-repositorio (lado do sistema instalado), base-e-pacotes/4-agente-removivel (metapacotes), base-e-pacotes/4.1-uv-platformio, cli/3.7-install-na-lite, cli/8-install-um-comando, cli/4.3-remove, cli/4.3-cli-sem-teste (install, remove, apps), programas/8-gros-install-um-comando, programas/8-demanda-sem-repositorio, programas/8.2-pipx-na-full, programas/8.6-aviso-na-instalacao, instalador-e-riscos/10-5-gros-install-sem-repositorio, instalador-e-riscos/10-5-uv-e-platformio
+
+## Tarefa
+
+REGRAS: worktree própria (`git worktree add D:/gros-lab/wt/k06 -b wp/k06-instalar-sem-apt noite-forja-vbox`, a partir da pasta principal do repositório). Leia CLAUDE.md, STATUS.md, os ADRs 0002, 0007, 0016, 0017 e 0018 e o plano (docs/PLANO_MESTRE_GROS.md) 3.5, 3.7, 4.1, 4.3 e 8. A auditoria leu o commit acf8915: confira o que ainda está aberto. Teste na forja (`lab/vbox/forja.sh rodar k06 make teste`; chroot na fila de vagas). Sem push; não edite STATUS.md, o plano nem o classificador (k01, que já põe /usr/share/gros/apt-local no piso): entregue um parágrafo para o STATUS. ADR: 0024.
+PRÉ-REQUISITO: wp/11 (externos) e wp/13 (APT) juntos.
+
+CONTEXTO. Na máquina instalada nenhum gros-* tem candidato: iso/construir.sh apaga o repositório local no fim da etapa gros e a fonte pública está com `ligado = nao` até o Gustavo criar o GitHub e a chave. `gros install` só chama apt-get install, sem atualizar as listas (a ISO sai com elas vazias), e ignora os Flatpaks e pipx do metapacote. Na Lite, o próprio assistente oferece pacotes que o apt não acha.
+
+A. CLI, em tools/gros/cli/apps.py (criado pelo k00). install: atualiza as listas se vazias ou com mais de um dia; sem candidato, explica por quê e o que fazer; instala pelo apt e depois os Flatpaks, pipx e externos SÓ dos metapacotes pedidos e dos que eles puxaram, dizendo o tamanho antes; Flatpak que falha vira aviso com o comando para repetir. remove: simula, mostra o que sai, pede confirmação no terminal, recusa cascata que leve gros-core, gros-desktop, gros-agent, kernel ou sessão gráfica (a lista está em agent/mcp/gros_mcp/ferramentas/pacotes.py) e oferece tirar os Flatpaks que ninguém mais pede. apps list e sync enxergam o pipx global. Não crie opção que receba caminho: tests/test_piso_juncao.py cobra declaração.
+B. CATÁLOGO. No tools/gerar-metapacotes.py você mexe em externos, metas e avisos (a parte do POSTINST e do `desligar` é do k07). Campo `aviso`, mostrado antes de instalar (cliente não oficial, plano seção 14). Campo de metas opcionais: gros-agent, gros-mcp, gros-claude e gros-claude-desktop viram Recommends em gros-lite e gros-full, para `apt remove gros-agent` não levar a edição junto (plano, seção 4: o agente é removível).
+C. ISO. gancho gros-30-repo-local.sh: deixa em /usr/share/gros/apt-local os .deb gros-* e os de dist/ros (poucos MB), com índice e fonte deb822 `file:` de prioridade menor que a do APT público; com `ligado = sim` não põe nada. gancho apps-20-pipx.sh: uv e platformio com versão fixada, por `pipx install --global`.
+D. EXTERNOS. Arduino IDE e RStudio (660 a 800 MB) não cabem ali, e sem eles gros-embedded, gros-office, gros-estatistica, gros-eng-eletrica e gros-dev-web não instalam na Lite. Proposta: no repositório local esses metapacotes não dependem do externo, só o listam em /usr/share/gros/externos/<pacote>.list, e um pacote pequeno `gros-externos` leva as receitas e o tools/externos.py; o gros install baixa do fornecedor, confere o sha256, monta e instala. A ISO Full continua exigindo tudo: o gancho repos-50-externos.sh só olha Depends, não o desligue sem querer.
+NÃO FAÇA: não publique nada, não mexa em apt.yml nem no repo-apt.sh (WP 13); o instalar.sh é do k22.
+
+## Prova
+
+pytest com apt-get, flatpak e pipx falsos: ordem, aviso, cascata recusada e `gros install nao-existe` explicando e saindo diferente de 0. Num chroot da Lite com o repositório local, `gros install eng-cad`, `robot-drivers` e `embedded` terminam bem, e `apt-get -s remove gros-agent` não lista gros-lite, gros-desktop nem kernel.

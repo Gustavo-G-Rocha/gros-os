@@ -1,0 +1,26 @@
+# k02-portao-e-liberacao: Portão em toda ferramenta, liberação por id, nível pelo terminal e hooks que faltam (portões 4b e 4g)
+
+- Prioridade 1 · uso da forja: leve · prova em VM: sim
+- Depende de: k00-terreno
+- Arquivos principais: agent/hooks/portao-de-risco; agent/pendencias.py (novo); agent/ficha.py; agent/definir-nivel; agent/hooks/aprovacao-na-tela; agent/hooks/fechamento e avisar (novos); packages/gros-agent/raiz/etc/claude-code/managed-settings.d/10-gros-base.json; packages/gros-agent/raiz/usr/share/gros/agent/niveis/3.json; packages/gros-agent/prerm; tests/test_portao.py; tests/test_pendencias.py (novo)
+- Lacunas que fecha: base-e-pacotes/4-agente-removivel (o conffile que sobra), cli/5.4-agent-level-sudo, cli/5.4-liberar-toda-acao, agente-niveis/5.4-liberar-edicao-e-fechar-pendencia, agente-niveis/5.4-ferramentas-fora-do-portao, agente-niveis/5.4-nivel-pelo-terminal-sem-grupo, agente-niveis/5.4-baixar-nivel-sessao-aberta, agente-niveis/5.4-aviso-do-bypass, hooks-skills-ui/5.6-fechamento, hooks-skills-ui/5.6-portao-cobertura, hooks-skills-ui/5.6-liberar-e-pendencias, hooks-skills-ui/5.6-aprovacao-perguntas, hooks-skills-ui/5.6-deny-segredos, hooks-skills-ui/5.15-aviso-nivel3, rotinas-e-distro/5.12-liberar-so-funciona-para-bash, rotinas-e-distro/5.15-I-dialogo-do-nivel-3, instalador-e-riscos/10-4g-liberar-so-vale-para-bash
+
+## Tarefa
+
+REGRAS: worktree própria (`git worktree add D:/gros-lab/wt/k02 -b wp/k02-portao-e-liberacao noite-forja-vbox`, a partir da pasta principal do repositório). Leia CLAUDE.md, STATUS.md, os ADRs 0003, 0011 e 0012 e o plano (docs/PLANO_MESTRE_GROS.md) 5.4 a 5.6 e 5.12. A auditoria leu o commit acf8915: confira o que ainda está aberto. Teste na forja (`lab/vbox/forja.sh rodar k02 make teste`). Sem push; não edite STATUS.md, o plano nem agent/classificar.py e tests/perigosos.txt (k01): entregue um parágrafo para o STATUS. ADR: 0038.
+PRÉ-REQUISITO: fx-agente junto (hooks isolados do ambiente, senha nas confirmações e emergência já são dele).
+
+CONTEXTO. As travas são hooks do Claude Code em /etc/claude-code/managed-settings.d/10-gros-base.json. Hoje o portão só roda para uma lista de ferramentas, e `gros agent liberar` cria ficha sempre para Bash: Edit, Write e Read negados nunca são liberados.
+
+1. COBERTURA. Tire o matcher: o portão roda para TODA ferramenta. Em emergência e no nível 0 nega tudo. Para ferramenta fora do conjunto de hoje ele só nega ou pergunta, nunca devolve allow (senão WebFetch passaria calado nos níveis 1 e 2). Toda negação deixa linha no journal; hoje só o piso do nível 3 deixa. `disableSkillShellExecution: true` no JSON: comando embutido em skill não passa pelo PreToolUse (confira na documentação oficial).
+2. LIBERAÇÃO, em agent/pendencias.py (o k00 já desvia os comandos para lá). A pendência guarda ferramenta e alvo inteiro num arquivo 0600. `gros agent pendencias` lista; `gros agent liberar <id>` mostra ferramenta e alvo, pede SIM e senha e cria a ficha para AQUELA ferramenta, calculada do texto mostrado, nunca de um hash do registro; `gros agent resolver <id>` dispensa. Usar, liberar ou dispensar grava resolve=<id> (agent/registro.py já lê esse campo e ninguém grava; não edite registro.py, é do k13). A mensagem do portão cita o id, nunca o comando cru entre aspas. No nível 1 a ficha também tem de valer: hoje apagá-la exige `sudo -n`. Piso do gros-mcp não se libera por aqui: diga isso.
+3. CONFIGURAÇÃO. `skipDangerousModePermissionPrompt: true` só em niveis/3.json. Complete as regras deny com navegadores, Thunderbird, ~/.railway e Read(//**/.env), com teste contra SEGREDOS_HOME. Deny vence a ficha: não ponha ali o que precisa ser liberável.
+4. NÍVEL. `gros agent level N` põe o dono no grupo gros-agent (SUDO_UID ou PKEXEC_UID, só uid de pessoa) e avisa que vale no próximo login; hoje só o assistente faz. Status e doctor avisam quando o nível é 2 ou 3 e falta o grupo. Descer não pede senha (o fx-boasvindas-tema pode já ter o ajudante: reaproveite) e diz quantas sessões do Claude estão abertas. Sessão em bypassPermissions com o nível já baixado: responda ask onde o portão hoje se cala.
+5. REMOÇÃO. `apt remove gros-agent` deixa o 10-gros-base.json (conffile) apontando para hooks que sumiram, com onFailure=block: o Claude Code nega tudo. Tire o arquivo do caminho no prerm e devolva ao reinstalar.
+6. HOOKS. `fechamento` (SessionEnd): um resumo por sessão que mudou algo. `aprovacao-na-tela`: para AskUserQuestion e ExitPlanMode só notifica; o diálogo mostra a classe e o motivo do portão, lendo o script como ele lê. `avisar` para o evento Notification, calado em rotina.
+7. ENCAIXE DO PERFIL. No main() do portão, se agent/perfil.py existir (é do k21), chame perfil.regra(dados, ferramenta, entrada, classe, nivel): resposta não vazia decide; erro no módulo nega.
+NÃO FAÇA: rotinas (k12), snapshots (k18), contexto e quarentena (k25), sudo (k36).
+
+## Prova
+
+pytest: emergência e nível 0 negam WebFetch, Agent e MCP de terceiro; Edit negado é liberado pelo id, passa uma vez e volta a ser negado, também com alvo de 2.000 caracteres. `sudo make fumaca-agente` verde, inclusive remover o pacote e o `claude doctor` ficar limpo. Regra 5: níveis 1 e 3 e o grupo conferidos na VM.

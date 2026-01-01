@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- GROS (ADR 0012): o botão de emergência só DESLIGA o agente; por isso a sessão ativa roda sem senha. -->
+<policyconfig>
+  <vendor>GROS</vendor>
+  <action id="org.gros.agente.parar">
+    <description>Stop the GROS agent (emergency button)</description>
+    <description xml:lang="pt_BR">Parar o agente do GROS (botão de emergência)</description>
+    <message>Stopping the GROS agent requires authentication</message>
+    <message xml:lang="pt_BR">Parar o agente do GROS</message>
+    <icon_name>process-stop</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/gros/agent/parar</annotate>
+  </action>
+</policyconfig>

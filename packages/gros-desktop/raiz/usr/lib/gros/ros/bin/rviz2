@@ -1,0 +1,3 @@
+#!/bin/bash
+# GROS-WRAPPER — rviz2 via XWayland numa sessão Wayland (plano 3.3; ADR 0010). Ver ../abrir-gui.
+exec "$(dirname "$(readlink -f "$0")")/../abrir-gui" rviz2 "$@"
