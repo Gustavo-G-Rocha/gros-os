@@ -1,0 +1,149 @@
+# GROS: aparelho USB -> nome e metapacote que o atende (ADR 0035). Leem daqui, por /usr/lib/gros/cli/_usb.py, o
+# `gros doctor`, o assistente de boas-vindas e o gros-mcp.
+#
+# Colunas separadas por TAB: fabricante (idVendor), produto (idProduct), nome, pacotes.
+#   produto   número exato, começo com * (c5*) ou * sozinho; ganha o mais específico
+#   pacotes   os gros-* que ajudam com ele, separados por espaço, ou - se funciona sem instalar nada
+
+# Placas, adaptadores seriais e gravadores
+2341	*	Arduino (oficial)	gros-embedded
+2a03	*	Arduino (arduino.org)	gros-embedded
+303a	*	Espressif ESP32 (USB nativo)	gros-embedded
+2e8a	*	Raspberry Pi Pico (RP2040/RP2350)	gros-embedded
+239a	*	Adafruit	gros-embedded
+1b4f	*	SparkFun	gros-embedded
+10c4	ea60	CP210x (ESP32 DevKit, LiDAR LD06/LD19 ou RPLIDAR)	gros-embedded gros-robot-drivers
+10c4	*	Silicon Labs (adaptador serial)	gros-embedded
+1a86	7523	CH340 (clone de Arduino, ESP32/ESP8266)	gros-embedded
+1a86	7522	CH340K (adaptador serial)	gros-embedded
+1a86	55d4	CH9102 (ESP32 DevKit e clones)	gros-embedded
+1a86	*	WCH (adaptador serial CH34x)	gros-embedded
+0403	6001	FTDI FT232 (adaptador serial)	gros-embedded
+0403	6014	FTDI FT232H (adaptador serial, JTAG)	gros-embedded
+0403	6015	FTDI FT231X (adaptador serial)	gros-embedded
+0403	*	FTDI (adaptador serial)	gros-embedded
+067b	23*	Prolific PL2303 (adaptador serial)	gros-embedded
+16c0	04*	Teensy	gros-embedded
+16c0	05dc	USBasp (gravador AVR)	gros-embedded
+1781	0c9f	USBtinyISP (gravador AVR)	gros-embedded
+0483	5740	STM32 (porta serial virtual)	gros-embedded
+0483	374*	ST-Link (placas Nucleo e Discovery)	gros-embedded
+0483	375*	ST-Link (placas Nucleo e Discovery)	gros-embedded
+0483	df11	STM32 em modo de gravação (DFU)	gros-embedded
+0d28	0204	micro:bit ou gravador DAPLink	gros-embedded
+1366	*	SEGGER J-Link	gros-embedded
+1546	*	u-blox (GPS)	-
+
+# Bancada
+0925	3881	analisador lógico (Saleae e clones)	gros-embedded
+21a9	*	analisador lógico Saleae	gros-embedded
+04b4	8613	Cypress FX2 (analisador lógico genérico)	gros-embedded
+04b4	6022	osciloscópio Hantek 6022BE	gros-embedded
+04b5	6022	osciloscópio Hantek 6022BE	gros-embedded
+04b4	602a	osciloscópio Hantek 6022BL	gros-embedded
+04b5	602a	osciloscópio Hantek 6022BL	gros-embedded
+
+# Rádio definido por software
+0bda	2832	receptor RTL-SDR	gros-extra-radio
+0bda	2838	receptor RTL-SDR	gros-extra-radio
+0bda	*	Realtek (rede, leitor de cartão ou hub)	-
+1d50	6089	HackRF One	gros-extra-radio
+1d50	60a1	Airspy	gros-extra-radio
+
+# Câmeras de profundidade: os mesmos números da 62-gros-realsense.rules
+8086	0a80	Intel RealSense	gros-robot-drivers
+8086	0a66	Intel RealSense	gros-robot-drivers
+8086	0aa3	Intel RealSense	gros-robot-drivers
+8086	0aa2	Intel RealSense	gros-robot-drivers
+8086	0aa5	Intel RealSense	gros-robot-drivers
+8086	0abf	Intel RealSense	gros-robot-drivers
+8086	0acb	Intel RealSense	gros-robot-drivers
+8086	0ad0	Intel RealSense	gros-robot-drivers
+8086	04b4	Intel RealSense	gros-robot-drivers
+8086	0ad1	Intel RealSense	gros-robot-drivers
+8086	0ad2	Intel RealSense	gros-robot-drivers
+8086	0ad3	Intel RealSense D415	gros-robot-drivers
+8086	0ad4	Intel RealSense	gros-robot-drivers
+8086	0ad5	Intel RealSense	gros-robot-drivers
+8086	0ad6	Intel RealSense	gros-robot-drivers
+8086	0af2	Intel RealSense	gros-robot-drivers
+8086	0af6	Intel RealSense	gros-robot-drivers
+8086	0afe	Intel RealSense	gros-robot-drivers
+8086	0aff	Intel RealSense	gros-robot-drivers
+8086	0b00	Intel RealSense	gros-robot-drivers
+8086	0b01	Intel RealSense	gros-robot-drivers
+8086	0b03	Intel RealSense	gros-robot-drivers
+8086	0b07	Intel RealSense D435	gros-robot-drivers
+8086	0b0c	Intel RealSense	gros-robot-drivers
+8086	0b0d	Intel RealSense	gros-robot-drivers
+8086	0b3a	Intel RealSense D435i	gros-robot-drivers
+8086	0b3d	Intel RealSense	gros-robot-drivers
+8086	0b48	Intel RealSense	gros-robot-drivers
+8086	0b49	Intel RealSense	gros-robot-drivers
+8086	0b4b	Intel RealSense	gros-robot-drivers
+8086	0b4d	Intel RealSense	gros-robot-drivers
+8086	0b52	Intel RealSense	gros-robot-drivers
+8086	0b56	Intel RealSense	gros-robot-drivers
+8086	0b5b	Intel RealSense D405	gros-robot-drivers
+8086	0b5c	Intel RealSense D455	gros-robot-drivers
+8086	0b64	Intel RealSense L515	gros-robot-drivers
+8086	0b68	Intel RealSense	gros-robot-drivers
+8086	0b6a	Intel RealSense	gros-robot-drivers
+8086	0b6b	Intel RealSense	gros-robot-drivers
+8086	1155	Intel RealSense	gros-robot-drivers
+8086	1156	Intel RealSense	gros-robot-drivers
+8086	0ab3	Intel RealSense em modo de recuperação	gros-robot-drivers
+8086	0adb	Intel RealSense em modo de recuperação	gros-robot-drivers
+8086	0adc	Intel RealSense em modo de recuperação	gros-robot-drivers
+8086	0ade	Intel RealSense em modo de recuperação	gros-robot-drivers
+8086	0b55	Intel RealSense em modo de recuperação	gros-robot-drivers
+8086	0add	Intel RealSense em modo de recuperação	gros-robot-drivers
+8087	0af3	Intel RealSense T265	gros-robot-drivers
+8087	0b37	Intel RealSense T265	gros-robot-drivers
+03e7	2150	Intel RealSense T265 (Movidius)	gros-robot-drivers
+38e5	*	RealSense	gros-robot-drivers
+
+# Controles: teleoperar o robô
+045e	028e	controle Xbox 360	gros-robot-drivers
+045e	0291	receptor de controle Xbox 360	gros-robot-drivers
+045e	0719	receptor de controle Xbox 360	gros-robot-drivers
+045e	02d1	controle Xbox One	gros-robot-drivers
+045e	02dd	controle Xbox One	gros-robot-drivers
+045e	02e3	controle Xbox One Elite	gros-robot-drivers
+045e	02ea	controle Xbox One S	gros-robot-drivers
+045e	0b00	controle Xbox Elite 2	gros-robot-drivers
+045e	0b12	controle Xbox Series	gros-robot-drivers
+054c	0268	controle Sony DualShock 3	gros-robot-drivers
+054c	05c4	controle Sony DualShock 4	gros-robot-drivers
+054c	09cc	controle Sony DualShock 4	gros-robot-drivers
+054c	0ce6	controle Sony DualSense	gros-robot-drivers gros-extra-perifericos
+054c	0df2	controle Sony DualSense Edge	gros-robot-drivers gros-extra-perifericos
+057e	2006	Nintendo Joy-Con (esquerdo)	gros-robot-drivers
+057e	2007	Nintendo Joy-Con (direito)	gros-robot-drivers
+057e	2009	Nintendo Switch Pro Controller	gros-robot-drivers
+057e	200e	Nintendo Joy-Con (base de carga)	gros-robot-drivers
+046d	c21*	controle Logitech (F310, F510 ou F710)	gros-robot-drivers
+
+# Periféricos: luzes, botões, pareamento. Mouse, teclado e webcam comuns ficam de fora: não precisam de nada
+1532	*	Razer	gros-extra-perifericos
+046d	c5*	receptor Logitech (Unifying, Bolt ou Lightspeed)	gros-extra-perifericos
+046d	c07d	mouse Logitech G502	gros-extra-perifericos
+046d	c07e	mouse Logitech G402	gros-extra-perifericos
+046d	c08*	mouse Logitech G	gros-extra-perifericos
+046d	c09*	mouse Logitech G	gros-extra-perifericos
+046d	c24*	mouse Logitech G	gros-extra-perifericos
+046d	c33*	teclado Logitech G	gros-extra-perifericos
+046d	c34*	teclado Logitech G	gros-extra-perifericos
+046d	08*	webcam Logitech	gros-robot-drivers
+1b1c	1b*	teclado ou mouse Corsair	gros-extra-perifericos
+1b1c	0c*	iluminação ou refrigeração Corsair	gros-extra-perifericos
+0fd9	0060	Elgato Stream Deck	gros-extra-perifericos
+0fd9	0063	Elgato Stream Deck	gros-extra-perifericos
+0fd9	006c	Elgato Stream Deck	gros-extra-perifericos
+0fd9	006d	Elgato Stream Deck	gros-extra-perifericos
+0fd9	0080	Elgato Stream Deck	gros-extra-perifericos
+0fd9	0084	Elgato Stream Deck	gros-extra-perifericos
+0fd9	0086	Elgato Stream Deck	gros-extra-perifericos
+0fd9	008f	Elgato Stream Deck	gros-extra-perifericos
+0fd9	0090	Elgato Stream Deck	gros-extra-perifericos
+056a	*	mesa digitalizadora Wacom	-

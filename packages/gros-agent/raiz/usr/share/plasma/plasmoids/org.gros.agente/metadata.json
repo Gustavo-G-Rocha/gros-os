@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "GROS"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "GROS agent: state, autonomy level, pending items, latest actions and emergency button",
+        "Description[pt_BR]": "Agente do GROS: estado, nível de autonomia, pendências, últimas ações e botão de emergência",
+        "Icon": "utilities-terminal",
+        "Id": "org.gros.agente",
+        "License": "GPL-3.0-or-later",
+        "Name": "GROS Agent",
+        "Name[pt_BR]": "Agente do GROS",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

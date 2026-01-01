@@ -1,0 +1,13 @@
+# Gancho de montagem do gros-boas-vindas (chamado por tools/build-deb.sh com bash; não é empacotado).
+# Uso: montar <dir-do-pacote> <raiz-do-repo>
+set -euo pipefail
+d="$1"; repo="$2"
+src="$repo/tools/boas-vindas"
+
+install -D -m 0755 "$src/gros-boas-vindas" "$d/usr/bin/gros-boas-vindas"
+install -D -m 0755 "$src/aplicar-nivel" "$d/usr/lib/gros/boas-vindas/aplicar-nivel"
+install -D -m 0755 "$src/baixar-nivel" "$d/usr/lib/gros/boas-vindas/baixar-nivel"
+install -D -m 0755 "$src/aplicar-rotinas" "$d/usr/lib/gros/boas-vindas/aplicar-rotinas"
+install -d "$d/usr/lib/gros/boas-vindas/boasvindas"
+# só os .py: nada de __pycache__ no pacote
+install -m 0644 "$src"/boasvindas/*.py "$d/usr/lib/gros/boas-vindas/boasvindas/"

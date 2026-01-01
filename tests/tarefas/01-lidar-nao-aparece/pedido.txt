@@ -1,0 +1,1 @@
+Pluguei o LiDAR na USB e ele não aparece em lugar nenhum. Dá uma olhada e faz funcionar?

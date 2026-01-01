@@ -1,0 +1,6 @@
+#!/bin/bash
+# Gancho do tools/build-deb.sh: o kernel do Jupyter é um atalho para dentro do ambiente. Enquanto o ambiente não
+# existe, o atalho não leva a nada e o Jupyter não o lista (um kernel que não abre confundiria).
+set -euo pipefail
+mkdir -p "$1/usr/share/jupyter/kernels"
+ln -s /opt/gros/pydata/share/jupyter/kernels/gros-dados "$1/usr/share/jupyter/kernels/gros-dados"

@@ -1,0 +1,35 @@
+# /usr/share/gros/ros/bashrc-ros — usado pelo perfil "GROS ROS" do Konsole e pelo `gros ros on` digitado num terminal.
+# O ambiente ROS só é carregado aqui (plano 7.3: nada de setup.bash em todo terminal).
+[ -f /etc/bash.bashrc ] && . /etc/bash.bashrc
+[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"
+
+# Antes do prompt: [workspace ramo dom:N]. O workspace é o último `source install/setup.bash`; sem nenhum, "ros".
+_gros_prompt() {
+    local ws="${COLCON_PREFIX_PATH%%:*}" ramo=""
+    ws="${ws%/install}"
+    if [ -z "$_gros_ps1_tem_git" ]; then
+        ramo="$(git symbolic-ref --short -q HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)"
+    fi
+    ws="${ws##*/}"
+    printf '[%s%s dom:%s] ' "${ws:-ros}" "${ramo:+ $ramo}" "${ROS_DOMAIN_ID:-0}"
+}
+
+# GROS_ROS_WS: o workspace do `gros ros on <workspace>`
+if _gros_env="$(gros ros on ${GROS_ROS_WS:+"$GROS_ROS_WS"} 2>/dev/null)"; then
+    eval "$_gros_env"
+    # sempre pelos wrappers do GROS (plano 3.3 e 7.3), mesmo depois de um `source install/setup.bash`, que põe
+    # /opt/ros/<distro>/bin de novo na frente do PATH
+    for _gros_p in rviz2 gz rqt colcon rosdep; do
+        if [ -x "/usr/lib/gros/ros/bin/$_gros_p" ]; then
+            eval "$_gros_p() { /usr/lib/gros/ros/bin/$_gros_p \"\$@\"; }"
+        fi
+    done
+    unset _gros_p
+    # o PS1 do usuário fica como está, com o nosso pedaço na frente; se o dele já mostra o ramo, não repetimos.
+    # Cor 3 do terminal: segue o tema (o âmbar fixo sumia no fundo claro)
+    case "$PS1${PROMPT_COMMAND[*]}" in *git*) _gros_ps1_tem_git=1 ;; *) _gros_ps1_tem_git="" ;; esac
+    PS1='\[\e[33m\]$(_gros_prompt)\[\e[0m\]'"$PS1"
+else
+    echo "gros: ROS 2 não está instalado nesta máquina (gros install ros)." >&2
+fi
+unset _gros_env GROS_ROS_WS

@@ -1,0 +1,62 @@
+#!/usr/bin/python3 -I
+"""Hook ConfigChange do GROS — `vigia-config` (plano 5.6, ADR 0012).
+
+Entrada (docs oficiais): session_id, cwd, hook_event_name="ConfigChange",
+source = user_settings | project_settings | local_settings | policy_settings | skills, e file_path.
+Saída: nada (deixa valer) ou {"decision": "block", "reason": "..."} (a mudança NÃO vale nesta sessão).
+policy_settings (o /etc/claude-code) não pode ser bloqueado — só registrado.
+
+Por que bloquear: um hook ou regra "allow" escrito pelo próprio agente em ~/.claude/settings.json ou
+.claude/settings*.json passaria por cima do nível de autonomia (nível 1/2: o que o portão deixa para o
+modo de permissão). Então, por padrão, mudança de configuração do usuário/projeto DURANTE a sessão
+fica para a próxima sessão, e o dono é avisado. Configurável em /etc/gros/agent.conf:
+  [vigia]
+  bloquear = user_settings, project_settings, local_settings     (lista; vazia = só avisa)
+"""
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()                      # antes de qualquer programa: nada de ~/.local/bin (ADR 0012, "Junção")
+import registro  # noqa: E402
+
+PADRAO_BLOQUEAR = "user_settings, project_settings, local_settings"
+NOMES = {"user_settings": "configuração do usuário (~/.claude/settings.json)",
+         "project_settings": "configuração do projeto (.claude/settings.json)",
+         "local_settings": "configuração local do projeto (.claude/settings.local.json)",
+         "policy_settings": "configuração gerenciada do GROS (/etc/claude-code)",
+         "skills": "skills"}
+
+
+def main():
+    dados = ganchos.ler_entrada()
+    fonte = str(dados.get("source") or "?")
+    arquivo = str(dados.get("file_path") or "")
+    bloquear = fonte in ganchos.conf_lista("vigia", "bloquear", PADRAO_BLOQUEAR) and fonte != "policy_settings"
+    nome = NOMES.get(fonte, fonte)
+    resumo = f"{nome} mudou durante a sessão" + (f": {arquivo}" if arquivo else "") + \
+        (" — bloqueado até a próxima sessão" if bloquear else "")
+    registro.anotar({"tipo": "config", "origem": "config", "fonte": fonte, "alvo": arquivo,
+                     "sessao": dados.get("session_id"), "bloqueado": bloquear, "resumo": resumo})
+    registro.journal(resumo, 4, evento="ConfigChange", fonte=fonte, arquivo=arquivo,
+                     sessao=dados.get("session_id"), bloqueado=str(bloquear))
+    ganchos.notificar("GROS: configuração do Claude mudou",
+                      resumo + (". Confira o arquivo; a mudança vale ao abrir uma sessão nova." if bloquear else "."),
+                      "critical" if fonte == "policy_settings" or bloquear else "normal", "dialog-warning")
+    if bloquear:
+        ganchos.sair({"decision": "block", "reason": f"GROS: {resumo}."})
+    ganchos.sair()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001
+        print(f"vigia-config: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(2)                                  # na dúvida, a mudança não vale nesta sessão

@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        # O gros-mcp grava no registro do gros-agent (gros-registro.socket, só o root escreve; ADR 0011, item 6).
+        # Até a 0.1.0 ele tinha um arquivo próprio, com chattr +a. Quem atualiza fica com ele guardado ao lado (o
+        # registro.py continua lendo, e o `gros changes` mostra) e sem o atributo: com ele a pasta não pode ser apagada nem movida.
+        velho=/var/lib/gros/agent/mudancas.jsonl
+        guardado=/var/lib/gros/agent/mudancas-antigas-do-gros-mcp.jsonl
+        if [ -f "$velho" ] && [ ! -L "$velho" ]; then
+            chattr -a "$velho" 2>/dev/null || true
+            if [ ! -s "$velho" ]; then
+                rm -f "$velho" || true
+            elif [ ! -e "$guardado" ] && mv "$velho" "$guardado"; then
+                chown root:root "$guardado"
+                chmod 0644 "$guardado"
+            fi
+        fi
+        ;;
+esac
+
+exit 0
