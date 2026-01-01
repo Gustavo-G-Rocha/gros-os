@@ -1,0 +1,150 @@
+#!/usr/bin/python3 -I
+"""Hook PermissionRequest do GROS — `aprovacao-na-tela` (plano 5.6, ADR 0012).
+
+Entrada (docs oficiais): session_id, cwd, permission_mode, hook_event_name="PermissionRequest",
+tool_name, tool_input, permission_suggestions (sem tool_use_id).
+Saída: {"hookSpecificOutput": {"hookEventName": "PermissionRequest",
+         "decision": {"behavior": "allow"}}}                      — o dono clicou "Permitir"
+       {"hookSpecificOutput": {..., "decision": {"behavior": "deny", "message": "..."}}} — clicou "Negar"
+       nada                                                      — não decide (o pedido segue no terminal;
+                                                                   sem terminal, o Claude Code nega sozinho)
+
+Quando decide:
+  * parada de emergência              -> nega
+  * rotina agendada (GROS_ROTINA)     -> não decide e registra PENDÊNCIA (ninguém para clicar às 3 h)
+  * sem sessão gráfica ou sem kdialog -> não decide
+  * desligado em agent.conf ou por GROS_APROVACAO_NA_TELA=0 -> não decide
+  * pergunta do Claude ou plano pronto (AskUserQuestion, ExitPlanMode) -> só notifica: a resposta é um texto ou uma
+    escolha, e "Permitir" num diálogo não responde nada
+  * senão: diálogo do KDE com o comando, o motivo e como desfazer:
+      Permitir (uma vez) -> allow   ·   Negar -> deny   ·   Responder no terminal / fechar / tempo esgotado -> não decide
+Nunca grava regra permanente (updatedPermissions): cada "Permitir" vale só para esta chamada.
+"""
+import html
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()                      # antes de qualquer programa: nada de ~/.local/bin (ADR 0012, "Junção")
+import registro  # noqa: E402
+
+TEMPO_S = int(os.environ.get("GROS_APROVACAO_TEMPO_S", "120"))
+
+
+def decidir(comportamento, mensagem=None):
+    d = {"behavior": comportamento}
+    if comportamento == "deny" and mensagem:
+        d["message"] = mensagem
+    ganchos.sair({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": d}})
+
+
+def pergunta_de(ferramenta, entrada):
+    """(título, texto) da notificação do que se responde no terminal, ou None."""
+    if ferramenta == "ExitPlanMode":
+        return "O Claude terminou o plano", "Leia e responda no terminal se ele pode começar."
+    if ferramenta == "AskUserQuestion":
+        perguntas = entrada.get("questions") if isinstance(entrada.get("questions"), list) else []
+        textos = [str(p["question"]) for p in perguntas if isinstance(p, dict) and p.get("question")]
+        return "O Claude tem uma pergunta", "\n".join(textos) or "Responda no terminal."
+    return None
+
+
+def classe_de(ferramenta, entrada, cwd):
+    try:                                             # a mesma conta do portão, lendo script e git como ele
+        return ganchos.classificar_chamada(ferramenta, entrada, cwd)
+    except Exception as e:  # noqa: BLE001
+        return "piso", f"não classificado ({type(e).__name__})"
+
+
+COMO_DESFAZER = {
+    "leitura": "nada muda no sistema.",
+    "outro": "muda arquivos do projeto; o git do projeto é o seu caminho de volta.",
+    "sistema": "o portão tira um snapshot antes; para voltar: <b>gros changes undo</b> ou <b>gros snapshot undo</b>.",
+    "sensivel": "o portão tira um snapshot antes, mas o efeito pode sair da máquina (rede, contas, reinício).",
+    "piso": "<b>pode não ter volta</b> (disco, boot, travas do agente, dados saindo da máquina, publicação).",
+    "negado": "o GROS bloqueia isto sempre.",
+}
+
+
+def texto_dialogo(ferramenta, alvo, classe, motivo, cwd):
+    n = ganchos.nivel()
+    return ("<html><p><b>O Claude quer usar uma ferramenta e precisa do seu OK.</b></p>"
+            f"<p>Ferramenta: <b>{html.escape(ferramenta)}</b></p>"
+            f"<pre>{html.escape(alvo[:1500])}</pre>"
+            f"<p>Pasta: {html.escape(cwd)}</p>"
+            f"<p>Por que pergunta: {html.escape(motivo or classe)} (classe <b>{html.escape(classe)}</b>, "
+            f"nível de autonomia {n}).</p>"
+            f"<p>Se der errado: {COMO_DESFAZER.get(classe, '?')}</p>"
+            "<p>“Permitir” vale só para esta vez.</p></html>")
+
+
+def main():
+    dados = ganchos.ler_entrada()
+    ferramenta = str(dados.get("tool_name") or "?")
+    entrada = dados.get("tool_input") if isinstance(dados.get("tool_input"), dict) else {}
+    cwd = os.path.realpath(dados.get("cwd") or os.getcwd())
+    pergunta = pergunta_de(ferramenta, entrada)
+    alvo = pergunta[1] if pergunta else ganchos.alvo_de(ferramenta, entrada)
+
+    if ganchos.parado():
+        decidir("deny", "GROS: agente em parada de emergência (gros agent start para voltar).")
+
+    classe, motivo = classe_de(ferramenta, entrada, cwd)
+    rotina = ganchos.em_rotina()
+    if rotina:
+        registro.anotar({"tipo": "pendencia", "origem": "rotina", "rotina": rotina, "ferramenta": ferramenta,
+                         "alvo": registro.redigir(alvo, 500), "classe": classe, "motivo": motivo,
+                         "sessao": dados.get("session_id"),
+                         "resumo": registro.redigir(f"a rotina {rotina} queria: {ferramenta} {alvo}", 200)})
+        registro.journal(f"rotina {rotina}: pedido sem ninguém para aprovar virou pendência: {ferramenta} {alvo}", 5,
+                         evento="PermissionRequest", ferramenta=ferramenta, classe=classe, rotina=rotina)
+        ganchos.sair()                               # não decide: sem ninguém, o Claude Code nega
+
+    if pergunta:
+        ganchos.notificar(*map(html.escape, pergunta), "normal", "dialog-question")
+        ganchos.marcar_avisado(dados.get("session_id"))
+        ganchos.sair()
+
+    desligado = os.environ.get("GROS_APROVACAO_NA_TELA", "").strip() == "0" or \
+        ganchos.conf_valor("aprovacao", "na_tela", "sim").lower() in ("nao", "não", "no", "0", "false")
+    # caminho fixo, do root e que só o root escreve: um kdialog falso que sai com 0 aprovaria tudo sozinho
+    # (achado 14 da junção; revisão do WP 07). GROS_KDIALOG só vale rodando do repositório (teste).
+    kdialog = ganchos.ajuste("GROS_KDIALOG", "") or \
+        ("/usr/bin/kdialog" if ganchos.programa_do_sistema("/usr/bin/kdialog") else "")
+    if desligado or not ganchos.sessao_grafica() or not kdialog:
+        ganchos.sair()
+
+    args = kdialog.split() + ["--title", "GROS — o Claude pede permissão", "--warningyesnocancel",
+                              texto_dialogo(ferramenta, alvo, classe, motivo, cwd),
+                              "--yes-label", "Permitir (só desta vez)", "--no-label", "Negar",
+                              "--cancel-label", "Responder no terminal"]
+    try:
+        r = subprocess.run(args, capture_output=True, timeout=TEMPO_S, env=ganchos.ambiente_da_tela())
+        codigo = r.returncode
+    except subprocess.TimeoutExpired:
+        codigo = None
+    except OSError:
+        codigo = None
+    registro.journal(f"aprovação na tela: {ferramenta} {alvo} -> "
+                     f"{ {0: 'permitido', 1: 'negado'}.get(codigo, 'sem resposta na tela')}", 5,
+                     evento="PermissionRequest", ferramenta=ferramenta, classe=classe, sessao=dados.get("session_id"))
+    if codigo == 0:
+        decidir("allow")
+    if codigo == 1:
+        decidir("deny", "GROS: o dono negou este pedido na tela.")
+    ganchos.sair()                                   # cancelado, fechado ou sem resposta: o terminal decide
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001 — sem decisão: o pedido continua indo para o dono no terminal
+        print(f"aprovacao-na-tela: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(0)

@@ -1,0 +1,19 @@
+Cópia da pasta pessoal feita pelo GROS (gros backup)
+
+No GROS, com este disco ligado:
+
+    gros backup restaurar                          lista as versões
+    gros backup restaurar ~/Documentos             traz a pasta de volta, da última cópia
+    gros backup restaurar ~/Documentos 2026-12-20  como estava nesse dia
+
+Sem o GROS, em qualquer computador:
+
+    atual/      a sua pasta pessoal como estava na última cópia: é só copiar os arquivos daqui
+    versoes/    o que cada cópia trocou ou tirou: versoes/2026-12-20_143000/ tem os arquivos como eram ANTES da
+                cópia das 14:30 do dia 20/12
+    indice/     a lista de cada versão, em texto compactado: caminho, tamanho, data, permissão e sha256
+
+Atalhos (links simbólicos), pastas vazias e permissões ficam só no índice. Num disco formatado para o Windows, os
+nomes com : * ? " < > | aparecem com % e um código no lugar do sinal; o GROS desfaz isso ao restaurar.
+
+Não mude nem apague nada aqui dentro à mão: o GROS percebe e copia de novo, mas as versões antigas se perdem.

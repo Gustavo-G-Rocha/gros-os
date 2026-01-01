@@ -1,0 +1,29 @@
+#!/bin/sh
+set -e
+
+# O primeiro boot trocou o gancho de snapshots do apt: desligou o do pacote snapper e ligou o do GROS
+# (ADR 0013). Sem o gros-core e sem a configuração dele, o do snapper volta a valer: o apt nunca fica sem par.
+# DPKG_ROOT: o dpkg o define quando instala noutra raiz (e o teste usa uma raiz falsa).
+case "$1" in
+    purge)
+        MARCA="${DPKG_ROOT:-}/etc/gros/snapshots-do-apt"
+        PADRAO="${DPKG_ROOT:-}/etc/default/snapper"
+        if [ -e "$MARCA" ]; then
+            if [ -e "$PADRAO" ]; then
+                sed -i 's/^DISABLE_APT_SNAPSHOT=.*/DISABLE_APT_SNAPSHOT="no"/' "$PADRAO"
+            fi
+            rm -f "$MARCA"
+        fi
+        rm -f "${DPKG_ROOT:-}/var/lib/gros/cups-sob-demanda"
+        # o que o "gros dev arduino preparar" pôs fora do dpkg (ADR 0027); nas contas, os atalhos só ficam sem alvo
+        rm -rf "${DPKG_ROOT:-}/opt/gros/arduino" "${DPKG_ROOT:-}/var/cache/gros/arduino"
+        for d in "${DPKG_ROOT:-}/etc/skel/.arduino15" "${DPKG_ROOT:-}/etc/skel/Arduino"; do
+            if [ -d "$d" ]; then
+                find "$d" -lname '/opt/gros/arduino/*' -delete
+                find "$d" -depth -type d -empty -delete
+            fi
+        done
+        ;;
+esac
+
+exit 0

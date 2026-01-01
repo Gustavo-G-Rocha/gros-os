@@ -1,0 +1,22 @@
+# k24-quadro-e-decisoes: Quadro dos portões, dos spikes e do PIR, lista única de decisões do Gustavo e guias em dia (critério 1)
+
+- Prioridade 1 · uso da forja: leve · prova em VM: não
+- Depende de: nada nesta lista
+- Arquivos principais: docs/DECISOES.md, docs/portoes.md e docs/spikes.md (novos); docs/checklists/03-portao-de-instalacao-real.md (novo); docs/COMO-CONTINUAR.md; README.md; forja/LEIA-ME.md e forja/wsl.conf (novo); docs/propostas/ (novo); docs/adr/ (só linhas de atualização); tests/test_docs.py (novo)
+- Lacunas que fecha: rotinas-e-distro/5.15-placar-dos-spikes, rotinas-e-distro/5.15-H-chrome-no-linux (registrar), laboratorio-e-testes/9.7-1-matriz-dos-portoes, laboratorio-e-testes/9.5.1-trava-deny-do-claude (a proposta), instalador-e-riscos/17-J-trava-da-construcao (a proposta), documentacao/9.1-decisoes-para-o-gustavo, documentacao/9.7-quadro-do-pir, documentacao/9.1-como-continuar-velho, documentacao/5.15-quadro-dos-spikes, documentacao/9.5.1-forja-leia-me-wsl2, documentacao/9.2-adrs-velhos, documentacao/4.2-readme-velho
+
+## Tarefa
+
+REGRAS: worktree própria (`git worktree add D:/gros-lab/wt/k24 -b wp/k24-quadro-e-decisoes noite-forja-vbox`, a partir da pasta principal do repositório). Leia CLAUDE.md, STATUS.md, TODOS os ADRs e o plano (docs/PLANO_MESTRE_GROS.md) 5.15, 9, 10, 11, 13 e o Apêndice J. A auditoria leu o commit acf8915: confira cada fato no código. Só documentação e um teste (`lab/vbox/forja.sh rodar k24 make teste`). Sem push; não edite STATUS.md nem CLAUDE.md (são da sessão principal) nem o plano. Não invente resultado: sem prova, escreva 'falta'.
+
+1. docs/DECISOES.md, para o Gustavo, que não lê código: numerado, uma decisão por linha, com pergunta simples, opção A, opção B, recomendação e motivo, o que acontece sem resposta e onde está no código. Ele responde só com número e letra. Junte as espalhadas: intermediário do sudo (0003 e 0012; o k36 deixa pronto e desligado), nível inicial, afrouxar a saída de dados para localhost e cópia do robô, texto branco no laranja, licença e e-mail, Thunderbird mensal ou ESR, contorno do Qt no terminal ROS e o modo dev (0010), gerenciador de versões do Node (0016), /dev/ldlidar (0017), hospedagem do APT e das ISOs (0018, cuja conta usa um tamanho velho: os externos passam de 600 MB), padrões que diferem da tabela 8.3 (0019), rotinas atrasadas de dia, IA que não conduz o upgrade (0012), drivers de robô na Lite, L515, Chrome para o Claude, tela de bloqueio, cantos de 12 px, logo, papel de parede e as abertas da 13.2. Troque nos ADRs as frases 'ver decisão abaixo' que apontam para o nada pelo número.
+2. docs/portoes.md, lido por máquina pelo relatório do k09: tabela id, criterio, estado (verde, parcial, vermelho ou gustavo), prova (caminho que existe) e quem destrava, com ids F0 a F6, 4a a 4g e PIR-1 a PIR-10 e o critério literal do plano.
+3. docs/checklists/03-portao-de-instalacao-real.md: os 10 critérios em português simples, estado, prova e o que falta.
+4. docs/spikes.md: A a N mais os quatro de sistema da Fase 0: pergunta, resposta, evidência com caminho, versão testada, plano B adotado e quem destrava. H (Chrome): a integração pede navegador Chromium com a extensão; recomendação de ficar sem na v1. D, F e K chegam com k36, k33 e k35.
+5. Atualize docs/COMO-CONTINUAR.md (do Gustavo; do Claude, na ordem; o que falta construir), README.md (sem número escrito à mão) e forja/LEIA-ME.md (a forja é a VM do VirtualBox: lab/vbox/forja.py e forja.sh, as variáveis GROS_*, a fila de vagas; o WSL2 vira alternativa; o Claude da construção roda no Windows e `make teste` só vale em Linux). Crie forja/wsl.conf do Apêndice J. Nos ADRs vencidos, uma linha 'Atualização de <data>' com o que mudou, sem reescrever a decisão; pule 0003, 0006, 0011, 0012 e 0019, que outros pacotes estão editando.
+6. PROPOSTA DE TRAVA DA CONSTRUÇÃO em docs/propostas/claude-settings-construcao.json, com explicação ao lado: o deny do Apêndice J, os equivalentes do Windows (Format-Volume, Clear-Disk, Initialize-Disk, diskpart, bcdedit, manage-bde, VBoxManage com disco físico) e leitura de .ssh, .gnupg e .env. É só proposta: NÃO crie nem altere nada em .claude/; quem aprova e instala é o Gustavo.
+7. tests/test_docs.py: todo caminho e subcomando `gros` citado nesses arquivos existe; docs/portoes.md tem todos os ids e linha verde aponta para arquivo que existe.
+
+## Prova
+
+tests/test_docs.py verde. O relatório do k09 lê docs/portoes.md sem adaptar. O Gustavo responde docs/DECISOES.md só com número e letra.

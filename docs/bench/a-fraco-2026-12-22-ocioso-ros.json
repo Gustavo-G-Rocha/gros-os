@@ -1,0 +1,237 @@
+{
+  "formato": 1,
+  "tipo": "ocioso",
+  "data": "2026-12-22T18:10:42-0300",
+  "maquina": {
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "threads": 2,
+    "ram_total_mb": 3905,
+    "avx": true,
+    "avx2": true,
+    "fma": true,
+    "virtualizacao": "kvm",
+    "render_dri": [],
+    "kernel": "7.0.0-56-generic"
+  },
+  "cenario": {
+    "tipo": "ocioso",
+    "sistema": "Ubuntu 26.04.1 LTS",
+    "edicao": "lite",
+    "sessao": "plasma wayland",
+    "espera_s": 60.0,
+    "perfil_boot": "normal",
+    "modo": "ros"
+  },
+  "resultados": {
+    "ram_ociosa_mb": 1252,
+    "ram_disponivel_mb": 2653,
+    "plasma_ha_s": 101,
+    "carga": 0.24,
+    "swap_disco_mb": 0.0,
+    "zram_mb": 0.0,
+    "zram": {
+      "ativo": true,
+      "dispositivos": [
+        {
+          "dispositivo": "zram0",
+          "tamanho_mb": 1952,
+          "dados_mb": 0.0,
+          "comprimido_mb": 0.0,
+          "memoria_usada_mb": 0.0
+        }
+      ]
+    },
+    "agente_processos": 0,
+    "agente": [],
+    "processos_total": 73,
+    "maiores": [
+      {
+        "nome": "plasmashell",
+        "unidade": "plasma-plasmashell.service",
+        "pids": 1,
+        "mb": 291.0,
+        "pss": true
+      },
+      {
+        "nome": "kwin_wayland",
+        "unidade": "plasma-kwin_wayland.service",
+        "pids": 1,
+        "mb": 122.4,
+        "pss": true
+      },
+      {
+        "nome": "kded6",
+        "unidade": "plasma-kded6.service",
+        "pids": 1,
+        "mb": 70.7,
+        "pss": true
+      },
+      {
+        "nome": "DiscoverNotifier",
+        "unidade": "app-org.kde.discover.notifier@autostart.service",
+        "pids": 1,
+        "mb": 57.1,
+        "pss": true
+      },
+      {
+        "nome": "xdg-desktop-portal-kde",
+        "unidade": "plasma-xdg-desktop-portal-kde.service",
+        "pids": 1,
+        "mb": 56.7,
+        "pss": true
+      },
+      {
+        "nome": "ksecretd",
+        "unidade": "dbus.service",
+        "pids": 1,
+        "mb": 56.4,
+        "pss": true
+      },
+      {
+        "nome": "polkit-kde-authentication-agent-1",
+        "unidade": "plasma-polkit-agent.service",
+        "pids": 1,
+        "mb": 55.3,
+        "pss": true
+      },
+      {
+        "nome": "kaccess",
+        "unidade": "plasma-kaccess.service",
+        "pids": 1,
+        "mb": 32.4,
+        "pss": true
+      },
+      {
+        "nome": "ksmserver",
+        "unidade": "plasma-ksmserver.service",
+        "pids": 1,
+        "mb": 32.2,
+        "pss": true
+      },
+      {
+        "nome": "Xwayland",
+        "unidade": "plasma-kwin_wayland.service",
+        "pids": 1,
+        "mb": 27.9,
+        "pss": true
+      },
+      {
+        "nome": "unattended-upgrade-shutdown",
+        "unidade": "unattended-upgrades.service",
+        "pids": 1,
+        "mb": 19.9,
+        "pss": true
+      },
+      {
+        "nome": "org_kde_powerdevil",
+        "unidade": "plasma-powerdevil.service",
+        "pids": 1,
+        "mb": 13.6,
+        "pss": true
+      },
+      {
+        "nome": "systemd-journald",
+        "unidade": "systemd-journald.service",
+        "pids": 1,
+        "mb": 13.5,
+        "pss": true
+      },
+      {
+        "nome": "xdg-desktop-portal-gtk",
+        "unidade": "xdg-desktop-portal-gtk.service",
+        "pids": 1,
+        "mb": 12.9,
+        "pss": true
+      },
+      {
+        "nome": "geoclue",
+        "unidade": "geoclue.service",
+        "pids": 1,
+        "mb": 12.1,
+        "pss": true
+      },
+      {
+        "nome": "kioworker",
+        "unidade": "plasma-plasmashell.service",
+        "pids": 2,
+        "mb": 10.8,
+        "pss": true
+      },
+      {
+        "nome": "packagekitd",
+        "unidade": "packagekit.service",
+        "pids": 1,
+        "mb": 10.2,
+        "pss": true
+      },
+      {
+        "nome": "obexd",
+        "unidade": "obex.service",
+        "pids": 1,
+        "mb": 8.5,
+        "pss": true
+      },
+      {
+        "nome": "kactivitymanagerd",
+        "unidade": "plasma-kactivitymanagerd.service",
+        "pids": 1,
+        "mb": 8.5,
+        "pss": true
+      },
+      {
+        "nome": "NetworkManager",
+        "unidade": "NetworkManager.service",
+        "pids": 1,
+        "mb": 8.4,
+        "pss": true
+      },
+      {
+        "nome": "startplasma-wayland",
+        "unidade": "session-1.scope",
+        "pids": 1,
+        "mb": 8.3,
+        "pss": true
+      },
+      {
+        "nome": "wireplumber",
+        "unidade": "wireplumber.service",
+        "pids": 1,
+        "mb": 8.0,
+        "pss": true
+      },
+      {
+        "nome": "init",
+        "unidade": "init.scope",
+        "pids": 1,
+        "mb": 6.5,
+        "pss": true
+      },
+      {
+        "nome": "udisksd",
+        "unidade": "udisks2.service",
+        "pids": 1,
+        "mb": 6.3,
+        "pss": true
+      },
+      {
+        "nome": "lttng-sessiond",
+        "unidade": "lttng-sessiond.service",
+        "pids": 2,
+        "mb": 5.8,
+        "pss": true
+      }
+    ],
+    "boot": {
+      "systemd_analyze": "Startup finished in 2.226s (kernel) + 4.478s (userspace) = 6.704s graphical.target reached after 4.330s in userspace.",
+      "firmware_s": null,
+      "carregador_s": null,
+      "kernel_s": 2.226,
+      "initrd_s": null,
+      "usuario_s": 4.478,
+      "total_s": 6.704,
+      "ate_o_alvo_s": 4.33,
+      "ate_o_plasma_s": 9.2
+    }
+  },
+  "nota": "VM inst"
+}

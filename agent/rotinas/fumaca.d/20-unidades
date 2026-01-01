@@ -1,0 +1,6 @@
+#!/bin/sh
+# fumaça: nenhuma unidade do systemd com falha (77 = sem systemd rodando, ex.: chroot)
+[ -d /run/systemd/system ] || exit 77
+falhas="$(systemctl --failed --no-legend --plain --no-pager 2>/dev/null | awk '{print $1}')"
+[ -z "$falhas" ] || { echo "unidades com falha: $falhas"; exit 1; }
+exit 0

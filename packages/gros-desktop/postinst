@@ -1,0 +1,52 @@
+#!/bin/sh
+set -e
+
+# Serviços que o GROS deixa instalados mas parados (plano 7.1, "instalado != rodando").
+# A fonte é /usr/share/gros/servicos.tsv (gros-core, ADR 0025); aqui ficam os que nenhum metapacote traz pelo nome.
+# Só desliga o que existir; quem precisar liga com `gros svc start <nome>` ou pelo systemctl.
+DESLIGAR="apport.service apport-autoreport.path apport-autoreport.timer apport-forward.socket
+    whoopsie.path whoopsie.service kerneloops.service avahi-daemon.service avahi-daemon.socket
+    seatd.service usuario:filter-chain.service"
+# depois de todos: desligar o filter-chain leva junto o que está no Also= dele
+LIGAR="usuario:pipewire.socket"
+
+# Sessão que o SDDM mostra escolhida quando ninguém entrou ainda (ADR 0010 §4). O SDDM lê as sessões em
+# ordem alfabética e, sem "[Last] Session" no state.conf, pré-escolhe a primeira: seria a "GROS Sim"
+# (gros-sim.desktop vem antes de plasma.desktop). O SDDM 0.21 do 26.04 não tem opção DefaultSession;
+# o jeito é semear o estado, só quando ainda não há estado (escolha já feita no login não é desfeita).
+# O caminho é absoluto: o SDDM compara o arquivo da sessão inteiro com o Last.Session.
+# Fica fora do raiz/ de propósito: o SDDM reescreve o arquivo a cada login (não pode ser do dpkg).
+SDDM_ESTADO="${DPKG_ROOT:-}/var/lib/sddm/state.conf"
+SESSAO_PADRAO=/usr/share/wayland-sessions/plasma.desktop
+
+case "$1" in
+    configure)
+        if [ ! -s "$SDDM_ESTADO" ] && [ -f "${DPKG_ROOT:-}$SESSAO_PADRAO" ]; then
+            install -d "${SDDM_ESTADO%/*}"
+            printf '[Last]\nSession=%s\n' "$SESSAO_PADRAO" > "$SDDM_ESTADO"
+            chmod 0644 "$SDDM_ESTADO"
+            if [ -z "${DPKG_ROOT:-}" ] && getent passwd sddm >/dev/null 2>&1; then
+                chown sddm:sddm "$SDDM_ESTADO" 2>/dev/null || true
+            fi
+        fi
+        if [ -z "$2" ]; then        # só na primeira instalação: não desfaz escolha do dono em atualização
+            for u in $DESLIGAR; do
+                case "$u" in usuario:*) systemctl --global disable "${u#usuario:}" >/dev/null 2>&1 || true; continue ;; esac
+                if systemctl list-unit-files "$u" >/dev/null 2>&1; then
+                    systemctl disable "$u" >/dev/null 2>&1 || true
+                    [ -d /run/systemd/system ] && systemctl stop "$u" >/dev/null 2>&1 || true
+                fi
+            done
+            for u in $LIGAR; do systemctl --global enable "${u#usuario:}" >/dev/null 2>&1 || true; done
+            # Flatpak: todo aplicativo pode LER as cores e o tema GTK do usuário (ADR 0028). O comando junta com o que já
+            # houver em /var/lib/flatpak/overrides/global. Desfazer: sudo flatpak override --reset
+            if [ -z "${DPKG_ROOT:-}" ] && command -v flatpak >/dev/null 2>&1; then
+                flatpak override --system --filesystem=xdg-config/kdeglobals:ro --filesystem=xdg-config/gtk-3.0:ro \
+                    --filesystem=xdg-config/gtk-4.0:ro ||
+                    echo "gros-desktop: aviso: os aplicativos Flatpak não vão seguir o tema (flatpak override falhou)" >&2
+            fi
+        fi
+        ;;
+esac
+
+exit 0

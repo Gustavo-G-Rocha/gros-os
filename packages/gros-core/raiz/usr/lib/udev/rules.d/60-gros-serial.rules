@@ -1,0 +1,23 @@
+# GROS — placas e adaptadores seriais usados em robótica/embarcados.
+# 1) o usuário da sessão acessa sem sudo (uaccess) e o grupo dialout também;
+# 2) ModemManager não sonda a porta (ele trava upload de firmware e LiDAR).
+ACTION=="remove", GOTO="gros_serial_fim"
+SUBSYSTEM!="tty", GOTO="gros_serial_fim"
+
+# CH340 / CH341 / CH9102 (clones de Arduino, ESP32, LiDAR LD06/LD19 com adaptador)
+ATTRS{idVendor}=="1a86", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1", GROUP="dialout", MODE="0660", TAG+="uaccess"
+# Silicon Labs CP210x (ESP32 DevKit, Heltec, RPLIDAR)
+ATTRS{idVendor}=="10c4", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1", GROUP="dialout", MODE="0660", TAG+="uaccess"
+# FTDI
+ATTRS{idVendor}=="0403", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1", GROUP="dialout", MODE="0660", TAG+="uaccess"
+# Arduino (originais)
+ATTRS{idVendor}=="2341", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1", GROUP="dialout", MODE="0660", TAG+="uaccess"
+ATTRS{idVendor}=="2a03", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1", GROUP="dialout", MODE="0660", TAG+="uaccess"
+# Espressif (USB-serial/JTAG nativo do ESP32-S3/C3)
+ATTRS{idVendor}=="303a", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1", GROUP="dialout", MODE="0660", TAG+="uaccess"
+# Raspberry Pi Pico
+ATTRS{idVendor}=="2e8a", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1", GROUP="dialout", MODE="0660", TAG+="uaccess"
+# STMicroelectronics (ST-Link VCP, placas Nucleo)
+ATTRS{idVendor}=="0483", ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1", GROUP="dialout", MODE="0660", TAG+="uaccess"
+
+LABEL="gros_serial_fim"

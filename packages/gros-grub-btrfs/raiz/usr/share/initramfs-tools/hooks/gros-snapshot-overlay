@@ -1,0 +1,17 @@
+#!/bin/sh
+# GROS (gros-grub-btrfs): põe no initrd o que o script local-bottom/gros-snapshot-overlay usa
+# para iniciar num snapshot só leitura com uma camada gravável na RAM.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+    prereqs) prereqs; exit 0 ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+manual_add_modules overlay
+# o btrfs-progs costuma pôr o binário quando a raiz é btrfs; aqui fica garantido
+if [ -x /usr/bin/btrfs ]; then
+    copy_exec /usr/bin/btrfs /usr/bin
+fi
+exit 0

@@ -1,0 +1,46 @@
+Description: formata os endpoints e o TransportAddress com fmt >= 10 (spdlog do Ubuntu 26.04)
+ O agente loga endpoints (IP:porta, porta serial...) pelo operator<< deles. O fmt 10 deixou de usar o
+ operator<< sozinho; com o spdlog 1.15 + fmt 10 do Ubuntu 26.04 a biblioteca não compila. O superbuild
+ de fábrica contorna baixando o spdlog 1.9.2 (fmt 8) pela rede e instalando-o junto, o que o GROS evita
+ (ADR 0017). Aqui os 7 tipos ganham formatter explícito (fmt::ostream_formatter); com fmt < 10 nada muda.
+Author: GROS (tools/ros-deb, ADR 0017)
+Forwarded: no
+---
+diff --git a/include/uxr/agent/logger/Logger.hpp b/include/uxr/agent/logger/Logger.hpp
+index d6e7ca9..bfc9954 100644
+--- a/include/uxr/agent/logger/Logger.hpp
++++ b/include/uxr/agent/logger/Logger.hpp
+@@ -24,6 +24,33 @@
+ #include <spdlog/fmt/ostr.h>
+ #include <spdlog/fmt/bin_to_hex.h>
+ #include <spdlog/sinks/stdout_sinks.h>
++
++#if FMT_VERSION >= 100000
++// fmt >= 10 no longer formats a type through its operator<< implicitly (spdlog 1.12+ with external fmt,
++// e.g. Ubuntu 26.04: spdlog 1.15 + fmt 10). Opt the endpoints in explicitly; declarations are enough here.
++namespace eprosima {
++namespace uxr {
++class IPv4EndPoint;
++class IPv6EndPoint;
++class SerialEndPoint;
++class MultiSerialEndPoint;
++class CanEndPoint;
++class CustomEndPoint;
++} // namespace uxr
++} // namespace eprosima
++namespace dds {
++namespace xrce {
++class TransportAddress;
++} // namespace xrce
++} // namespace dds
++template<> struct fmt::formatter<dds::xrce::TransportAddress> : fmt::ostream_formatter {};
++template<> struct fmt::formatter<eprosima::uxr::IPv4EndPoint> : fmt::ostream_formatter {};
++template<> struct fmt::formatter<eprosima::uxr::IPv6EndPoint> : fmt::ostream_formatter {};
++template<> struct fmt::formatter<eprosima::uxr::SerialEndPoint> : fmt::ostream_formatter {};
++template<> struct fmt::formatter<eprosima::uxr::MultiSerialEndPoint> : fmt::ostream_formatter {};
++template<> struct fmt::formatter<eprosima::uxr::CanEndPoint> : fmt::ostream_formatter {};
++template<> struct fmt::formatter<eprosima::uxr::CustomEndPoint> : fmt::ostream_formatter {};
++#endif // if FMT_VERSION >= 100000
+ #endif // ifdef UAGENT_LOGGER_PROFILE
+ 
+ #ifdef _WIN32

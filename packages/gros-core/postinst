@@ -1,0 +1,37 @@
+#!/bin/sh
+set -e
+
+# CUPS sob demanda de verdade (ADR 0025): com a página web ligada (localhost:631) o cupsd nunca sai sozinho e volta em todo
+# boot, porque deixa o arquivo que o cups.path vigia. Uma vez só: quem religar com `cupsctl WebInterface=yes` fica com ela.
+# O "triggered" é para o CUPS instalado depois do gros-core (DEBIAN/triggers, posto pelo montar.d/20-servicos.sh).
+cups_sob_demanda() {
+    CONF="${DPKG_ROOT:-}/etc/cups/cupsd.conf"
+    FEITO="${DPKG_ROOT:-}/var/lib/gros/cups-sob-demanda"
+    ORIGINAL="${DPKG_ROOT:-}/usr/share/cups/cupsd.conf.default"
+    if [ -e "$FEITO" ]; then return 0; fi
+    # o apt processa o gatilho antes de configurar o CUPS, que só copia o dele se ainda não houver um
+    if [ ! -f "$CONF" ] && [ -f "$ORIGINAL" ] && [ -d "${CONF%/*}" ]; then cp "$ORIGINAL" "$CONF"; fi
+    if [ ! -f "$CONF" ]; then return 0; fi
+    sed -i 's/^WebInterface Yes$/WebInterface No/' "$CONF"
+    mkdir -p "${FEITO%/*}"
+    : > "$FEITO"
+    if [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ]; then systemctl try-restart cups.service || true; fi
+}
+
+case "$1" in
+    triggered)
+        cups_sob_demanda
+        ;;
+    configure)
+        cups_sob_demanda
+        # Só aplica ao vivo num sistema de verdade (não em chroot/contêiner de build).
+        if [ -d /run/systemd/system ]; then
+            sysctl --quiet --system >/dev/null 2>&1 || true
+            udevadm control --reload >/dev/null 2>&1 || true
+            systemctl daemon-reload >/dev/null 2>&1 || true
+            systemd-tmpfiles --create /usr/lib/tmpfiles.d/gros-modo.conf >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+exit 0
