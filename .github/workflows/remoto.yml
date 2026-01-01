@@ -1,0 +1,68 @@
+name: remoto
+run-name: "k33-kwin3"
+on:
+  push:
+    branches: ['rodar/**']
+permissions:
+  contents: write
+jobs:
+  rodar:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: alvo/k33-kwin3
+          persist-credentials: false
+      - name: preparo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMANDO: "sudo apt-get update -qq; sudo apt-get install -y -qq linux-modules-extra-$(uname -r) > /tmp/x.log 2>&1 || tail -3 /tmp/x.log\nsudo modprobe vgem; ls -la /dev/dri\nmake deb > /tmp/deb.log 2>&1 || tail -20 /tmp/deb.log\nsudo tests/base-chroot.sh /srv/gros-lab/chroots/resolute | tail -1\nK=/srv/gros-lab/k33/kde\nsudo tests/desktop-kwin.sh $K; r=$?; echo \"== saida $r\"\nsudo grep -vE \"dbus-daemon|MESA|portal\" $K.kwin.log | tail -25; sudo cat $K/tmp/g/guardiao.log\nsudo grep -rn \"Restricted-Interfaces\" $K/usr/share/applications | cut -c1-300\nsudo chroot $K dpkg-query -W kwin-wayland kde-spectacle plasma-workspace libglib2.0-bin\nsudo tar cf fotos.tar -C $K/tmp/g saida; exit $r"
+        run: |
+          {
+            # nome e PIDs como na forja: há teste antigo que mede o tamanho de uma linha com o número do processo dentro
+            echo 200000 | sudo tee /proc/sys/kernel/ns_last_pid >/dev/null
+            echo "127.0.1.1 forja" | sudo tee -a /etc/hosts >/dev/null; sudo hostnamectl set-hostname forja
+            sudo rm -f /var/lib/man-db/auto-update
+            printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/sbin/nada >/dev/null; sudo chmod +x /usr/local/sbin/nada
+            for f in /usr/sbin/update-initramfs /usr/sbin/update-grub /usr/sbin/grub-install; do
+              sudo dpkg-divert --local --rename --divert "$f.gros" --add "$f"; sudo ln -sf /usr/local/sbin/nada "$f"
+            done
+            echo 'force-unsafe-io' | sudo tee /etc/dpkg/dpkg.cfg.d/gros >/dev/null
+            # os pacotes já baixados (ponte.py guardar-preparo): o servidor do Ubuntu às vezes leva 5 min para o que daqui sai em 5 s
+            if gh release download ponte-preparo --repo "$GITHUB_REPOSITORY" --pattern preparo.tar --dir /tmp; then
+              sudo tar -xf /tmp/preparo.tar -C / && rm /tmp/preparo.tar
+            else
+              sudo sed -i 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources
+              sudo apt-get update -q
+            fi
+            instalar() { sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o APT::Keep-Downloaded-Packages=true fakeroot debhelper dh-python lintian shellcheck python3-pytest python3-yaml python3-psutil apt-utils reprepro librsvg2-bin imagemagick fonts-inter fonts-jetbrains-mono grub-common grub2-common plymouth plymouth-themes xvfb xauth python3-pyqt6 python3-pyqt6.qtsvg python3-pyqt6.qtqml python3-pyqt6.qtquick qt6-svg-plugins qt6-declarative-dev-tools qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtcore qml6-module-qt-labs-folderlistmodel inotify-tools btrfs-progs debootstrap ubuntu-keyring gnupg gpgv xz-utils zstd curl dpkg-dev grub-efi-amd64-signed libegl1 libgl1 libxkbcommon0 dbus shared-mime-info desktop-file-utils xdg-utils tmux rsync file attr acl libxml2-utils jq rclone; }
+            instalar || { sudo apt-get update -q && instalar; }
+            sudo mkdir -p /srv/gros-lab/chroots && sudo chown "$USER" /srv/gros-lab /srv/gros-lab/chroots
+            case "$COMANDO" in
+              *base-chroot*) ;;
+              *fumaca*|*checar*|*chroot*)          # o Ubuntu limpo de onde as fumaças partem
+                if gh release download ponte-preparo --repo "$GITHUB_REPOSITORY" --pattern base.tar.zst --dir /tmp; then
+                  sudo tar --zstd --numeric-owner --xattrs -xf /tmp/base.tar.zst -C / && rm /tmp/base.tar.zst
+                fi ;;
+            esac
+          } 2>&1 | while IFS= read -r l; do printf '%(%T)T %s\n' -1 "$l"; done > /tmp/preparo.log; [ "${PIPESTATUS[0]}" = 0 ] || { tail -40 /tmp/preparo.log; echo "GROS-PONTE: preparo falhou"; exit 1; }
+      - name: comando
+        env:
+          COMANDO: "sudo apt-get update -qq; sudo apt-get install -y -qq linux-modules-extra-$(uname -r) > /tmp/x.log 2>&1 || tail -3 /tmp/x.log\nsudo modprobe vgem; ls -la /dev/dri\nmake deb > /tmp/deb.log 2>&1 || tail -20 /tmp/deb.log\nsudo tests/base-chroot.sh /srv/gros-lab/chroots/resolute | tail -1\nK=/srv/gros-lab/k33/kde\nsudo tests/desktop-kwin.sh $K; r=$?; echo \"== saida $r\"\nsudo grep -vE \"dbus-daemon|MESA|portal\" $K.kwin.log | tail -25; sudo cat $K/tmp/g/guardiao.log\nsudo grep -rn \"Restricted-Interfaces\" $K/usr/share/applications | cut -c1-300\nsudo chroot $K dpkg-query -W kwin-wayland kde-spectacle plasma-workspace libglib2.0-bin\nsudo tar cf fotos.tar -C $K/tmp/g saida; exit $r"
+        run: |
+          echo "GROS-PONTE: comecou $(nproc) cpus $(free -m | awk '/^Mem/{print $2}') MB $(df -BG --output=avail / | tail -1 | tr -d ' ') livres"
+          rc=0; bash -c "$COMANDO" 2>&1 || rc=$?
+          echo "GROS-PONTE: saiu $rc"
+          exit "$rc"
+      - name: guarda
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la fotos.tar || true
+          gh release create "ponte-k33-kwin3" --repo "$GITHUB_REPOSITORY" --target main --prerelease --title "ponte k33-kwin3" --notes "arquivo de passagem, pode apagar"
+          for f in fotos.tar; do
+            if [ "$(stat -c %s "$f")" -gt 1900000000 ]; then split -b 1900M -d "$f" "$f.parte"; gh release upload "ponte-k33-kwin3" --repo "$GITHUB_REPOSITORY" "$f".parte*
+            else gh release upload "ponte-k33-kwin3" --repo "$GITHUB_REPOSITORY" "$f"; fi
+          done
