@@ -1,0 +1,22 @@
+Description: CMake sem ament_target_dependencies()
+ O ament_cmake do ROS 2 Lyrical não tem mais ament_target_dependencies() (foi descontinuado no
+ Kilted e removido no Lyrical); sem isto o pacote nem configura. Troca pela forma moderna:
+ target_link_libraries() com os alvos exportados de rclcpp e sensor_msgs.
+Author: GROS (tools/ros-deb, ADR 0017)
+Forwarded: no
+---
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ed83e6c..e3236e9 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -58,8 +58,8 @@ add_executable(${PROJECT_NAME}_node
+   ${LDLIDAR_DRI_NETWORK} 
+   ${LDLIDAR_DRI_SERIAL}
+ )
+-ament_target_dependencies(${PROJECT_NAME}_node rclcpp sensor_msgs)
+-target_link_libraries(${PROJECT_NAME}_node pthread)
++# ament_target_dependencies() was removed from ament_cmake in Lyrical
++target_link_libraries(${PROJECT_NAME}_node rclcpp::rclcpp ${sensor_msgs_TARGETS} pthread)
+ 
+ # Install
+ install(TARGETS ${PROJECT_NAME}_node

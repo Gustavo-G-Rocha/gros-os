@@ -1,0 +1,7 @@
+# GROS — miniaturas 3D no Dolphin (plano mestre 8.3). O f3d já traz as dele, mas com nomes de tipo que o Ubuntu
+# 26.04 não usa (application/vnd.step, application/vnd.dae, application/vnd.off, application/vnd.ply).
+[Thumbnailer Entry]
+Type=X-Thumbnailer
+TryExec=f3d
+Exec=f3d --config=thumbnail --load-plugins=assimp --verbose=quiet --output=%o --resolution=%s,%s %i
+MimeType=model/vnd.collada+xml;model/x-geomview-off;

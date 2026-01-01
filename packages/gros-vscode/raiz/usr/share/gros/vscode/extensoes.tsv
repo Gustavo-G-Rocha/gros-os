@@ -1,0 +1,15 @@
+# Extensões do VS Code que o GROS instala uma vez em cada conta (plano 8.7; ADR 0047). Quem lê: /usr/lib/gros/vscode-extensoes.
+# Colunas separadas por TAB: id na loja · licença · para quê. Acrescentou uma linha: só ela é instalada em quem já tem as outras.
+# "Microsoft" = grátis, mas proprietária: só pode ser usada no VS Code oficial e não pode ir dentro da ISO.
+# As que uma extensão puxa sozinha não precisam de linha: Pylance (Microsoft), debugpy, Python Environments e .NET Runtime (MIT).
+ms-vscode.cpptools	Microsoft	C e C++; a do PlatformIO depende dela
+ms-python.python	MIT	Python, com o Pylance e o depurador
+Ranch-Hand-Robotics.rde-ros-2	MIT	ROS 2: launch, tópicos e depuração; continua a antiga ms-iot.vscode-ros
+platformio.platformio-ide	Apache-2.0	placas: Arduino, ESP32 e outras pelo PlatformIO
+ms-dotnettools.csharp	Microsoft	C#
+redhat.java	EPL-2.0	Java
+vscjava.vscode-java-debug	MIT	rodar e depurar Java
+JakeBecker.elixir-ls	MIT	Elixir e Phoenix
+Angular.ng-template	MIT	modelos do Angular
+dbaeumer.vscode-eslint	MIT	ESLint do projeto
+ms-azuretools.vscode-containers	MIT	Docker e Podman; a antiga ms-azuretools.vscode-docker hoje só aponta para ela

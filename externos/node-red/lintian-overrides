@@ -1,0 +1,6 @@
+# node-red: arquivos oficiais, sem recompilar (ADR 0047).
+
+# Layout do GROS para programa de fornecedor em /opt (como o ROS em /opt/ros).
+node-red: dir-or-file-in-opt
+# É o texto de um atalho do editor de código (ace, snippets/html.js), e não uma página que busque algo fora.
+node-red: privacy-breach-uses-embedded-file
