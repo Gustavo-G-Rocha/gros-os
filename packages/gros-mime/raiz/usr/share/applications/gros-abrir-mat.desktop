@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Octave (carregar dados)
+Name[en]=Octave (load data)
+Comment=Carrega o .mat no Octave e lista as variáveis; não executa o arquivo
+Comment[en]=Loads the .mat in Octave and lists the variables; the file is not executed
+Exec=/usr/lib/gros/mime/acao octave %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=octave
+Terminal=false
+NoDisplay=true
+Categories=Science;Math;
+MimeType=application/x-matlab-data;

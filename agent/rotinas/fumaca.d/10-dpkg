@@ -1,0 +1,7 @@
+#!/bin/sh
+# fumaça: o dpkg terminou tudo e as dependências fecham (0 = ok, outro = falhou)
+command -v dpkg >/dev/null 2>&1 || exit 77
+pendente="$(dpkg --audit 2>&1)"
+[ -z "$pendente" ] || { echo "dpkg --audit: $pendente"; exit 1; }
+apt-get check -q >/dev/null 2>&1 || { echo "apt-get check falhou"; exit 1; }
+exit 0

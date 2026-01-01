@@ -1,0 +1,145 @@
+#!/usr/bin/python3 -I
+"""Instala as extensões do VS Code do GROS, uma vez por conta (ADR 0047). Quem chama: gros-vscode-extensoes.service.
+
+O que já foi instalado uma vez fica anotado em ~/.local/state/gros/vscode-extensoes e nunca mais é tentado: se a
+pessoa remover uma, ela não volta. Sai com 75 quando ficou algo para depois, e aí o systemd chama de novo em 15 min.
+A que falhou 3 vezes com a internet funcionando passa a ser tentada uma vez por dia, para não gastar a rede à toa.
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+TESTE = not os.path.realpath(__file__).startswith("/usr/")
+DEPOIS = 75
+TENTATIVAS, DIA = 3, 86400
+
+
+def ajuste(nome, padrao):
+    return os.environ.get(nome, padrao) if TESTE else padrao
+
+
+BIN = ajuste("GROS_BIN", "/usr/bin")
+LISTA = ajuste("GROS_VSCODE_LISTA", "/usr/share/gros/vscode/extensoes.tsv")
+ESTADO = os.path.join(os.path.expanduser("~"), ".local/state/gros/vscode-extensoes")
+FALHAS = ESTADO + "-falhas.json"            # {extensão: [quantas vezes falhou, quando foi a última]}
+PRAZO = int(ajuste("GROS_VSCODE_PRAZO", "7200"))         # por extensão: 200 MB em 2 h pedem só 0,25 Mbit/s
+PASSO = float(ajuste("GROS_VSCODE_PASSO", "10"))         # de quanto em quanto tempo, baixando, olha se tem de parar
+
+
+def rodar(*args, prazo=60, parar=None):
+    """parar(), se vier, é chamada a cada PASSO; o motivo que ela devolver encerra o programa (returncode None)."""
+    try:
+        p = subprocess.Popen([os.path.join(BIN, args[0]), *args[1:]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, text=True, start_new_session=True)
+    except OSError as e:
+        return subprocess.CompletedProcess(args, 127, "", str(e))
+    fim, motivo = time.monotonic() + prazo, ""
+    while True:
+        falta = max(0, fim - time.monotonic())
+        try:
+            saida, erros = p.communicate(timeout=min(PASSO, falta) if parar else falta)
+            return subprocess.CompletedProcess(args, p.returncode, saida, erros)
+        except subprocess.TimeoutExpired:
+            motivo = parar() if parar else ""
+            if motivo or time.monotonic() >= fim:
+                break
+    os.killpg(p.pid, signal.SIGKILL)             # o `code` é um script: matar só ele deixaria o download correndo
+    p.communicate()
+    return subprocess.CompletedProcess(args, None if motivo else 124, "", motivo or f"passou do prazo de {prazo} s")
+
+
+def linhas(caminho):
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            return [l.rstrip("\n") for l in f if l.strip() and not l.startswith("#")]
+    except FileNotFoundError:
+        return []
+
+
+def ler_falhas():
+    try:
+        with open(FALHAS, encoding="utf-8") as f:
+            return {i: (int(n), float(quando)) for i, (n, quando) in json.load(f).items()}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def guardar_falhas(falhas):
+    with open(FALHAS + ".novo", "w", encoding="utf-8") as f:
+        json.dump(falhas, f)
+    os.replace(FALHAS + ".novo", FALHAS)
+
+
+def so_amanha(falha):
+    n, quando = falha
+    return n >= TENTATIVAS and 0 <= time.time() - quando < DIA      # relógio que voltou no tempo não prende ninguém
+
+
+def rede(propriedade):
+    """O número que o NetworkManager dá para a propriedade, ou "" se ele não responde."""
+    r = rodar("busctl", "get-property", "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager",
+              "org.freedesktop.NetworkManager", propriedade)
+    return (r.stdout.split() or [""])[-1]
+
+
+def agora_nao():
+    """Por que esperar, ou "" para seguir. São centenas de MB: nem em internet contada, nem no meio da simulação."""
+    if rede("Metered") in ("1", "3"):            # 1 = sim, 3 = parece que sim
+        return "a internet é contada (celular)"
+    if rodar("gros", "mode", "is-not", "ros").returncode == 1:
+        return "o Modo ROS está ligado"
+    return ""
+
+
+def main():
+    if not os.access(os.path.join(BIN, "code"), os.X_OK):
+        return 0
+    feitas = {l.lower() for l in linhas(ESTADO)}
+    faltam = [i for i in (l.split("\t")[0] for l in linhas(LISTA)) if i.lower() not in feitas]
+    if not faltam:
+        return 0
+    falhas = ler_falhas()
+    tentar = [i for i in faltam if not so_amanha(falhas.get(i, (0, 0)))]
+    if not tentar:
+        return DEPOIS
+    motivo = agora_nao()
+    if motivo:
+        print(f"{len(tentar)} extensões ficam para depois: {motivo}")
+        return DEPOIS
+    lista = rodar("code", "--list-extensions")
+    if lista.returncode != 0:
+        print(f"o VS Code não respondeu: {lista.stderr.strip()[-300:]}", file=sys.stderr)
+        return DEPOIS
+    tem = {l.strip().lower() for l in lista.stdout.splitlines()}
+    os.makedirs(os.path.dirname(ESTADO), exist_ok=True)
+    falhou = len(faltam) - len(tentar)
+    for i in tentar:
+        if i.lower() not in tem:
+            motivo = agora_nao()                 # de novo: em internet lenta a lista leva horas, e a rede pode ter mudado
+            if motivo:
+                print(f"{i} e as seguintes ficam para depois: {motivo}")
+                return DEPOIS
+            r = rodar("code", "--install-extension", i, prazo=PRAZO, parar=agora_nao)
+            if r.returncode is None:             # não é falha da extensão: não conta para o limite de tentativas
+                print(f"{i}: interrompida; ela e as seguintes ficam para depois: {r.stderr}")
+                return DEPOIS
+            if r.returncode != 0:
+                print(f"{i}: não instalou: {(r.stderr or r.stdout).strip()[-300:]}", file=sys.stderr)
+                falhou += 1
+                if rede("Connectivity") not in ("1", "2", "3"):      # 1 a 3: sem internet; aí a culpa não é da extensão
+                    falhas[i] = (falhas.get(i, (0, 0))[0] + 1, time.time())
+                    guardar_falhas(falhas)
+                    if falhas[i][0] >= TENTATIVAS:
+                        print(f"{i}: falhou {falhas[i][0]} vezes; agora só uma tentativa por dia", file=sys.stderr)
+                continue
+        with open(ESTADO, "a", encoding="utf-8") as f:
+            f.write(i + "\n")
+        print(f"{i}: pronta")
+    return DEPOIS if falhou else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

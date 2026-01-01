@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# O prerm guardou o 10-gros-base.json ao remover o pacote. Volta antes de o dpkg desempacotar: um conffile que falta
+# ele entende como apagado pelo dono, e não reinstala. Sem este arquivo não há portão.
+guardada="${DPKG_ROOT:-}/var/lib/gros/agent/10-gros-base.json"
+pasta="${DPKG_ROOT:-}/etc/claude-code/managed-settings.d"
+if [ "$1" = install ] && [ -f "$guardada" ]; then
+    install -d -m 0755 "$pasta"
+    if [ -e "$pasta/10-gros-base.json" ]; then rm -f "$guardada"; else mv "$guardada" "$pasta/10-gros-base.json"; fi
+fi
+
+exit 0

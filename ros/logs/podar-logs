@@ -1,0 +1,14 @@
+#!/bin/bash
+# Teto de tamanho para os logs do ROS (ADR 0031): podar-logs [MB]. Quem chama é a limpeza diária do systemd do usuário
+# (systemd-tmpfiles-clean.service), que já tirou o que passou de 14 dias. Sai o mais antigo primeiro; o que mudou na
+# última hora fica, porque pode ser de um nó rodando.
+teto=$(( ${1:-500} * 1024 ))
+for pasta in "$HOME/.local/state/ros/log" "$HOME/.ros/log"; do
+    [ -d "$pasta" ] || continue
+    uso="$(du -sk "$pasta" | cut -f1)"
+    while [ "$uso" -gt "$teto" ] && IFS= read -r -d '' item; do
+        item="${item#* }"
+        tam="$(du -sk "$item" | cut -f1)"
+        rm -rf "$item" && uso=$((uso - tam))
+    done < <(find "$pasta" -mindepth 1 -maxdepth 1 -mmin +60 -printf '%T@ %p\0' | sort -zn)
+done

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Projeto PlatformIO no VS Code
+Name[en]=PlatformIO project in VS Code
+Comment=Abre a pasta do projeto no VS Code
+Comment[en]=Opens the project folder in VS Code
+Exec=/usr/lib/gros/mime/acao platformio %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=text-x-generic
+Terminal=false
+NoDisplay=true
+Categories=Development;
+MimeType=text/x-platformio-ini;
