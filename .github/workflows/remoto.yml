@@ -1,0 +1,57 @@
+name: remoto
+run-name: "k21-sonda0"
+on:
+  push:
+    branches: ['rodar/**']
+permissions:
+  contents: read
+jobs:
+  rodar:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: alvo/k21-sonda0
+          persist-credentials: false
+      - name: preparo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMANDO: "make deb >/dev/null 2>&1; echo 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 | base64 -d | gunzip > /tmp/sonda.py; sudo timeout 900 python3 -u /tmp/sonda.py 0"
+        run: |
+          {
+            # nome e PIDs como na forja: há teste antigo que mede o tamanho de uma linha com o número do processo dentro
+            echo 200000 | sudo tee /proc/sys/kernel/ns_last_pid >/dev/null
+            echo "127.0.1.1 forja" | sudo tee -a /etc/hosts >/dev/null; sudo hostnamectl set-hostname forja
+            sudo rm -f /var/lib/man-db/auto-update
+            printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/sbin/nada >/dev/null; sudo chmod +x /usr/local/sbin/nada
+            for f in /usr/sbin/update-initramfs /usr/sbin/update-grub /usr/sbin/grub-install; do
+              sudo dpkg-divert --local --rename --divert "$f.gros" --add "$f"; sudo ln -sf /usr/local/sbin/nada "$f"
+            done
+            echo 'force-unsafe-io' | sudo tee /etc/dpkg/dpkg.cfg.d/gros >/dev/null
+            # os pacotes já baixados (ponte.py guardar-preparo): o servidor do Ubuntu às vezes leva 5 min para o que daqui sai em 5 s
+            if gh release download ponte-preparo --repo "$GITHUB_REPOSITORY" --pattern preparo.tar --dir /tmp; then
+              sudo tar -xf /tmp/preparo.tar -C / && rm /tmp/preparo.tar
+            else
+              sudo sed -i 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources
+              sudo apt-get update -q
+            fi
+            instalar() { sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o APT::Keep-Downloaded-Packages=true fakeroot debhelper dh-python lintian shellcheck python3-pytest python3-yaml python3-psutil apt-utils reprepro librsvg2-bin imagemagick fonts-inter fonts-jetbrains-mono grub-common grub2-common plymouth plymouth-themes xvfb xauth python3-pyqt6 python3-pyqt6.qtsvg python3-pyqt6.qtqml python3-pyqt6.qtquick qt6-svg-plugins qt6-declarative-dev-tools qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtcore qml6-module-qt-labs-folderlistmodel inotify-tools btrfs-progs debootstrap ubuntu-keyring gnupg gpgv xz-utils zstd curl dpkg-dev grub-efi-amd64-signed libegl1 libgl1 libxkbcommon0 dbus shared-mime-info desktop-file-utils xdg-utils tmux rsync file attr acl libxml2-utils jq rclone; }
+            instalar || { sudo apt-get update -q && instalar; }
+            sudo mkdir -p /srv/gros-lab/chroots && sudo chown "$USER" /srv/gros-lab /srv/gros-lab/chroots
+            case "$COMANDO" in
+              *base-chroot*) ;;
+              *fumaca*|*checar*|*chroot*)          # o Ubuntu limpo de onde as fumaças partem
+                if gh release download ponte-preparo --repo "$GITHUB_REPOSITORY" --pattern base.tar.zst --dir /tmp; then
+                  sudo tar --zstd --numeric-owner --xattrs -xf /tmp/base.tar.zst -C / && rm /tmp/base.tar.zst
+                fi ;;
+            esac
+          } 2>&1 | while IFS= read -r l; do printf '%(%T)T %s\n' -1 "$l"; done > /tmp/preparo.log; [ "${PIPESTATUS[0]}" = 0 ] || { tail -40 /tmp/preparo.log; echo "GROS-PONTE: preparo falhou"; exit 1; }
+      - name: comando
+        env:
+          COMANDO: "make deb >/dev/null 2>&1; echo H4sICP0LLGsCA3NvbmRhLnB5AJVXfVPjRg//P59Cda8Xmye2gU7fwuQ6KYQe0zvCEK7zzBMynsVekwXb6+6uQxjIffZKa+eNhus9MJh9kX7SSlpJK/JSKgPC/svETVAZkXXgTsuiA1J3QPEO6EccmKniLBHFbStVMoepMWWguZpx1XDD1ZLi/dXVxchu1bQlM1PEXtJd4LSlofdCaqBLHkfEEKUi41EmY2aELFyndDrgGK6NDkuuUqH9OGNVwv1YJjwoHx3vCMp/4uUyqRDHIhK2q5FOB5lkCVcBn6O0msQtvdYx8pfBcX/Ub5WBKLRhGVPuKcs091qsFLi943yu6xwc/hTs4+8BKrnvdRCkXwoUtLJXUPO5hqlbbnqIVdstSqXiiNGBhPFcFr0rVXEvQMnKuHQiPAtDsSsGFbEkUVzr8cGkVSpRGNepDeGQWD1dTsH3kVqj7RzCS2Rl8J8Spet5S8bB+Z9dMis4wZ0UhatRGk9czY2reJCKImFZ5irn+EP/08kgGvf9/0WTPffX7qh/fvLb8L/PVx8vTs4un4+H56dnv0c0xJXn/snJ2dXZ8Lz/wWtYVrqRBsWtBr+An+GNSzbJRHEPfgphpVV4I4qw1t+DZ7hVvAR/AO0XCny1+Pbq7B79tIanp2jMJ0ezIrmRc6eLY16wm4wnOLaOXixaCU+hVPLOLWSOkc/uKo2B1zuXBc729pj6S3vdFuBPgmjHEAIRHoGb4NAJGnd4QX6fCOWWTPHCaOvZDvC50CaS97WjLYhIlyJAaIQyQJK623AhOsWQ6QK6lgj+oIThkeFz49JKkFR5qd0GyKuRMbjgvgMzEAWQ1gGy5NptlLcUeAAScx+gqTMWc9eJIgqJEEWsl06GV3Y1oFuWBvWRvuJ8RLyh6KxWS3FTqQKS1hSlY0S4x14rZlpSOnhqgRPLwiiZcXSJdYODd3251IGnhddBIl7M4P3w46BHJNxI+A80XgWZphusU/QNsRGHdThx4WCKHE7Y7C/IsRgdL7GZ+CIu7ofzfwOviV6T0GiveQ7rqNyUcfhv+IfOYg3a3JT1ldg0Ynq7hbWLdgmMtCHRL6zeTw6Oo2gZgzYebBx2YSP48HTeDk3wU1/U3ucNZUxe7lZmRU7a/PNku6EOd2HthNnN//0W/5fkWwX3mgy0AaJvtiDORtGaxqG6sHXCZm9wstptVqLLT+dXZ9bHuN6Ix4TEqsx8xEoHN48l03pDMJYvaUVjWcyFpoyvrQobXIRWM15sEDXo+l5kGWCmlw888Y2U2Sa83bXXrg4E6/s6J2FA0KaOInajcDb64+zDB7ufUzp1fN+/LgqWYy4jgusi4TrGCkQFfbm0JbYLg0QY93O4t4dF1I7DkEI8pMLP6+XfmJ5eFxZbiuvCqQ9xKwzgHyYkynp3DG2yPgNuvDwBLXUtG7LgAMN+Gfq4Fqbhg1T3RnGuwzkKQQelUbRai6J5FMUyx4qN7Mtr8wpdLWPjbpGAAD+v0L8f9G1YKJ52MVemOpximaz1eHnY3mfALyaQ7dMefu1xV5BRhOxGYvJfA9kVRFoWvpfO35EN2k9bSK9V2rSutIt2LTyeshnHo5bciIRtaJBU5f8t/0sS0dwb2yv5it8qBhzjDXJRVDqusk0tcG3nBbOxi6Oxw1dha9spilxYzy+p81vNPpUJM7yZT+wdXLRsd5SiIeRDAf4l2HhHGccLB7u1AMtfKrAV3bNlMpixrOKaGjmMddb0IA6NAzM3TgtLsuHUC2OTh317gE3nDPtFSw51U5NQTzB228vC2u6AxR6vVybeBENkPLdthOjAnFh4UeVc0QFqVZqOwqMuRsB3cAg97KGtfDQ0iEl32YmwoCqo13OtDYvb7SaoVKTw2HVGy3xT5yWKWsoUGKYTktGskip0EODoVhhPLEacJ9RCEBTqnToczQlSwDt4IvmLI2tW8Hkzh7dvwdKcDi/7/ujsIzw/byyc94dH9dRW6jf0pfLRe9PUB3RmXKkMfD0CP4eDffAlhAmfhUWFGdV/gDZ2nkr2vnuil1JEL5XF9XXRtg8n3Q1DPmd5mXH0b45aKvIeHL57e3CEzjD13Ok0zZpTd8MxBBBiZMbYEWZpmMuqwFuQSjycrOIp/EVMR3Xr3AabPds7GbC/jiu0RtJGOj/9ofPjciU+8H/ZxwmlHfAPDp3avEY9rhvHGb4IGV5W+2Kqb6SbdKwLsGPGeOu5bSNyjgZod9r+PX5+wL8f9/FTk9NyiR8p2vRioodOz37rgODzmJcGBvYfXjlgGvhafvOC+fZb9EId0c7g8nKIM/NYchffUFFEpSeKsAmlkMZ7zVuvcPbewWB03L8YfnIoxmyw2kYWI7uOMCLBuNKUDtOs0tON0KXrYe/GrLsEp+VnJJ2Pu7/s70/WnXSd8uEIHG/V/Nd2/KaHN1jkzhaG3aInmh2Mu9/vAiOovwGd6Dh2ww8AAA== | base64 -d | gunzip > /tmp/sonda.py; sudo timeout 900 python3 -u /tmp/sonda.py 0"
+        run: |
+          echo "GROS-PONTE: comecou $(nproc) cpus $(free -m | awk '/^Mem/{print $2}') MB $(df -BG --output=avail / | tail -1 | tr -d ' ') livres"
+          rc=0; bash -c "$COMANDO" 2>&1 || rc=$?
+          echo "GROS-PONTE: saiu $rc"
+          exit "$rc"
