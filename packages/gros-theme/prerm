@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove|deconfigure)
+        # o Plymouth volta sozinho para o tema de maior prioridade que sobrar (bgrt do Ubuntu)
+        update-alternatives --remove default.plymouth /usr/share/plymouth/themes/gros/gros.plymouth
+        ;;
+esac
+
+exit 0

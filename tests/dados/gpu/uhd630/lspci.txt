@@ -1,0 +1,12 @@
+00:00.0 Host bridge [0600]: Intel Corporation Comet Lake-S 6c Host Bridge/DRAM Controller [8086:9b53] (rev 03)
+	Subsystem: ASUSTeK Computer Inc. Device [1043:8694]
+	Kernel driver in use: skl_uncore
+	Kernel modules: ie31200_edac
+00:02.0 VGA compatible controller [0300]: Intel Corporation CometLake-S GT2 [UHD Graphics 630] [8086:9bc8] (rev 05)
+	Subsystem: ASUSTeK Computer Inc. Device [1043:8694]
+	Kernel driver in use: i915
+	Kernel modules: i915
+00:14.0 USB controller [0c03]: Intel Corporation Comet Lake PCH-V USB Controller [8086:a3af]
+	Subsystem: ASUSTeK Computer Inc. Device [1043:8694]
+	Kernel driver in use: xhci_hcd
+	Kernel modules: xhci_pci

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Digital (hneemann), simulador de circuitos lógicos. Empacotado pelo GROS (ADR 0016).
+exec java -jar /opt/gros-extras/hneemann-digital/Digital.jar "$@"

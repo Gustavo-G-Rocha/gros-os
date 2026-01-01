@@ -1,0 +1,23 @@
+Package: gros-hw-nvidia
+Architecture: all
+Section: admin
+Priority: optional
+Depends: gros-core (= ${versao}), gros-hw (= ${versao}),
+ linux-modules-nvidia-620-open-generic, nvidia-driver-620-open, pciutils
+Recommends: nvidia-settings, nvidia-prime, mesa-utils, mesa-utils-bin
+Description: driver NVIDIA do GROS — módulos abertos assinados (Secure Boot sem MOK)
+ Driver da NVIDIA do archive da Ubuntu, ramo 620 (LTSB, o de suporte longo, que
+ o ubuntu-drivers recomenda para a GTX 1650), com os módulos de kernel ABERTOS
+ já compilados e assinados pela Canonical
+ (linux-modules-nvidia-620-open-generic): carregam com Secure Boot ligado,
+ sem DKMS e sem cadastrar chave MOK.
+ .
+ O pacote da NVIDIA proíbe o nouveau sempre; o GROS só deixa valer quando o
+ driver da NVIDIA aceita a placa (gros-gpu-escolher, no começo do boot). No
+ boot dá para pedir gros.video=livre (nouveau) ou gros.video=nenhum; o menu do
+ GRUB ganha uma entrada com o driver livre.
+ .
+ Para tirar com o driver junto: gros remove hw-nvidia (o apt remove deixa o
+ driver e a proibição do nouveau para trás).
+ .
+ Ramo trocado = editar este control (os dois nomes) e rodar make deb. ADR 0014.

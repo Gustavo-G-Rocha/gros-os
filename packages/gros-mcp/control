@@ -1,0 +1,18 @@
+Package: gros-mcp
+Architecture: all
+Section: admin
+Priority: optional
+Depends: gros-agent (= ${versao}), python3 (>= 3.10), iproute2
+Recommends: libnotify-bin, smartmontools, pciutils, usbutils, python3-dbus, python3-gi,
+ python3-pyqt6, xdg-utils
+Suggests: claude-code
+Description: GROS Agent — ferramentas do sistema para o Claude (servidor MCP)
+ Servidor MCP local (stdio), só com a biblioteca padrão do Python, com as
+ ferramentas tipadas do GROS: estado do sistema, logs, pacotes, serviços,
+ snapshots, tema, desktop (tela, janelas, configuração do KDE), hardware,
+ ROS 2 e rede.
+ .
+ Cada ferramenta valida a entrada, tem a mesma classe de risco do portão do
+ gros-agent, grava no journal (gros-agent) e no histórico de mudanças, e cria
+ snapshot antes de mudar o sistema. É registrado no Claude Code de cada
+ usuário (escopo do usuário) por /usr/lib/gros/mcp/registrar.
