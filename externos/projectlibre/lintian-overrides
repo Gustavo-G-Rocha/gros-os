@@ -1,0 +1,4 @@
+# ProjectLibre: .jar oficiais do fornecedor, reempacotados sem recompilar (ADR 0016).
+
+# Layout do GROS para binário de fornecedor: /opt/gros-extras/<pacote> (como o ROS em /opt/ros).
+projectlibre: dir-or-file-in-opt

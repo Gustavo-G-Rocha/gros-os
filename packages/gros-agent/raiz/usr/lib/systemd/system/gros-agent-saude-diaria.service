@@ -1,0 +1,20 @@
+# GROS (plano 5.10, Apêndice E; ADR 0012): rotina de SISTEMA (root). O plano B sem IA roda sempre;
+# a IA, se o perfil pedir, entra depois pelo mensageiro, como o usuário (o Claude Code não roda como root).
+[Unit]
+Description=GROS — saúde diária (rotina)
+ConditionPathExists=!/etc/gros/agent.disabled
+ConditionACPower=true
+After=local-fs.target
+
+[Service]
+Type=oneshot
+Environment=GROS_ROTINA=saude-diaria
+ExecCondition=/usr/lib/gros/rotinas/condicoes saude-diaria
+ExecStart=/usr/lib/gros/rotinas/saude-diaria
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+CPUWeight=1
+IOWeight=1
+MemoryHigh=1G
+TimeoutStartSec=30min

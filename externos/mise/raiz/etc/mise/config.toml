@@ -1,0 +1,6 @@
+# Padrões do GROS para o mise, em todas as contas (ADR 0047). Os seus vão em ~/.config/mise/config.toml e ganham destes.
+[settings]
+# projeto que já traz .nvmrc ou .node-version vale sem escrever mise.toml
+idiomatic_version_file_enable_tools = ["node"]
+# sem isto o mise compilaria o Erlang do zero: no 26.04 ele só usa o já compilado quando a versão está escrita aqui
+erlang.precompiled_os = "ubuntu-26.04"

@@ -1,0 +1,22 @@
+# GROS (plano 5.10; ADR 0012): rotina de SISTEMA (root) que só lê: lista os ajustes desta máquina que valeria levar
+# para o gros-os. Sozinha, só no perfil max (condicoes); no pro: gros agent run revisao-da-distro.
+[Unit]
+Description=GROS — revisão da distro (rotina)
+ConditionPathExists=!/etc/gros/agent.disabled
+ConditionACPower=true
+After=local-fs.target
+
+[Service]
+Type=oneshot
+Environment=GROS_ROTINA=revisao-da-distro
+ExecCondition=/usr/lib/gros/rotinas/condicoes revisao-da-distro
+ExecStart=/usr/lib/gros/rotinas/revisao-da-distro
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+CPUWeight=1
+IOWeight=1
+MemoryHigh=1G
+TimeoutStartSec=30min
+PrivateNetwork=yes
+ProtectHome=yes

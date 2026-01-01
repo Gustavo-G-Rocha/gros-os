@@ -1,0 +1,15 @@
+# GROS (plano 5.10; ADR 0012): disparado por OnFailure= de qualquer gros-*.service (drop-in gros-.service.d).
+[Unit]
+Description=GROS — diagnóstico da falha de %i
+ConditionPathExists=!/etc/gros/agent.disabled
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+Environment=GROS_ROTINA=diagnostico-de-falha
+ExecStart=/usr/lib/gros/rotinas/diagnostico-de-falha %i
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+TimeoutStartSec=5min

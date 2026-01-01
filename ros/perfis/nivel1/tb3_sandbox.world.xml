@@ -1,0 +1,113 @@
+<!--
+  GROS · nível 1 do `gros sim` (plano mestre 7.5): mundo 2D leve para o MVSim (ros-lyrical-mvsim).
+
+  Copia a geometria do "demo_turtlebot_world" do próprio MVSim (que imita o turtlebot3_world do Gazebo,
+  o mesmo do mapa tb3_sandbox do Nav2) e troca o robô por uma versão SÓ com LiDAR 2D:
+  sem câmera 1920×1080, sem IMU, sem traçado 3D e sem baixar modelo 3D da internet.
+  Escrito à mão (não há arquivo do upstream para derivar o robô leve). Decisões: docs/adr/0009.
+-->
+<mvsim_world version="1.0">
+	<simul_timestep>0.005</simul_timestep>
+
+	<gui>
+		<cam_distance>9</cam_distance>
+		<refresh_fps>15</refresh_fps>
+	</gui>
+	<lights>
+		<enable_shadows>false</enable_shadows>
+	</lights>
+
+	<element class="horizontal_plane">
+		<cull_face>BACK</cull_face>
+		<x_min>-6</x_min> <y_min>-6</y_min>
+		<x_max> 6</x_max> <y_max> 6</y_max>
+		<z>0.0</z>
+	</element>
+
+	<!-- TurtleBot 3 Waffle (medidas do gz_waffle.sdf do nav2_minimal_tb3_sim), só com LiDAR 2D -->
+	<vehicle:class name="gros_tb3_lite">
+		<dynamics class="differential">
+			<l_wheel pos="0.0  0.144" mass="0.1" width="0.018" diameter="0.066" />
+			<r_wheel pos="0.0 -0.144" mass="0.1" width="0.018" diameter="0.066" />
+			<chassis mass="1.0" zmin="0.01" zmax="0.10">
+				<shape>
+					<pt>-0.197 -0.133</pt> <pt>0.068 -0.133</pt> <pt>0.068 0.133</pt> <pt>-0.197 0.133</pt>
+				</shape>
+			</chassis>
+			<controller class="twist_ideal">
+				<KP>1.0</KP> <KI>1.0</KI> <I_MAX>1.0</I_MAX> <KD>0</KD>
+				<V>0.0</V> <W>0</W>
+				<max_torque>5</max_torque>
+			</controller>
+		</dynamics>
+		<friction class="default">
+			<mu>0.8</mu> <C_damping>0.01</C_damping> <C_rr>0.01</C_rr>
+		</friction>
+		<!-- LiDAR 2D do perfil lite: 180 feixes em 360°, 5 Hz, alcance do LDS-01 -->
+		<sensor class="laser" name="scan">
+			<pose_3d>-0.064 0.0 0.15 0.0 0.0 0.0</pose_3d>
+			<fov_degrees>360</fov_degrees>
+			<sensor_period>0.2</sensor_period>
+			<nrays>180</nrays>
+			<range_std_noise>0.01</range_std_noise>
+			<angle_std_noise_deg>0.01</angle_std_noise_deg>
+			<raytrace_3d>false</raytrace_3d>
+			<max_range>12.0</max_range>
+			<visual enabled="false"/>
+			<viz_visiblePoints>true</viz_visiblePoints>
+			<viz_visibleLines>false</viz_visibleLines>
+		</sensor>
+	</vehicle:class>
+
+	<vehicle name="tb3" class="gros_tb3_lite">
+		<init_pose>-2 -0.5 0</init_pose>  <!-- x, y, yaw (graus): a mesma pose inicial do tb3_simulation_launch -->
+	</vehicle>
+
+	<!-- Paredes e colunas: as mesmas do demo_turtlebot_world do MVSim -->
+	<walls>
+		<color>#404040</color>
+		<wallThickness>0.3</wallThickness>
+		<wallHeight>1.0</wallHeight>
+		<shape>
+			<pt>-3 0</pt> <pt>-2 -2.75</pt>
+			<pt>-2 -2.75</pt> <pt>2 -2.75</pt>
+			<pt>2 -2.75</pt> <pt>3.5 0</pt>
+			<pt>3.5 0</pt> <pt>2 2.75</pt>
+			<pt>2 2.75</pt> <pt>-2 2.75</pt>
+			<pt>-2 2.75</pt> <pt>-3 0</pt>
+		</shape>
+	</walls>
+
+	<block:class name="coluna_verde_pequena">
+		<static>true</static> <color>#00ff00</color>
+		<zmin>0</zmin> <zmax>2</zmax>
+		<shape_from_visual/>
+		<geometry type="cylinder" radius="0.75" length="2.0" vertex_count="6"/>
+	</block:class>
+	<block:class name="coluna_verde_grande">
+		<static>true</static> <color>#00ff00</color>
+		<zmin>0</zmin> <zmax>2</zmax>
+		<shape_from_visual/>
+		<geometry type="cylinder" radius="1.25" length="2.0" vertex_count="6"/>
+	</block:class>
+	<block:class name="coluna_branca">
+		<static>true</static> <color>#e0e0e0</color>
+		<zmin>0</zmin> <zmax>0.5</zmax>
+		<shape_from_visual/>
+		<geometry type="cylinder" radius="0.15" length="0.5" vertex_count="16"/>
+	</block:class>
+
+	<block class="coluna_verde_pequena"> <init_pose>-2 -2.75 0</init_pose> </block>
+	<block class="coluna_verde_pequena"> <init_pose>+2 -2.75 0</init_pose> </block>
+	<block class="coluna_verde_pequena"> <init_pose>-2 +2.75 0</init_pose> </block>
+	<block class="coluna_verde_pequena"> <init_pose>+2 +2.75 0</init_pose> </block>
+	<block class="coluna_verde_grande"> <init_pose>3 0 0</init_pose> </block>
+
+	<for var="iX" from="0" to="2">
+		<for var="iY" from="0" to="2">
+			<block class="coluna_branca">
+				<init_pose>$f{1.1*(iX-1)} $f{1.1*(iY-1)} 0</init_pose>
+			</block>
+		</for>
+	</for>
+</mvsim_world>

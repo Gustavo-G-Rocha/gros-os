@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Importar esquema no KiCad
+Name[en]=Import schematic in KiCad
+Comment=Mostra como importar esquema do Eagle, do Altium e do LTspice
+Comment[en]=Shows how to import Eagle, Altium and LTspice schematics
+Exec=/usr/lib/gros/mime/acao kicad-esquema %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=kicad
+Terminal=false
+NoDisplay=true
+Categories=Science;Electronics;
+MimeType=application/x-eagle-schematic;application/x-altium-schematic;application/x-ltspice-schematic;
