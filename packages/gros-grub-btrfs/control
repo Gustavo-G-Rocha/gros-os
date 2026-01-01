@@ -1,0 +1,19 @@
+Package: gros-grub-btrfs
+Architecture: all
+Section: admin
+Priority: optional
+Depends: btrfs-progs, grub-common, grub2-common, inotify-tools
+Recommends: snapper
+Provides: grub-btrfs (= 4.14)
+Conflicts: grub-btrfs
+Replaces: grub-btrfs
+Description: menu "Snapshots do GROS" no GRUB (grub-btrfs 4.14)
+ Empacota o grub-btrfs 4.14 (github.com/Antynea/grub-btrfs, GPL-3.0) para o
+ GROS: cada snapshot do snapper em /.snapshots vira uma entrada no submenu
+ "Snapshots do GROS" do GRUB, e o serviço grub-btrfsd refaz o submenu sozinho
+ quando um snapshot é criado ou apagado.
+ .
+ Ao iniciar num snapshot (que é só leitura), um gancho do initramfs
+ (initramfs-tools ou dracut) monta o sistema com uma camada temporária na RAM
+ por cima, para a sessão subir normalmente. Para tornar o snapshot o sistema
+ de verdade: gros snapshot undo.

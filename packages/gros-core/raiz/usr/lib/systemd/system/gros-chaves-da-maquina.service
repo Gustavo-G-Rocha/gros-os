@@ -1,0 +1,14 @@
+[Unit]
+Description=GROS — chaves e identificadores próprios desta máquina
+Documentation=file:/usr/lib/gros/chaves-da-maquina
+ConditionPathExists=/var/lib/gros/chaves-da-maquina.refazer
+ConditionKernelCommandLine=!boot=casper
+# antes dos serviços que usam as chaves (todos esperam a rede) e do primeiro snapshot, que já sai com elas
+Before=network.target gros-primeiro-boot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gros/chaves-da-maquina refazer
+
+[Install]
+WantedBy=multi-user.target

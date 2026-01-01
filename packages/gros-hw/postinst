@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Entradas extras do GRUB (/etc/grub.d/12_gros): regenera o menu num sistema já instalado e de pé.
+# No build da ISO (chroot, sem /boot/grub/grub.cfg) não faz nada: o instalador roda o grub-mkconfig.
+case "$1" in
+    configure)
+        if [ -d /run/systemd/system ] && [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+            update-grub >/dev/null 2>&1 || echo "gros-hw: o update-grub falhou; rode 'sudo update-grub' à mão." >&2
+        fi
+        ;;
+esac
+
+exit 0

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tipos de arquivo do ROS no GROS (plano mestre 8.3, "ROS e robótica"). Pacote gros-mime.
+  O update-mime-database roda sozinho pelo gatilho do shared-mime-info depois da instalação.
+  Pesos de glob: *.py já vale 60 no shared-mime-info 2.4 do Ubuntu 26.04 (text/x-python), por isso o
+  *.launch.py precisa de mais; *.pcd briga com o Kodak Photo CD (image/x-photo-cd, peso 50).
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+
+  <mime-type type="application/x-ros-bag">
+    <comment>ROS bag recording</comment>
+    <comment xml:lang="pt_BR">Gravação do ROS (bag)</comment>
+    <generic-icon name="video-x-generic"/>
+    <magic>
+      <match type="string" value="#ROSBAG V2.0" offset="0"/>
+    </magic>
+    <glob pattern="*.bag"/>
+  </mime-type>
+
+  <mime-type type="application/x-rosbag2-sqlite3">
+    <comment>ROS 2 bag recording (SQLite)</comment>
+    <comment xml:lang="pt_BR">Gravação do ROS 2 (rosbag2, SQLite)</comment>
+    <sub-class-of type="application/x-ros-bag"/>
+    <sub-class-of type="application/vnd.sqlite3"/>
+    <generic-icon name="video-x-generic"/>
+    <glob pattern="*.db3"/>
+  </mime-type>
+
+  <mime-type type="application/x-mcap">
+    <comment>MCAP recording</comment>
+    <comment xml:lang="pt_BR">Gravação MCAP</comment>
+    <sub-class-of type="application/x-ros-bag"/>
+    <generic-icon name="video-x-generic"/>
+    <magic>
+      <match type="string" value="\x89MCAP0\r\n" offset="0"/>
+    </magic>
+    <glob pattern="*.mcap"/>
+  </mime-type>
+
+  <mime-type type="application/x-urdf+xml">
+    <comment>URDF robot description</comment>
+    <comment xml:lang="pt_BR">Descrição de robô (URDF)</comment>
+    <acronym>URDF</acronym>
+    <expanded-acronym>Unified Robot Description Format</expanded-acronym>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="text-x-generic"/>
+    <root-XML namespaceURI="" localName="robot"/>
+    <glob pattern="*.urdf"/>
+  </mime-type>
+
+  <mime-type type="application/x-xacro+xml">
+    <comment>Xacro robot description</comment>
+    <comment xml:lang="pt_BR">Descrição de robô (Xacro)</comment>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.xacro"/>
+    <glob pattern="*.urdf.xacro"/>
+  </mime-type>
+
+  <mime-type type="application/x-sdf+xml">
+    <comment>SDF simulation world or model</comment>
+    <comment xml:lang="pt_BR">Mundo ou modelo de simulação (SDF)</comment>
+    <acronym>SDF</acronym>
+    <expanded-acronym>Simulation Description Format</expanded-acronym>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="text-x-generic"/>
+    <root-XML namespaceURI="" localName="sdf"/>
+    <!-- peso 60: o chemical-mime-data (entra na Full como dependência) usa *.sdf para molécula, com peso 50 -->
+    <glob pattern="*.sdf" weight="60"/>
+    <glob pattern="*.world"/>
+  </mime-type>
+
+  <mime-type type="application/x-rviz">
+    <comment>RViz configuration</comment>
+    <comment xml:lang="pt_BR">Configuração do RViz</comment>
+    <sub-class-of type="application/yaml"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.rviz"/>
+  </mime-type>
+
+  <mime-type type="text/x-ros2-launch-python">
+    <comment>ROS 2 launch file (Python)</comment>
+    <comment xml:lang="pt_BR">Arquivo de lançamento do ROS 2 (Python)</comment>
+    <sub-class-of type="text/x-python3"/>
+    <generic-icon name="text-x-script"/>
+    <glob pattern="*.launch.py" weight="80"/>
+  </mime-type>
+
+  <mime-type type="application/x-ros2-launch+xml">
+    <comment>ROS 2 launch file (XML)</comment>
+    <comment xml:lang="pt_BR">Arquivo de lançamento do ROS 2 (XML)</comment>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="text-x-script"/>
+    <glob pattern="*.launch.xml" weight="60"/>
+  </mime-type>
+
+  <mime-type type="application/x-ros2-launch+yaml">
+    <comment>ROS 2 launch file (YAML)</comment>
+    <comment xml:lang="pt_BR">Arquivo de lançamento do ROS 2 (YAML)</comment>
+    <sub-class-of type="application/yaml"/>
+    <generic-icon name="text-x-script"/>
+    <glob pattern="*.launch.yaml" weight="60"/>
+    <glob pattern="*.launch.yml" weight="60"/>
+  </mime-type>
+
+  <mime-type type="application/x-pcd">
+    <comment>Point cloud (PCL PCD)</comment>
+    <comment xml:lang="pt_BR">Nuvem de pontos (PCD)</comment>
+    <generic-icon name="image-x-generic"/>
+    <magic>
+      <match type="string" value="# .PCD" offset="0"/>
+      <match type="string" value="VERSION" offset="0">
+        <match type="string" value="FIELDS" offset="0:256"/>
+      </match>
+    </magic>
+    <glob pattern="*.pcd" weight="60"/>
+  </mime-type>
+
+</mime-info>

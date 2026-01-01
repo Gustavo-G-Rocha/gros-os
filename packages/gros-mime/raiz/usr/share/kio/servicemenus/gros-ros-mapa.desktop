@@ -1,0 +1,18 @@
+# GROS — mapa PGM + YAML do Nav2 (plano mestre 8.3): map_server + RViz no tópico /map.
+# No YAML, a ação confere se é mapa (image: e resolution:) antes de abrir.
+[Desktop Entry]
+Type=Service
+MimeType=image/x-portable-graymap;application/yaml;
+# KIO 6: ExcludeServiceTypes é lido com readEntry (lista separada por vírgula, não por ";")
+ExcludeServiceTypes=application/x-rviz,application/x-ros2-launch+yaml
+Actions=mapa;
+X-KDE-Submenu=ROS 2
+X-KDE-Priority=TopLevel
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+
+[Desktop Action mapa]
+Name=Abrir como mapa no RViz
+Name[en]=Open as map in RViz
+Icon=map-flat
+Exec=/usr/lib/gros/mime/acao mapa %f

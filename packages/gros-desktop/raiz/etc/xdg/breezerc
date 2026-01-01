@@ -1,0 +1,3 @@
+# GROS: sombra pequena nas janelas e menus (plano 6.5: borda de 1 px, sem sombra pesada).
+[Common]
+ShadowSize=ShadowSmall

@@ -1,0 +1,12 @@
+# Desligado por padrão: quem liga é o dono, com `gros backup ligar`. De hora em hora porque o disco externo pode
+# aparecer a qualquer momento; se a cópia do dia já foi feita, o gros backup sai na hora.
+[Unit]
+Description=GROS — cópia da pasta pessoal, uma por dia, quando o disco estiver ligado
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=10min
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target
