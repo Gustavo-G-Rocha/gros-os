@@ -1,0 +1,16 @@
+
+Start-Date: 2026-11-16  09:12:01
+Commandline: apt-get install -y htop
+Requested-By: gustavo (1000)
+Install: htop:amd64 (3.3.0-4), libnl-genl-3-200:amd64 (3.7.0-0.3build1, automatic)
+End-Date: 2026-11-16  09:12:04
+
+Start-Date: 2026-11-20  10:22:31
+Upgrade: libssl3t64:amd64 (3.4.1-1ubuntu1, 3.4.1-1ubuntu1.1), openssl:amd64 (3.4.1-1ubuntu1, 3.4.1-1ubuntu1.1)
+End-Date: 2026-11-20  10:22:33
+
+Start-Date: 2026-11-21  18:40:10
+Commandline: apt remove ros-lyrical-turtlesim
+Requested-By: gustavo (1000)
+Remove: ros-lyrical-turtlesim:amd64 (1.9.3-1noble.20261101)
+End-Date: 2026-11-21  18:40:12

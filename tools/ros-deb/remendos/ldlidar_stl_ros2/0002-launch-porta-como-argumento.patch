@@ -1,0 +1,74 @@
+Description: porta serial do LD06/LD19 como argumento do launch, padrão /dev/ldlidar
+ Os launch files de fábrica fixam /dev/ttyUSB0, que muda conforme a ordem em que as placas são
+ ligadas. O GROS instala uma regra udev (61-gros-lidar.rules) com o link fixo /dev/ldlidar — o
+ mesmo nome do scripts/ldlidar.rules da LDROBOT. Aqui a porta vira argumento:
+   ros2 launch ldlidar_stl_ros2 ld06.launch.py                       # usa /dev/ldlidar
+   ros2 launch ldlidar_stl_ros2 ld06.launch.py port_name:=/dev/ttyUSB1
+ Os viewer_ld06/viewer_ld19 incluem estes arquivos e herdam o argumento.
+Author: GROS (tools/ros-deb, ADR 0017)
+Forwarded: no
+---
+diff --git a/launch/ld06.launch.py b/launch/ld06.launch.py
+index 6991f81..7f67211 100644
+--- a/launch/ld06.launch.py
++++ b/launch/ld06.launch.py
+@@ -1,5 +1,7 @@
+ #!/usr/bin/env python3
+ from launch import LaunchDescription
++from launch.actions import DeclareLaunchArgument
++from launch.substitutions import LaunchConfiguration
+ from launch_ros.actions import Node
+ 
+ '''
+@@ -32,7 +34,7 @@ def generate_launch_description():
+         {'product_name': 'LDLiDAR_LD06'},
+         {'topic_name': 'scan'},
+         {'frame_id': 'base_laser'},
+-        {'port_name': '/dev/ttyUSB0'},
++        {'port_name': LaunchConfiguration('port_name')},
+         {'port_baudrate': 230400},
+         {'laser_scan_dir': True},
+         {'enable_angle_crop_func': False},
+@@ -53,6 +55,10 @@ def generate_launch_description():
+   # Define LaunchDescription variable
+   ld = LaunchDescription()
+ 
++  # serial port as a launch argument (port_name:=/dev/ttyUSB0); default is the fixed udev link
++  ld.add_action(DeclareLaunchArgument('port_name', default_value='/dev/ldlidar',
++                                      description='serial port of the LiDAR'))
++
+   ld.add_action(ldlidar_node)
+   ld.add_action(base_link_to_laser_tf_node)
+ 
+diff --git a/launch/ld19.launch.py b/launch/ld19.launch.py
+index fa24afc..b6116a9 100644
+--- a/launch/ld19.launch.py
++++ b/launch/ld19.launch.py
+@@ -1,5 +1,7 @@
+ #!/usr/bin/env python3
+ from launch import LaunchDescription
++from launch.actions import DeclareLaunchArgument
++from launch.substitutions import LaunchConfiguration
+ from launch_ros.actions import Node
+ 
+ '''
+@@ -32,7 +34,7 @@ def generate_launch_description():
+         {'product_name': 'LDLiDAR_LD19'},
+         {'topic_name': 'scan'},
+         {'frame_id': 'base_laser'},
+-        {'port_name': '/dev/ttyUSB0'},
++        {'port_name': LaunchConfiguration('port_name')},
+         {'port_baudrate': 230400},
+         {'laser_scan_dir': True},
+         {'enable_angle_crop_func': False},
+@@ -53,6 +55,10 @@ def generate_launch_description():
+   # Define LaunchDescription variable
+   ld = LaunchDescription()
+ 
++  # serial port as a launch argument (port_name:=/dev/ttyUSB0); default is the fixed udev link
++  ld.add_action(DeclareLaunchArgument('port_name', default_value='/dev/ldlidar',
++                                      description='serial port of the LiDAR'))
++
+   ld.add_action(ldlidar_node)
+   ld.add_action(base_link_to_laser_tf_node)
+ 

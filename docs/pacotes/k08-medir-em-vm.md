@@ -1,0 +1,25 @@
+# k08-medir-em-vm: Números do laboratório: RAM ociosa, boot, navegação, bench, RMW e a linha de base do Kubuntu (critérios 7 e 8)
+
+- Prioridade 1 · uso da forja: leve · prova em VM: sim
+- Depende de: nada nesta lista
+- Arquivos principais: tools/gros/cli/_ocioso.py (novo); tools/gros/cli/bench.py; tools/gros/cli/_simlib.py (só preparar_env); lab/vbox/medir.py e linha-de-base.py (novos); docs/bench/metas.json e aceitos.json (novos); tests/test_sim_bench.py; tests/test_medir.py (novo); docs/adr/0026-metas-medidas.md (novo)
+- Lacunas que fecha: base-e-pacotes/3.6-custo-da-compressao, cli/7.3-sim-ignora-ros-net, cli/7.6-bench-ate-o-desktop, cli/9.5-gros-lab-bench, cli/9.7-prova-sim, cli/7.7-prova-bench, ros-desempenho/7.0-linha-de-base-kubuntu, ros-desempenho/7.6-ram-ociosa-e-desktop, ros-desempenho/7.6-json-contexto, ros-desempenho/7.6-medir-no-laboratorio, ros-desempenho/7.7-relatorio-de-metas, ros-desempenho/7.5-sim-no-sistema-instalado, ros-desempenho/7.3-rmw-por-benchmark, laboratorio-e-testes/9.7-7-navegacao-nas-vms, laboratorio-e-testes/9.7-8-bench-nas-vms, laboratorio-e-testes/9.7-8-linha-de-base-kubuntu, laboratorio-e-testes/11-desempenho-ultimo-aceito
+
+## Tarefa
+
+REGRAS: worktree própria (`git worktree add D:/gros-lab/wt/k08 -b wp/k08-medir-em-vm noite-forja-vbox`, a partir da pasta principal do repositório). Leia CLAUDE.md, STATUS.md, docs/bench/LEIA-ME.md, os ADRs 0006 e 0009 e o plano (docs/PLANO_MESTRE_GROS.md) 7.3, 7.5 a 7.7, 9.5 a 9.7. A auditoria leu o commit acf8915: confira o que ainda está aberto. Teste na forja (`lab/vbox/forja.sh rodar k08 make teste`); os scripts de laboratório rodam no Windows e dirigem VMs gros-lab-* por lab/vbox/vm.py. Uma VM grande por vez: a b-simulado (8 GB) só com a forja desligada, combinado com a sessão principal. Sem push; não edite STATUS.md, o plano, o classificador (k01) nem vm.py e lab.conf (k09): entregue um parágrafo para o STATUS. ADR: 0026.
+PRÉ-REQUISITO: fx-sim e fx-simbench (WP 04) juntos.
+
+1. DEFEITO QUE VEM ANTES DE MEDIR. Em tools/gros/cli/_simlib.py, preparar_env usa setdefault depois do setup.bash, que já define ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET: o `gros ros` diz LOCALHOST e o `gros sim` sobe na rede. Precedência certa: o que o usuário exportou, depois a escolha do gros ros, depois o setup.bash; RMW não instalado é descartado. Nesse arquivo mexa só em preparar_env (o k16 cuida do .rviz e do gui.config).
+2. MEDIR PARADO. tools/gros/cli/_ocioso.py, só biblioteca padrão e capaz de rodar sozinho num Kubuntu sem GROS; `gros bench --ocioso` chama. Espera um tempo fixo depois do plasmashell, recusa se houver simulação ou compilação e grava RAM usada (MemTotal menos MemAvailable), maiores processos por PSS com a unidade, processos do agente (meta: zero), zram e swap em disco SEPARADOS e os tempos de firmware, carregador, kernel, graphical.target e plasmashell. A leitura do systemd-analyze de hoje não entende '1min 5.123s'.
+3. CONTEXTO no JSON: RMW, modo do `gros mode`, perfil de boot (hw.perfil_de_boot), sessão e edição; RMW, modo e perfil entram na comparação de cenário. Hoje o zram conta como swap e apareceria como regressão.
+4. `gros bench --rmw fastrtps|cyclonedds|zenoh`, só para a rodada (o Zenoh precisa do roteador ligado e desligado). As 3 rodadas de cada um nos níveis 0 e 2 rodam na VM ociosa; o ADR escolhe o padrão com números.
+5. LINHA DE BASE: lab/vbox/linha-de-base.py cria VM com Kubuntu 26.04 padrão (ISO oficial com sha256, ou imagem de nuvem mais kubuntu-desktop) nos tamanhos da a-fraco e da b-simulado, com o snapd e o Firefox em snap que ele traz e o ROS pela documentação oficial. JSON em docs/bench/kubuntu-<vm>-<data>.json.
+6. ROTEIRO: lab/vbox/medir.py numa VM já instalada: `gros hw gpu`; RAM ociosa normal e em Modo ROS; `gros sim tb3 --level N --meta 0.5 1.8` (0 a 3 na a-normal; 0 e 1 na a-fraco e na b-simulado); `gros bench` lite e padrao, 3 rodadas; traz JSON e logs. O nível 3 precisa do ambiente da sessão Plasma, que o shell da serial não tem. Capture a tela a cada poucos segundos como gravação. Repita o nível 0 três vezes: ele falha com a CPU disputada (ADR 0009, achado 3). Inclua zstd:1 contra sem compressão em três cargas.
+7. METAS: docs/bench/metas.json (seção 7.7) e docs/bench/aceitos.json (qual JSON vale por VM e perfil); um avaliador imprime meta, medido e veredito e sai diferente de 0 quando o `--comparar` acusa regressão. Meta não batida vira ADR com número e proposta.
+CONTRATO DE CASO (o k09 consome): `python lab/vbox/<caso>.py --vm NOME --saida PASTA` sai 0 se passou e grava PASTA/resultado.json com caso, passou, inicio, fim, vm, iso, numeros, evidencias e falha.
+NÃO FAÇA: medida da forja ocupada não é referência; nada muda no sistema para a meta bater sem número antes e depois.
+
+## Prova
+
+pytest: ambiente com SUBNET do setup.bash sai LOCALHOST; /proc e systemctl falsos; cenário diferente avisa. No laboratório: 3 boots com RAM ociosa variando menos de 5%; JSON do Kubuntu e do GROS nas mesmas VMs; tabela das 6 metas; `gros sim` com 'CHEGOU à meta' nos níveis pedidos.

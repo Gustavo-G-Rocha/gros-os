@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- GROS: o assistente de boas-vindas troca o nível de autonomia do agente (plano 5.4, ADR 0015) e
+     liga/desliga as rotinas de sistema do agente (ADR 0012/0015).
+     Senha de administrador a CADA vez (auth_admin, sem "keep"), só na sessão ativa. A exceção é baixar o
+     nível, que não pede nada (plano 5.4): o ajudante dela só desce e nunca mexe no grupo gros-agent.
+     Fora da sessão (ssh, rotina, serviço): negado. -->
+<policyconfig>
+  <vendor>GROS</vendor>
+  <action id="org.gros.boas-vindas.nivel">
+    <description>Change the autonomy level of the GROS agent (Claude)</description>
+    <description xml:lang="pt_BR">Trocar o nível de autonomia do agente do GROS (Claude)</description>
+    <message>Authentication is required to change how much the Claude agent may do on its own</message>
+    <message xml:lang="pt_BR">Digite a sua senha para trocar o quanto o Claude pode fazer sozinho nesta máquina</message>
+    <icon_name>security-high</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/gros/boas-vindas/aplicar-nivel</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">false</annotate>
+  </action>
+  <action id="org.gros.boas-vindas.baixar-nivel">
+    <description>Lower the autonomy level of the GROS agent (Claude)</description>
+    <description xml:lang="pt_BR">Baixar o nível de autonomia do agente do GROS (Claude)</description>
+    <message>Authentication is required to lower how much the Claude agent may do on its own</message>
+    <message xml:lang="pt_BR">Digite a sua senha para baixar o quanto o Claude pode fazer sozinho nesta máquina</message>
+    <icon_name>security-high</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/gros/boas-vindas/baixar-nivel</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">false</annotate>
+  </action>
+  <action id="org.gros.boas-vindas.rotinas">
+    <description>Turn the GROS agent system routines (daily check, failure diagnosis, weekly update) on or off</description>
+    <description xml:lang="pt_BR">Ligar ou desligar as rotinas de sistema do agente do GROS (checagem diária, diagnóstico, atualização semanal)</description>
+    <message>Authentication is required to turn the GROS agent system routines on or off</message>
+    <message xml:lang="pt_BR">Digite a sua senha para ligar ou desligar as rotinas automáticas do sistema</message>
+    <icon_name>security-high</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/gros/boas-vindas/aplicar-rotinas</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">false</annotate>
+  </action>
+</policyconfig>
