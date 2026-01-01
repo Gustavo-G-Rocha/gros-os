@@ -1,0 +1,58 @@
+# GROS (ADR 0020): a cerca dos projetos, liberada só para o Claude Code.
+#
+# O Claude Code cerca os comandos do perfil Dev com o bwrap e cria outro namespace lá dentro, o que o Ubuntu nega a quem roda
+# dentro do bwrap. Aqui, o bwrap chamado pelo /usr/bin/claude, ou pelo shell que ele abre, cai num perfil que deixa. O de
+# qualquer outro programa continua no perfil do Ubuntu (bwrap-userns-restrict), sem mudança.
+#
+# Só o caminho do pacote do apt tem este perfil: num que o usuário escreve, qualquer programa se copiaria para lá.
+# O `gros claude` e o `gros ask` (Operador) saem dele antes de abrir: lá não há cerca.
+#
+# Ajuste seu: /etc/apparmor.d/local/gros-claude. Para desligar (o Claude deixa de rodar comandos nos projetos):
+#   sudo ln -s /etc/apparmor.d/gros-claude /etc/apparmor.d/disable/ && sudo apparmor_parser -R /etc/apparmor.d/gros-claude
+
+abi <abi/5.0>,
+
+include <tunables/global>
+
+# Não restringe o claude: o que ele abre volta a ser como em qualquer terminal (no perfil próprio, se tiver; senão, sem
+# nenhum). userns e mount faltam de propósito: quem ganha isso é só o bwrap. É o modelo do perfil do plasmashell.
+profile gros-claude /usr/bin/claude flags=(attach_disconnected,mediate_deleted) {
+  capability,
+  network,
+  unix,
+  dbus,
+  ptrace,
+  signal,
+  mqueue,
+  io_uring,
+  file rwlkm /{**,},
+
+  /** pux,
+
+  # o caminho do Claude Code 2.1.352 até o bwrap: /bin/sh -c "/usr/bin/env ... /usr/bin/bwrap ...". O shell dos comandos sem
+  # cerca é o bash ou o zsh, que saem do perfil como o resto
+  priority=1 /usr/bin/dash ix,
+  priority=1 /usr/bin/env ix,
+  priority=1 /usr/bin/bwrap px -> gros-claude-bwrap,
+
+  include if exists <local/gros-claude>
+}
+
+# O bwrap do Claude Code e tudo o que roda dentro da cerca. Quem fecha a cerca é o Claude Code (seccomp e montagens).
+profile gros-claude-bwrap flags=(attach_disconnected,mediate_deleted) {
+  capability,
+  network,
+  unix,
+  dbus,
+  ptrace,
+  signal,
+  mqueue,
+  io_uring,
+  userns,
+  mount,
+  umount,
+  pivot_root,
+  file rwlkm /{**,},
+
+  /** ix,
+}

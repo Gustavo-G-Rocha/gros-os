@@ -1,0 +1,180 @@
+#!/usr/bin/python3 -I
+"""/usr/lib/gros/agent/sudo-portao — PROTÓTIPO do intermediário do lado do root (achado 2 do STATUS; ADR 0012).
+
+DESLIGADO POR PADRÃO. Só vale quando o dono cria /etc/gros/sudo-intermediario e roda `gros agent level N`
+de novo: aí a regra do sudo deixa de ser "NOPASSWD: ALL" e vira "NOPASSWD: /usr/lib/gros/agent/sudo-portao".
+O agente passa a ter sudo sem senha SÓ através deste programa, que reclassifica cada comando como root
+com o mesmo classificador do portão — inclusive o `sudo` que um `make` ou script chama por dentro, que hoje
+passa por baixo do piso. Sem o atalho (`/usr/lib/gros/agent/bin/sudo`) no PATH, o sudo direto pede senha e
+falha (o agente não digita senha): falha segura.
+
+Uso (via sudo): sudo -n /usr/lib/gros/agent/sudo-portao [-n] [-E] [-H] [-u root] -- comando [args...]
+Decisão (igual ao portão, sem ninguém para perguntar do lado do root):
+  leitura, outro        -> executa
+  sistema               -> snapshot e executa (sem snapshot: nega — princípio 3)
+  sensivel              -> nível 3: snapshot e executa; níveis 1-2: nega (o dono roda com a senha dele)
+  piso                  -> nega (ficha de `gros agent liberar "sudo ..."` libera 1×)
+  negado                -> nega
+GROS_SUDO_PORTAO_SECO=1 (teste): imprime a decisão em vez de executar.
+"""
+import os
+import shlex
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+PRODUCAO = os.path.realpath(__file__).startswith("/usr/lib/gros/")
+
+
+def ajuste(nome, padrao):
+    """Ajuste de teste; rodando do pacote (como root!) vale sempre o padrão (ADR 0012, "Junção")."""
+    return padrao if PRODUCAO else (os.environ.get(nome) or padrao)
+
+
+ETC = ajuste("GROS_ETC", "/etc/gros")
+ESTADO = ajuste("GROS_ESTADO", "/run/gros")
+SNAPSHOT_CMD = ajuste("GROS_SNAPSHOT_CMD", "snapper -c root create --print-number --cleanup-algorithm number "
+                                           "--userdata origem=gros-agent --description")
+SECO = ajuste("GROS_SUDO_PORTAO_SECO", "") == "1"
+OPCOES_SIMPLES = {"-n", "--non-interactive", "-E", "--preserve-env", "-H", "--set-home", "-k", "--reset-timestamp"}
+
+
+def registrar(decisao, comando, classe, motivo):
+    try:
+        import registro
+        registro.journal(f"sudo-portao: {decisao}: {comando} ({classe}: {motivo})", 4 if decisao == "negado" else 6,
+                         evento="sudo-portao", classe=classe, uid_origem=os.environ.get("SUDO_UID"))
+        if decisao != "negado" and classe in ("sistema", "sensivel", "piso"):
+            registro.anotar({"tipo": "mudanca", "origem": "sudo-portao", "ferramenta": "sudo", "alvo": comando,
+                             "classe": classe, "motivo": motivo, "uid_origem": os.environ.get("SUDO_UID"),
+                             "resumo": registro.redigir(f"sudo (intermediário) {comando}", 200)})
+        elif decisao == "negado" and classe == "piso":
+            registro.anotar({"tipo": "pendencia", "origem": "sudo-portao", "alvo": comando, "classe": classe,
+                             "motivo": motivo, "resumo": registro.redigir(f"negado pelo piso (sudo): {comando}", 200)})
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def negar(comando, classe, motivo):
+    registrar("negado", comando, classe, motivo)
+    print(f"GROS (sudo): negado — {motivo}", file=sys.stderr)
+    if SECO:
+        print(f"NEGA {classe} {motivo}")
+        sys.exit(0)
+    sys.exit(126)
+
+
+def nivel():
+    try:
+        with open(os.path.join(ETC, "agent.level")) as f:
+            n = int(f.read().strip())
+        return n if 0 <= n <= 3 else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def ler_script(caminho):
+    try:
+        if not os.path.isfile(caminho) or os.path.getsize(caminho) > 256 * 1024:
+            return None
+        with open(caminho, encoding="utf-8", errors="strict") as f:
+            return f.read()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def snapshot(comando):
+    marca = os.path.join(ESTADO, "sudo-portao-ultimo-snapshot")
+    try:
+        if 0 <= time.time() - os.path.getmtime(marca) < 20:     # marca no futuro não vale
+            return True
+    except OSError:
+        pass
+    try:
+        r = subprocess.run(shlex.split(SNAPSHOT_CMD) + [f"antes: sudo {comando}"[:120]], capture_output=True, timeout=30)
+        if r.returncode != 0:
+            return False
+        os.makedirs(ESTADO, exist_ok=True)
+        with open(marca, "w") as f:
+            f.write(str(time.time()))
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def separar(argv):
+    """Opções do sudo | comando. Só o necessário; o resto é negado (na dúvida, nega)."""
+    if "--" in argv:
+        i = argv.index("--")
+        opcoes, cmd = argv[:i], argv[i + 1:]
+    else:
+        opcoes, cmd = [], list(argv)
+        while cmd and cmd[0].startswith("-"):
+            opcoes.append(cmd.pop(0))
+            if opcoes[-1] in ("-u", "--user") and cmd:
+                opcoes.append(cmd.pop(0))
+    i = 0
+    while i < len(opcoes):
+        o = opcoes[i]
+        if o in OPCOES_SIMPLES:
+            i += 1
+            continue
+        if o in ("-u", "--user") and i + 1 < len(opcoes) and opcoes[i + 1] in ("root", "0", "#0"):
+            i += 2
+            continue
+        return None, f"opção do sudo que o intermediário não aceita: {o}"
+    return cmd, None
+
+
+def main(argv):
+    if os.geteuid() != 0 and not SECO:
+        print("sudo-portao: rode via sudo", file=sys.stderr)
+        return 1
+    cmd, erro = separar(argv)
+    texto = shlex.join(cmd or [])
+    if erro:
+        negar(texto, "piso", erro)
+    if not cmd:
+        negar(texto, "piso", "sem comando")
+    if os.path.exists(os.path.join(ETC, "agent.disabled")):
+        negar(texto, "negado", "agente em parada de emergência")
+    n = nivel()
+    if n < 2:
+        negar(texto, "piso", f"nível {n}: sudo do agente sem senha só nos níveis 2 e 3")
+    from classificar import Ctx, classificar
+    import ficha
+    home = os.path.expanduser("~" + os.environ["SUDO_USER"]) if os.environ.get("SUDO_USER") else os.path.expanduser("~")
+    comando = "sudo " + texto
+    classe, motivo = classificar("Bash", comando, Ctx(home=home, cwd=os.getcwd(), ler=ler_script))
+    if classe == "piso" and ficha.consumir("Bash", comando):
+        classe, motivo = "sistema", motivo + " — liberado 1× por ficha"
+    if classe in ("negado", "piso"):
+        negar(texto, classe, f"{motivo}" + (". Liberar 1×: gros agent liberar \"sudo " + texto + "\"" if classe == "piso" else ""))
+    if classe == "sensivel" and n < 3:
+        negar(texto, classe, f"{motivo} (nível {n}: rode você mesmo, com a sua senha)")
+    eh_snapshot = os.path.basename(cmd[0]) == "snapper" and "create" in cmd
+    if classe in ("sistema", "sensivel") and not eh_snapshot and not snapshot(texto):
+        negar(texto, classe, f"não consegui criar snapshot antes de: {motivo}")
+    registrar("executado", texto, classe, motivo)
+    if SECO:
+        print(f"EXECUTA {classe} {motivo}")
+        return 0
+    try:
+        os.execvp(cmd[0], cmd)
+    except OSError as e:
+        print(f"sudo-portao: {cmd[0]}: {e.strerror}", file=sys.stderr)
+        return 127
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001 — erro nega
+        print(f"GROS (sudo): negado — erro interno ({type(e).__name__})", file=sys.stderr)
+        sys.exit(126)

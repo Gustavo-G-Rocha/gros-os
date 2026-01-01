@@ -1,0 +1,4 @@
+# Railway CLI: binário oficial do fornecedor (Rust, estático com musl), reempacotado sem recompilar (ADR 0016).
+
+# Layout do GROS para binário de fornecedor: /opt/gros-extras/<pacote> (como o ROS em /opt/ros).
+railway: dir-or-file-in-opt

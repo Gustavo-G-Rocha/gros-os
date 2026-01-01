@@ -1,0 +1,16 @@
+# GROS (plano 5.10; ADR 0012): rotina de USUÁRIO — o gros bench mede a sessão do usuário.
+[Unit]
+Description=GROS — tendência do gros bench (rotina)
+ConditionUser=!@system
+ConditionPathExists=!/etc/gros/agent.disabled
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+Environment=GROS_ROTINA=tendencia-bench
+ExecCondition=/usr/lib/gros/rotinas/condicoes tendencia-bench
+ExecStart=/usr/lib/gros/rotinas/tendencia-bench
+ExecStartPost=-/usr/lib/gros/rotinas/mensageiro
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=90min

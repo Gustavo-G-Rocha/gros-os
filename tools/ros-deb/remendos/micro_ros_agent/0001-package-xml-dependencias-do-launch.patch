@@ -1,0 +1,20 @@
+Description: package.xml declara o que o launch file usa (launch, launch_ros)
+ O micro_ros_agent_launch.py importa launch e launch_ros, mas o package.xml não declara nenhum dos dois:
+ num sistema sem o ROS desktop, o "ros2 launch micro_ros_agent micro_ros_agent_launch.py" só funciona se
+ outro pacote os trouxer. Mesmo defeito do LDROBOT (remendo 0005 de lá); a receita reprova sem isto.
+Author: GROS (tools/ros-deb, ADR 0017)
+Forwarded: no
+---
+diff --git a/package.xml b/package.xml
+--- a/package.xml
++++ b/package.xml
+@@ -20,6 +20,9 @@
+   <depend>micro_ros_msgs</depend>
+   <depend>microxrcedds_agent</depend>
+ 
++  <exec_depend>launch</exec_depend>
++  <exec_depend>launch_ros</exec_depend>
++
+   <test_depend>rosidl_typesupport_fastrtps_cpp</test_depend>
+   <test_depend>ament_cmake_gtest</test_depend>
+   <test_depend>builtin_interfaces</test_depend>
