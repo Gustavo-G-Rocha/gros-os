@@ -1,0 +1,17 @@
+#!/bin/sh
+# /usr/lib/gros/agent/bin/sudo — o "sudo" das sessões do Claude no perfil Operador (o ponto-da-sessao põe esta pasta na
+# frente do PATH delas; fora delas ninguém o usa). Não dá poder nenhum: só escolhe por onde o sudo pede a senha.
+#   intermediário ligado, níveis 2 e 3  -> sudo -n sudo-portao: o root reclassifica o comando antes de rodar (ADR 0012)
+#   há terminal                         -> o sudo de sempre
+#   sem terminal                        -> sudo -A: a senha é pedida numa janela que mostra o comando (pedir-senha). O sudo-rs
+#                                          do 26.04 não usa o SUDO_ASKPASS sozinho: sem o -A ele desiste
+if [ -e /etc/gros/sudo-intermediario ]; then
+    case "$(cat /etc/gros/agent.level 2>/dev/null)" in
+        2|3) exec /usr/bin/sudo -n /usr/lib/gros/agent/sudo-portao "$@" ;;
+    esac
+fi
+case "$#:${1:-}" in 0:|1:-*) exec /usr/bin/sudo "$@" ;; esac          # sudo -k, -V, --help: não rodam nada
+if (: < /dev/tty) 2>/dev/null; then exec /usr/bin/sudo "$@"; fi
+SUDO_ASKPASS=/usr/lib/gros/agent/pedir-senha
+export SUDO_ASKPASS
+exec /usr/bin/sudo -A "$@"

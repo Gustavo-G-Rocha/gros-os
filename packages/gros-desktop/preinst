@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+# O PackageKit traz um gancho que o acorda no fim de todo apt, para avisar o Discover (plano 7.1; ADR 0040). Ele sai do
+# caminho aqui, antes de o apt terminar esta instalação; no lugar vale o /etc/apt/apt.conf.d/21gros-packagekit.
+# O nome termina em .disabled porque é uma das terminações que o apt pula calado.
+GANCHO=/etc/apt/apt.conf.d/20packagekit
+
+case "$1" in
+    install|upgrade)
+        dpkg-divert --package gros-desktop --add --rename --divert "$GANCHO.disabled" "$GANCHO" >/dev/null
+        ;;
+esac
+
+exit 0

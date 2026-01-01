@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Informações do bag (ROS 2)
+Comment=Mostra tópicos, tipos, mensagens e duração da gravação no terminal do ROS
+Exec=/usr/lib/gros/mime/acao bag-info %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=dialog-information
+Terminal=false
+NoDisplay=true
+Categories=Science;Robotics;
+MimeType=application/x-ros-bag;application/x-rosbag2-sqlite3;application/x-mcap;

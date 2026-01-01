@@ -1,0 +1,68 @@
+#!/usr/bin/python3 -I
+"""Hook Stop do GROS — `resumo` (plano 5.6, ADR 0012).
+
+Entrada (docs oficiais): session_id, cwd, permission_mode, hook_event_name="Stop", stop_hook_active,
+last_assistant_message, background_tasks, session_crons.
+Saída: nada, ou {"systemMessage": "..."} (aviso curto no terminal). NUNCA devolve decision=block:
+este hook só informa, não segura o Claude trabalhando.
+
+Quando a resposta que acabou mudou alguma coisa (registros novos desta sessão em mudancas.jsonl),
+manda uma notificação curta do desktop: o que foi feito e como desfazer. Sem mudança, fica quieto
+(exceto em rotina, que sempre avisa que terminou).
+"""
+import os
+import sys
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()                      # antes de qualquer programa: nada de ~/.local/bin (ADR 0012, "Junção")
+import pontos  # noqa: E402
+import registro  # noqa: E402
+
+
+def main():
+    dados = ganchos.ler_entrada()
+    sessao = dados.get("session_id") or "?"
+    pontos.anotar_pares(pontos.fechar_tudo(dados.get("session_id")), "resumo")     # o "depois" do que mudou nesta resposta
+    caminho, ja = ganchos.ids_vistos("resumo", sessao)
+    desta = registro.da_sessao(registro.ler(sistema=False), sessao)
+    novas = [r for r in desta if r["id"] not in ja]
+    ganchos.guardar_ids(caminho, ja | {r["id"] for r in desta})
+    rotina = ganchos.em_rotina()
+    mud = [r for r in novas if r.get("tipo") == "mudanca"]
+    pend = [r for r in novas if r.get("tipo") == "pendencia"]
+    if not mud and not pend and not rotina:
+        ganchos.sair()
+
+    linhas = []
+    for r in mud[-3:]:
+        linhas.append(f"• {r.get('resumo') or r.get('alvo') or '?'}" + (" (falhou)" if r.get("resultado") == "falhou" else ""))
+    if len(mud) > 3:
+        linhas.append(f"• … e mais {len(mud) - 3}")
+    if pend:
+        linhas.append(f"{len(pend)} pendência(s) esperando você (gros agent status).")
+    if mud:
+        linhas.append(f"Desfazer: gros changes undo ag-{mud[-1]['id']} · tudo: gros changes list")
+        comeco = pontos.da_sessao(sessao)
+        if "raiz" in comeco and any(r.get("snapshot_antes") for r in mud):
+            linhas.append(f"Voltar o sistema ao começo da sessão: gros snapshot undo {comeco['raiz']}")
+        if "home" in comeco and any(r.get("home_antes") for r in mud):
+            linhas.append(f"No /home: gros snapshot undo {comeco['home']} <arquivo ou pasta>")
+    titulo = (f"Rotina {rotina} terminou" if rotina else "Claude terminou") + (f" — {len(mud)} mudança(s)" if mud else "")
+    corpo = "\n".join(linhas) or "Nada mudou no sistema."
+    ganchos.notificar(titulo, corpo, "normal", "dialog-information")
+    registro.journal(f"{titulo}: {corpo}", 6, evento="Stop", sessao=sessao, rotina=rotina or None)
+    ganchos.sair({"systemMessage": f"GROS: {titulo}. " + " · ".join(x for x in linhas if "gros snapshot undo" in x or x.startswith("Desfazer"))})
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001
+        print(f"resumo: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

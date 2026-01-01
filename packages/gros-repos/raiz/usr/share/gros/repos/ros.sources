@@ -1,0 +1,14 @@
+# GROS — repositório do ROS 2 (Open Robotics). Entregue pelo pacote gros-repos (ADR 0007); não edite
+# aqui. Quando o pacote oficial ros2-apt-source está instalado, ele assume e este fica de fora.
+X-Repolib-Name: ROS 2 (Open Robotics)
+Types: deb
+URIs: http://packages.ros.org/ros2/ubuntu
+Suites: resolute
+Components: main
+Architectures-Remove: i386 armhf
+Signed-By: /usr/share/keyrings/gros-ros.gpg
+X-Gros-Fornecedor: Open Robotics
+X-Gros-Impressao: C1CF6E31E6BADE8868B172B4F42ED6FBAB17C654
+X-Gros-Chave-Url: https://raw.githubusercontent.com/ros/rosdistro/master/ros.key
+X-Gros-Documentacao: https://docs.ros.org/en/kilted/Installation/Ubuntu-Install-Debs.html
+X-Gros-Pacotes: ros-* ros2-*

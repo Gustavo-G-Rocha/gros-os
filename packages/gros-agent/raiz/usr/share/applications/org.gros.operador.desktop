@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Operator (GROS)
+Name[pt_BR]=Claude Operador (GROS)
+Comment=Claude in the GROS Operator profile (administers this machine)
+Comment[pt_BR]=O Claude no perfil Operador do GROS (administra esta máquina)
+Exec=/usr/lib/gros/agent/terminal.py
+Icon=utilities-terminal
+Terminal=false
+Categories=System;
+Keywords=claude;agent;operator;gros;
+Keywords[pt_BR]=claude;agente;operador;gros;
+X-KDE-Shortcuts=Meta+C

@@ -1,0 +1,131 @@
+#!/usr/bin/python3 -I
+"""/usr/lib/gros/agent/pedir-senha — a janela da senha do sudo numa sessão do Claude (SUDO_ASKPASS; plano 5.4).
+
+O Bash do Claude não tem terminal, e o sudo não teria onde pedir a senha. Quem abre isto é o próprio sudo (`sudo -A`, que o
+atalho agent/bin/sudo põe), e a janela mostra o comando que ELE vai rodar, lido do processo dele: não o que o Claude disse.
+O kdialog escreve a senha direto no cano do sudo: ela não passa por este programa, pelo Claude nem pelo registro.
+Sem janela possível (rotina, celular, sem tela), com o agente parado ou se quem chamou não é o sudo, sai com 1 e não pede nada.
+"""
+import html
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()
+PROC = ganchos.ajuste("GROS_PROC", "/proc")
+KDIALOG = ganchos.ajuste("GROS_KDIALOG", "")
+PRAZO_S = 100                 # o Bash do Claude espera 120 s por padrão, e o comando ainda tem de rodar
+MAX_TEXTO = 1200
+# o que o gros-mcp põe na frente de todo comando: some da janela só se for exatamente isto
+RE_ENVELOPE = re.compile(r"/usr/bin/env( (LC_ALL=C\.UTF-8|GROS_MCP_PROGRAMA=1|DEBIAN_FRONTEND=\w+))*"
+                         r"( /usr/bin/timeout --signal=TERM --kill-after=\d+ \d+)? ")
+
+
+def desistir(motivo):
+    print(f"GROS: não pedi a senha: {motivo}.", file=sys.stderr)
+    sys.exit(1)
+
+
+def vez(resultado=None):
+    """O sudo chama isto até três vezes seguidas, e não distingue "senha errada" de "o dono cancelou". Sem argumento devolve
+    como foi a vez anterior deste mesmo sudo ("", "digitou" ou "desistiu"); com argumento, guarda a de agora."""
+    caminho = os.path.join(ganchos.ESTADO, "pedir-senha.json")
+    try:
+        with open(os.path.join(PROC, str(os.getppid()), "stat"), encoding="utf-8", errors="replace") as f:
+            nasceu = f.read().rpartition(")")[2].split()[19]
+    except (OSError, IndexError):
+        nasceu = "?"
+    sudo = f"{os.getppid()}:{nasceu}"
+    try:
+        if resultado is None:
+            with open(caminho, encoding="utf-8") as f:
+                d = json.load(f)
+            return d["foi"] if d["sudo"] == sudo and d["foi"] in ("digitou", "desistiu") else ""
+        os.makedirs(ganchos.ESTADO, mode=0o700, exist_ok=True)
+        with open(caminho, "w", encoding="utf-8") as f:
+            json.dump({"sudo": sudo, "foi": resultado}, f)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return ""
+
+
+def do_sudo():
+    """Os argumentos do sudo que me chamou, ou None: um programa qualquer não abre esta janela com o texto que quiser."""
+    pai = os.path.join(PROC, str(os.getppid()))
+    try:
+        with open(os.path.join(pai, "status"), encoding="utf-8", errors="replace") as f:
+            campos = dict(l.split(":", 1) for l in f if ":" in l)
+        with open(os.path.join(pai, "cmdline"), "rb") as f:
+            args = f.read().decode("utf-8", "replace").split("\0")[:-1]
+    except OSError:
+        return None
+    uid = campos.get("Uid", "").split()
+    if campos.get("Name", "").strip() not in ("sudo", "sudo-rs", "sudo.ws") or uid[1:2] != ["0"]:
+        return None                                       # efetivo 0: só o sudo de verdade (setuid) consegue
+    return args
+
+
+def comando_legivel(args):
+    resto = args[1:]
+    while resto and resto[0] in ("-A", "--askpass", "--"):
+        resto = resto[1:]
+    return RE_ENVELOPE.sub("", shlex.join(resto), count=1) if resto else "(só confirmar a senha)"
+
+
+def main():
+    if os.geteuid() == 0:
+        desistir("isto roda como você, chamado pelo sudo")
+    args = do_sudo()
+    if args is None:
+        desistir("quem chamou não foi o sudo")
+    if ganchos.parado() or ganchos.nivel() == 0:
+        desistir("o agente está desligado")
+    porque = ganchos.porque_sem_tela()
+    if porque:
+        desistir(porque)
+    if not KDIALOG and not ganchos.programa_do_sistema("/usr/bin/kdialog"):
+        desistir("o kdialog não está instalado")
+    anterior = vez()
+    if anterior == "desistiu":
+        desistir("o dono já fechou esta janela")
+    comando = comando_legivel(args)
+    try:
+        classe, motivo = ganchos.classificar_chamada("Bash", {"command": "sudo " + comando}, os.getcwd())
+    except Exception:  # noqa: BLE001
+        classe, motivo = "piso", "não consegui classificar este comando"
+    if classe == "negado":
+        desistir(f"bloqueado sempre: {motivo}")
+    if len(comando) > MAX_TEXTO:
+        comando = comando[:MAX_TEXTO] + f"\n[… faltam {len(comando) - MAX_TEXTO} caracteres: na dúvida, cancele]"
+    alerta = "<p><b>Atenção:</b> isto é irreversível ou mexe em algo sensível.</p>" if classe == "piso" else ""
+    errou = "<p><b>A senha não conferiu.</b> Tente de novo.</p>" if anterior else ""
+    porque = "" if motivo in comando else f"<p>{html.escape(motivo)}.</p>"
+    texto = (f"<html>{errou}<p>O Claude pediu para rodar isto como administrador:</p>"
+             f"<pre style='white-space: pre-wrap'>{html.escape(comando)}</pre>{porque}{alerta}"
+             "<p>A senha vai só para o sudo: o Claude não a vê. Se não era para rodar, cancele.</p></html>")
+    ambiente = ganchos.ambiente_da_tela()
+    if ambiente.get("LC_ALL") == "C.UTF-8":        # o gros-mcp fala inglês com os programas; a janela é do dono
+        del ambiente["LC_ALL"]
+    try:
+        r = subprocess.run([*(shlex.split(KDIALOG) or ["/usr/bin/kdialog"]), "--title", "GROS — senha de administrador", "--password",
+                            texto], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=PRAZO_S,
+                           env=ambiente)
+    except subprocess.TimeoutExpired:
+        vez("desistiu")
+        desistir(f"ninguém respondeu em {PRAZO_S} s")
+    except OSError as e:
+        desistir(f"a janela não abriu ({e.strerror or e})")
+    vez("digitou" if r.returncode == 0 else "desistiu")
+    if r.returncode != 0:
+        desistir("o dono cancelou")
+
+
+if __name__ == "__main__":
+    main()

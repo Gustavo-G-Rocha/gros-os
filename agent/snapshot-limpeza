@@ -1,0 +1,90 @@
+#!/usr/bin/python3 -I
+"""/usr/lib/gros/agent/snapshot-limpeza — apaga os pontos velhos que o próprio agente criou (plano 3.6).
+
+Roda como root logo depois da limpeza do snapper (snapper-cleanup.service.d/10-gros-agent.conf), de hora em hora. Só mexe
+no que o snapshot-criar marcou (origem=gros-agent com tipo=…): nunca num par do apt, da linha do tempo ou do dono.
+Ficam os mais novos de cada tipo; com o disco quase cheio (o FREE_LIMIT do snapper), menos. O que fez 14 dias sai de
+qualquer jeito: um arquivo grande apagado do /home só devolve o espaço quando o último ponto que o tem se vai.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+
+os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+TESTE = not os.path.realpath(__file__).startswith("/usr/") and os.geteuid() != 0
+
+
+def ajuste(nome, padrao):
+    return os.environ.get(nome) or padrao if TESTE else padrao
+
+
+SNAPPER = ajuste("GROS_SNAPPER_CMD", "/usr/bin/snapper" if os.path.exists("/run/dbus/system_bus_socket") else
+                 "/usr/bin/snapper --no-dbus").split()
+RAIZ = ajuste("GROS_PONTOS_RAIZ", "/")
+SUBVOLUMES = {"root": RAIZ, "home": os.path.join(RAIZ, "home")}
+FICAM = {"par": 10, "solto": 3, "sessao": 3, "unico": 3}
+COM_POUCO = {"par": 2, "solto": 1, "sessao": 1, "unico": 1}
+LIVRE_MINIMO = 0.2
+IDADE_MINIMA_S, IDADE_MAXIMA_S = 1800, 14 * 86400
+
+
+def pontos(pasta):
+    """{número: {tipo, pre, ts, dados}} de todos os snapshots da pasta."""
+    achados = {}
+    for d in os.listdir(pasta) if os.path.isdir(pasta) else []:
+        try:
+            r = ET.parse(os.path.join(pasta, d, "info.xml")).getroot()
+            quando = datetime.strptime(r.findtext("date"), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+            achados[int(d)] = {"pre": int(r.findtext("pre_num") or 0), "ts": quando,
+                               "dados": {u.findtext("key"): u.findtext("value") for u in r.findall("userdata")}}
+        except (OSError, ET.ParseError, ValueError, TypeError):
+            continue
+    return achados
+
+
+def a_apagar(todos, agora, apertado):
+    meus = {n: p for n, p in todos.items() if p["dados"].get("origem") == "gros-agent" and p["dados"].get("tipo")}
+    depois = {p["pre"]: n for n, p in meus.items() if p["pre"]}
+    grupos = {"par": [], "solto": [], "sessao": [], "unico": []}
+    for n, p in sorted(meus.items(), reverse=True):
+        tipo = p["dados"]["tipo"]
+        if tipo == "pre":
+            grupos["par" if n in depois else "solto"].append([n, depois[n]] if n in depois else [n])
+        elif tipo in grupos:
+            grupos[tipo].append([n])
+        elif p["pre"] not in meus:                   # um "depois" cujo "antes" já foi
+            grupos["unico"].append([n])
+    ficam, saem = COM_POUCO if apertado else FICAM, []
+    for nome, lista in grupos.items():
+        for i, ns in enumerate(lista):
+            idade = agora - max(meus[n]["ts"] for n in ns)
+            if idade > IDADE_MAXIMA_S or i >= ficam[nome] and idade > IDADE_MINIMA_S:
+                saem += ns
+    return sorted(saem)
+
+
+def main():
+    if os.geteuid() != 0 and not TESTE:
+        print("snapshot-limpeza: só o root", file=sys.stderr)
+        return 1
+    codigo = 0
+    for config, base in SUBVOLUMES.items():
+        pasta = os.path.join(base, ".snapshots")
+        if not os.path.isdir(pasta):
+            continue
+        uso = shutil.disk_usage(base)
+        saem = a_apagar(pontos(pasta), time.time(), uso.free < LIVRE_MINIMO * uso.total)
+        if saem:
+            r = subprocess.run(SNAPPER + ["-c", config, "delete", *map(str, saem)], stdin=subprocess.DEVNULL)
+            print(f"{config}: {len(saem)} ponto(s) do agente apagado(s): {' '.join(map(str, saem))}" if r.returncode == 0 else
+                  f"{config}: o snapper recusou apagar", flush=True)
+            codigo = codigo or r.returncode
+    return codigo
+
+
+if __name__ == "__main__":
+    sys.exit(main())

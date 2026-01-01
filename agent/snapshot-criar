@@ -1,0 +1,166 @@
+#!/usr/bin/python3 -I
+"""/usr/lib/gros/agent/snapshot-criar — lado do root dos pontos de restauração do agente (planos 3.6 e 5.4).
+
+  snapshot-criar pre|unico|sessao raiz|home DESCRIÇÃO
+  snapshot-criar post raiz|home NÚMERO DESCRIÇÃO        o "depois" do ponto NÚMERO, que tem de ser um `pre` do agente deste usuário
+
+Só cria: não apaga, não lista, não aceita outra opção. Por isso a ação org.gros.agente.ponto do polkit deixa a sessão ativa
+rodar sem senha, em qualquer nível. Imprime o número do snapshot. Quem chama é o `gros snapshot create --auto`.
+Saída: 0 criou (ou reaproveitou) · 1 não conseguiu · 2 pedido inválido · 3 pontos demais em pouco tempo.
+
+O que ele acabou de criar fica em /run/gros/pontos-<uid>.json, que só o root escreve: {"raiz": {"ultimo": {numero, tipo, ts},
+"pre": {numero, ts}}, "home": …, "ritmo": [ts…]}. "pre" é o "antes" que ainda pode ser dividido por uma rajada.
+Quem apaga os velhos é o snapshot-limpeza. Somente biblioteca padrão.
+"""
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+sys.dont_write_bytecode = True      # como root, um __pycache__ em /usr/lib/gros sobraria na remoção do pacote
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+TESTE = not os.path.realpath(__file__).startswith("/usr/") and os.geteuid() != 0
+
+
+def ajuste(nome, padrao):
+    """Ajuste de teste: nunca como root nem rodando do pacote."""
+    return os.environ.get(nome) or padrao if TESTE else padrao
+
+
+RUN = ajuste("GROS_PONTOS_RUN", "/run/gros")
+SNAPPER = ajuste("GROS_SNAPPER_CMD", "/usr/bin/snapper").split()
+CONFIGS = ajuste("GROS_SNAPPER_CONFIGS", "/etc/snapper/configs")
+RAIZ = ajuste("GROS_PONTOS_RAIZ", "/")
+BARRAMENTO = "/run/dbus/system_bus_socket"
+# subvolume: (configuração do snapper, pasta dos snapshots, limpeza). Na raiz os do agente têm limpeza própria, senão
+# ocupariam os 20 lugares da limpeza "number", que são dos pares do apt
+SUBVOLUMES = {"raiz": ("root", os.path.join(RAIZ, ".snapshots"), "gros-agent"),
+              "home": ("home", os.path.join(RAIZ, "home/.snapshots"), "number")}
+SOZINHOS = ("pre", "unico", "sessao")
+RAJADA_S = 20                    # igual ao pontos.py
+RITMO, RITMO_S = 120, 600        # uma sessão cheia dá uns 30 pares em 10 min; acima disto é laço
+
+
+class Recusa(Exception):
+    def __init__(self, codigo, motivo):
+        super().__init__(motivo)
+        self.codigo = codigo
+
+
+def quem():
+    for v in ("PKEXEC_UID", "SUDO_UID"):
+        if os.environ.get(v, "").isdigit():
+            return int(os.environ[v])
+    return os.getuid()
+
+
+def ler_pedido(argv):
+    """(tipo, onde, antes, descrição). Forma fechada: nada que pareça opção chega ao snapper."""
+    tipo, onde = (argv + ["", ""])[:2]
+    if onde not in SUBVOLUMES or not (tipo in SOZINHOS and len(argv) == 3 or tipo == "post" and len(argv) == 4):
+        raise Recusa(2, "uso: snapshot-criar pre|unico|sessao raiz|home DESCRIÇÃO   ou   post raiz|home NÚMERO DESCRIÇÃO")
+    antes = None
+    if tipo == "post":
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", argv[2]):
+            raise Recusa(2, "o número do ponto de antes é inválido")
+        antes = int(argv[2])
+    import registro
+    texto = "".join(c if c.isprintable() else " " for c in argv[-1].encode("utf-8", "replace").decode("utf-8"))
+    return tipo, onde, antes, registro.redigir(" ".join(texto.split()), 120) or "agente"
+
+
+def info(pasta, n):
+    """Campos do info.xml de um snapshot, ou None."""
+    try:
+        r = ET.parse(os.path.join(pasta, str(n), "info.xml")).getroot()
+    except (OSError, ET.ParseError):
+        return None
+    return {"tipo": r.findtext("type"), "pre": r.findtext("pre_num"),
+            "dados": {u.findtext("key"): u.findtext("value") for u in r.findall("userdata")}}
+
+
+def conferir_antes(pasta, n, uid):
+    """O "depois" só entra num ponto do próprio agente: fechar o par do apt no meio dele estragaria a volta do apt."""
+    i = info(pasta, n)
+    if not i or i["tipo"] != "pre" or i["dados"].get("origem") != "gros-agent" or i["dados"].get("uid") != str(uid):
+        raise Recusa(2, f"o snapshot {n} não é um ponto de antes do agente deste usuário")
+    if any((info(pasta, d) or {}).get("pre") == str(n) for d in os.listdir(pasta) if d.isdigit() and int(d) > n):
+        raise Recusa(1, f"o snapshot {n} já tem o depois")
+
+
+def snapper(args):
+    cmds = [SNAPPER + args] if os.path.exists(BARRAMENTO) or TESTE else []
+    r = None
+    for cmd in cmds + [SNAPPER + ["--no-dbus"] + args]:          # sem barramento (chroot, resgate) o snapper vai direto
+        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=60, stdin=subprocess.DEVNULL)
+        numeros = r.stdout.split()
+        if r.returncode == 0 and numeros and numeros[-1].isdigit():
+            return int(numeros[-1])
+    raise Recusa(1, "o snapper recusou: " + ((r.stderr or r.stdout).strip().splitlines() or [f"código {r.returncode}"])[-1][:200])
+
+
+def ler_marca(caminho):
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            m = json.load(f)
+        return m if isinstance(m, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def criar(tipo, onde, antes, descricao, uid):
+    config, pasta, limpeza = SUBVOLUMES[onde]
+    if not os.path.exists(os.path.join(CONFIGS, config)):
+        raise Recusa(1, f"o snapper não tem a configuração {config}")
+    caminho = os.path.join(RUN, f"pontos-{uid}.json")
+    marca, agora = ler_marca(caminho), time.time()
+    daqui = marca.setdefault(onde, {})
+    aberto = daqui.get("pre") or {}
+    if tipo == "pre" and 0 <= agora - aberto.get("ts", 0) < RAJADA_S and info(pasta, aberto["numero"]):
+        return aberto["numero"]
+    marca["ritmo"] = [t for t in marca.get("ritmo", []) if 0 <= agora - t < RITMO_S]
+    if len(marca["ritmo"]) >= RITMO:
+        raise Recusa(3, f"mais de {RITMO} pontos em {RITMO_S // 60} minutos: espere, e confira se algo não está em laço")
+    if tipo == "post":
+        conferir_antes(pasta, antes, uid)
+    numero = snapper(["-c", config, "create", "--print-number", "--type", tipo if tipo in ("pre", "post") else "single",
+                      *(["--pre-number", str(antes)] if antes else []), "--cleanup-algorithm", limpeza,
+                      "--userdata", f"origem=gros-agent,uid={uid},tipo={tipo}", "--description", descricao])
+    marca["ritmo"].append(agora)
+    daqui["ultimo"] = {"numero": numero, "tipo": tipo, "ts": agora}
+    if tipo == "pre":
+        daqui["pre"] = {"numero": numero, "ts": agora}
+    elif aberto.get("numero") == antes:
+        daqui.pop("pre", None)                       # fechado: a próxima ação começa outro
+    with open(caminho + ".novo", "w", encoding="utf-8") as f:
+        json.dump(marca, f)
+        os.fchmod(f.fileno(), 0o644)
+    os.replace(caminho + ".novo", caminho)
+    return numero
+
+
+def main(argv):
+    if os.geteuid() != 0 and not TESTE:
+        raise Recusa(1, "só o root cria (use: gros snapshot create --auto)")
+    os.umask(0o022)
+    pedido = ler_pedido(argv)
+    os.makedirs(RUN, mode=0o755, exist_ok=True)
+    with open(os.path.join(RUN, "pontos.trava"), "w") as trava:      # dois pedidos juntos: o segundo reaproveita o primeiro
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        print(criar(*pedido, quem()))
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except Recusa as e:
+        print(f"snapshot-criar: {e}", file=sys.stderr)
+        sys.exit(e.codigo)
+    except Exception as e:  # noqa: BLE001
+        print(f"snapshot-criar: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

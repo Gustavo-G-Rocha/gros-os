@@ -1,0 +1,72 @@
+#!/usr/bin/python3 -I
+"""Hook SessionStart do GROS — `ponto-da-sessao` (plano 5.4): um ponto de restauração do começo da sessão.
+
+Entrada (docs oficiais): session_id, cwd, hook_event_name="SessionStart", source = startup | resume | clear | compact | fork.
+Saída: nada. Ao abrir ou retomar, um processo à parte tira o ponto (a abertura não espera): o Operador, da raiz e do /home;
+o Dev, só do /home, que é onde ele mexe. Um ponto com menos de 10 minutos serve, desde que nada do agente tenha mudado
+depois dele. Quem conta os números ao dono é o hook `resumo`.
+No Operador, põe na frente do PATH dos comandos o atalho do sudo, que sabe pedir a senha numa janela (agent/bin/sudo).
+"""
+import json
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()                      # antes de qualquer programa: nada de ~/.local/bin (ADR 0012, "Junção")
+import perfil  # noqa: E402
+import pontos  # noqa: E402
+
+SERVE_S = 600
+
+
+def apontar_sudo():
+    arquivo = os.environ.get("CLAUDE_ENV_FILE")
+    if arquivo and perfil.da_sessao() == "operador":
+        atalho = os.path.join(os.path.dirname(os.path.realpath(pontos.__file__)), "bin")
+        with open(arquivo, "a", encoding="utf-8") as f:
+            f.write(f'export PATH="{atalho}:$PATH"\n')
+
+
+def tirar(sessao, lugares):
+    """No processo à parte."""
+    feitos = {}
+    for onde in lugares:
+        m = pontos.marca(onde)
+        serve = m and m["idade"] < SERVE_S and m["tipo"] != "pre"     # depois de um "antes" o agente mudou algo
+        n = m["numero"] if serve else pontos.criar("sessao", onde, "começo da sessão do Claude", prazo=60)[0]
+        if n is not None:
+            feitos[onde] = n
+    arquivo = pontos.arquivo_da_sessao(sessao)
+    os.makedirs(os.path.dirname(arquivo), mode=0o700, exist_ok=True)
+    with open(arquivo, "w", encoding="utf-8") as f:
+        json.dump(feitos, f)
+
+
+def main():
+    if sys.argv[1:2] == ["--tirar"]:
+        tirar(sys.argv[2], sys.argv[3:])
+        return
+    dados = ganchos.ler_entrada()
+    apontar_sudo()
+    if dados.get("source") not in ("startup", "resume") or ganchos.em_rotina() or ganchos.parado() or ganchos.nivel() == 0:
+        ganchos.sair()
+    lugares = [o for o in (pontos.ONDE if perfil.da_sessao() == "operador" else ("home",)) if pontos.tem_config(o)]
+    if lugares:
+        subprocess.Popen([os.path.realpath(__file__), "--tirar", str(dados.get("session_id") or "?"), *lugares], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ganchos.sair()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001
+        print(f"ponto-da-sessao: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,201 @@
+#!/usr/bin/python3 -I
+"""Hook PreToolUse do Claude Code — portão de risco do GROS (plano 5.6, ADRs 0003 e 0038).
+
+Roda em TODA ferramenta: lê o JSON do hook na entrada padrão e responde allow / ask / deny, ou nada (segue o modo de
+permissão da sessão). Não usa IA. Qualquer erro aqui dentro NEGA (e o hook é registrado com onFailure=block).
+Toda negação deixa uma linha no journal (journalctl -t gros-agent).
+
+Variáveis para teste (só valem rodando FORA do pacote; de /usr/lib/gros ficam sempre os padrões):
+  GROS_ETC           /etc/gros
+  GROS_FICHAS        /run/gros/fichas
+  as do ganchos.py e do pontos.py (GROS_ESTADO, GROS_SNAPSHOT_CMD, GROS_PONTOS_RUN…)
+
+O ambiente é o da sessão do usuário, que o agente consegue preparar: por isso `python3 -I` (sem
+site-packages do usuário) e PATH fixo antes de rodar git ou gros (achado 14 da junção; ADR 0012, "Junção").
+O snapshot (pontos.py) roda com ambiente limpo (só PATH fixo, HOME e LANG): nenhuma variável da sessão chega ao gros.
+"""
+import json
+import os
+import sys
+
+AGENTE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, AGENTE)                                # o vizinho ganha
+os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"     # nada de ~/.local/bin: git e gros são os do sistema
+
+PRODUCAO = os.path.realpath(__file__).startswith("/usr/lib/gros/")
+
+
+def ajuste(nome, padrao):
+    """Ajuste de teste por variável de ambiente; em produção vale sempre o padrão."""
+    return padrao if PRODUCAO else (os.environ.get(nome) or padrao)
+
+
+ETC = ajuste("GROS_ETC", "/etc/gros")
+
+# só nestas, e nas mcp__gros__*, o portão APROVA sozinho. Nas outras ele nega, pergunta ou se cala: um allow para
+# WebFetch ou para um MCP de terceiro pularia a pergunta que o Claude Code faz nos níveis 1 e 2
+APROVA = {"Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "Read", "Grep", "Glob"}
+SO_LEEM = {"Read", "Grep", "Glob"}
+# as que não perguntam em modo nenhum (organizam a própria sessão): fora da pergunta da sessão que ficou para trás
+DA_SESSAO = {"TodoWrite", "TodoRead", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TaskOutput", "TaskStop", "BashOutput",
+             "KillShell", "KillBash", "ToolSearch", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "Agent", "Task",
+             "SubagentHandback", "ListMcpResourcesTool"}
+CHAMADA = {}                       # o que o journal diz de uma negação: ferramenta, alvo, classe, sessao
+
+
+def anotar_negacao(motivo):
+    try:
+        import registro
+        registro.journal(f"portão negou {CHAMADA.get('ferramenta') or '?'}: {CHAMADA.get('alvo') or '?'} ({motivo})", 4,
+                         evento="PreToolUse", decisao="deny", **{k: v for k, v in CHAMADA.items() if k != "alvo"})
+    except Exception:
+        pass                       # sem journal, a negação vale do mesmo jeito
+
+
+def responder(decisao, motivo):
+    """decisao: allow | ask | deny"""
+    saida = json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decisao,
+                                               "permissionDecisionReason": "GROS: " + motivo}}, ensure_ascii=False)
+    sys.stdout.buffer.write(saida.encode("utf-8", "replace") + b"\n")
+    sys.stdout.flush()
+    if decisao == "deny":
+        anotar_negacao(motivo)
+    sys.exit(0)
+
+
+def nivel():
+    try:
+        with open(os.path.join(ETC, "agent.level"), encoding="utf-8") as f:
+            n = int(f.read().strip())
+        return n if 0 <= n <= 3 else 0
+    except Exception:
+        return 0                    # sem arquivo ou ilegível: agente desligado (erro nega)
+
+
+def ponto_de_volta(ferramenta, entrada, descricao, dados):
+    """(o que dizer dos pontos criados, por que falta algum). Cada subvolume que a ação mexe ganha o seu; o que nenhum
+    snapshot cobre (pendrive, ext4, bags, bancos) é "sem snapshot", mesmo que a raiz tenha ganhado o dela."""
+    import pontos
+    alcance = pontos.alcance(ferramenta, entrada, os.path.realpath(dados.get("cwd") or os.getcwd()))
+    feitos, porque = pontos.comecar(dados, alcance, descricao) if alcance.onde else ({}, "")
+    if porque:
+        return "", f"não consegui criar snapshot ({porque})"
+    if alcance.fora:
+        mais = f" e mais {len(alcance.fora) - 1}" if len(alcance.fora) > 1 else ""
+        return "", f"nenhum snapshot cobre {alcance.fora[0][:120]}{mais}"
+    return ", ".join(f"{n} {'do /home' if onde == 'home' else 'da raiz'}" for onde, n in feitos.items()), ""
+
+
+def regra_do_perfil(dados, ferramenta, entrada, classe, n):
+    """Ponto de encaixe do perfil Dev (agent/perfil.py, do k21): regra(dados, ferramenta, entrada, classe, nivel)
+    devolve algo vazio (não opina) ou (decisao, motivo), com decisao "deny" ou "ask". Só aperta: um "allow" passaria
+    por cima do piso. Qualquer erro no módulo nega, inclusive um sys.exit() lá dentro, que daqui sairia calado."""
+    if not os.path.isfile(os.path.join(AGENTE, "perfil.py")):
+        return None, ""
+    try:
+        import perfil
+        resposta = perfil.regra(dados, ferramenta, entrada, classe, n)
+        if not resposta:
+            return None, ""
+        decisao, motivo = resposta
+        if decisao not in ("deny", "ask"):
+            raise ValueError(f"decisão {decisao!r}")
+        return decisao, str(motivo)
+    except (Exception, SystemExit) as e:
+        return "deny", f"erro no perfil do Claude ({type(e).__name__}: {e}); por segurança, negado."
+
+
+def negar_piso(ferramenta, entrada, motivo, dados):
+    """O piso negado no nível 3 vira pendência (plano 5.4). A mensagem leva o id dela, nunca o comando: um texto escrito
+    pelo agente, entre aspas, colado no terminal do dono, rodaria o que houvesse num $(…)."""
+    import pendencias
+    pid, porque = pendencias.criar(ferramenta, entrada, motivo, dados)
+    if porque:
+        return f"piso fixo: {motivo}. Isto não se libera por aqui: {porque}."
+    return (f"piso fixo: {motivo}. Se for isso mesmo, o dono libera 1× num terminal com: gros agent liberar {pid} "
+            "(depois, repita a chamada exatamente igual).")
+
+
+def decidir(ferramenta, entrada, classe, motivo, n, dados):
+    """(decisao, motivo); decisao None = o portão se cala e o modo de permissão da sessão resolve."""
+    import ficha
+    import pendencias
+    if classe == "negado":
+        return "deny", f"bloqueado sempre: {motivo}."
+    alvo = ficha.alvo(ferramenta, entrada)
+    liberada = classe == "piso" and ficha.consumir(ferramenta, alvo)
+    if liberada:
+        pendencias.usada(ferramenta, alvo)
+        motivo += " — liberado 1× por ficha (gros agent liberar)"
+    elif classe == "piso":
+        if n >= 3:
+            return "deny", negar_piso(ferramenta, entrada, motivo, dados)
+        return "ask", f"ação irreversível ou sensível: {motivo}."
+    elif classe == "leitura":
+        return "allow", "somente leitura."
+    elif classe not in ("sistema", "sensivel"):
+        return None, ""
+    elif classe == "sensivel" and n < 3:
+        return "ask", f"{motivo}."
+
+    if liberada and ferramenta in SO_LEEM:
+        return "allow", f"{motivo}."
+    if ferramenta.startswith("mcp__") and not ferramenta.startswith("mcp__gros__"):
+        return None, ""             # o que um serviço de fora faz não volta com snapshot
+    criados, falta = ponto_de_volta(ferramenta, entrada, f"antes: {ferramenta} {pendencias.curto(ferramenta, entrada)}", dados)
+    if falta and not (liberada and falta.startswith("nenhum")):      # na ficha o dono já viu qual é o lugar
+        # princípio 3 do plano: sem ponto de restauração, não segue sozinho
+        return "ask", f"{falta} antes de: {motivo}. Seguir sem como desfazer?"
+    if n >= 2 or liberada:          # a ficha é o "sim" do dono, com senha: vale também no nível 1
+        return "allow", f"snapshot criado ({criados}); {motivo}." if criados else f"{falta}; {motivo}."
+    return None, ""                 # nível 1: snapshot feito, mas quem aprova é você
+
+
+def main():
+    parado = os.path.exists(os.path.join(ETC, "agent.disabled"))
+    try:
+        dados = json.load(sys.stdin)
+        ferramenta, entrada = str(dados.get("tool_name") or ""), dados.get("tool_input") or {}
+        if not isinstance(entrada, dict):
+            raise ValueError("tool_input não é um objeto")
+        import pendencias
+        CHAMADA.update(ferramenta=ferramenta, alvo=pendencias.curto(ferramenta, entrada), sessao=dados.get("session_id"))
+    except Exception:
+        if not parado:
+            raise
+    if parado:
+        responder("deny", "agente em parada de emergência (gros agent start para voltar).")
+    n = nivel()
+    if n == 0:
+        responder("deny", "agente desligado (nível 0).")
+
+    import ganchos
+    cwd = os.path.realpath(dados.get("cwd") or os.getcwd())
+    classe, motivo = ganchos.classificar_chamada(ferramenta, entrada, cwd)
+    CHAMADA["classe"] = classe
+
+    do_perfil, porque = regra_do_perfil(dados, ferramenta, entrada, classe, n)
+    if do_perfil == "deny":
+        responder("deny", porque)
+    decisao, texto = decidir(ferramenta, entrada, classe, motivo, n, dados)
+    if decisao == "allow" and ferramenta not in APROVA and not ferramenta.startswith("mcp__gros__"):
+        decisao = None
+    if decisao != "deny" and do_perfil == "ask":
+        decisao, texto = "ask", porque
+    # sessão aberta no nível 3 e o nível baixou depois: o modo dela só muda ao reabrir, e calar aqui seria aprovar
+    if decisao is None and n < 3 and dados.get("permission_mode") == "bypassPermissions" and ferramenta not in DA_SESSAO:
+        decisao, texto = "ask", (f"o nível de autonomia baixou para {n} com esta sessão aberta sem perguntas; feche e abra "
+                                 f"o Claude para ela seguir o nível novo. Pedido: {motivo}.")
+    if decisao:
+        responder(decisao, texto)
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:           # erro nega
+        responder("deny", f"erro interno do portão ({type(e).__name__}); por segurança, negado.")

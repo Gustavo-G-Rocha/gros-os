@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- GROS: as duas ações rodam sem senha na sessão ativa porque nenhuma dá poder ao agente. "parar" só DESLIGA (ADR 0012);
+     "ponto" só CRIA um ponto de restauração: não apaga, não lista, não aceita outra opção, e tem limite de ritmo. -->
+<policyconfig>
+  <vendor>GROS</vendor>
+  <action id="org.gros.agente.parar">
+    <description>Stop the GROS agent (emergency button)</description>
+    <description xml:lang="pt_BR">Parar o agente do GROS (botão de emergência)</description>
+    <message>Stopping the GROS agent requires authentication</message>
+    <message xml:lang="pt_BR">Parar o agente do GROS</message>
+    <icon_name>process-stop</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/gros/agent/parar</annotate>
+  </action>
+  <action id="org.gros.agente.ponto">
+    <description>Create a restore point for the GROS agent</description>
+    <description xml:lang="pt_BR">Criar um ponto de restauração para o agente do GROS</description>
+    <message>Creating a restore point requires authentication</message>
+    <message xml:lang="pt_BR">Criar um ponto de restauração</message>
+    <icon_name>document-save</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/gros/agent/snapshot-criar</annotate>
+  </action>
+</policyconfig>
