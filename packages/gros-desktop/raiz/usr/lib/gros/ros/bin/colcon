@@ -1,0 +1,405 @@
+#!/usr/bin/python3 -I
+# GROS-WRAPPER — `colcon build` sem derrubar a máquina (plano 7.3 e 7.7; ADR 0031).
+"""Fica na frente do colcon no terminal ROS. Só o `build` muda; o resto passa intacto (o `test` ganha um aviso).
+
+No build: divide as tarefas pela RAM livre na hora, liga Ninja, ccache, mold e --symlink-install, e roda tudo num
+escopo do systemd do usuário com teto de memória: se faltar RAM, morre um compilador, não a sessão.
+
+O que você passar na linha, no colcon_defaults.yaml ou no ambiente (MAKEFLAGS, CMAKE_GENERATOR, LDFLAGS…) vence.
+Desligar: GROS_COLCON=0 colcon build …, ou "[colcon] ligado = nao" em ~/.config/gros/ros.conf.
+"""
+import configparser
+import glob
+import itertools
+import json
+import math
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+
+GB = 2**30
+RAM_POR_TAREFA = 2 * GB                     # um arquivo C++ pesado do ROS (plano 7.3; medido no ADR 0031)
+RESERVA_MINIMA = GB // 2
+AQUI = os.path.dirname(os.path.realpath(__file__))
+# instalado, o ambiente não troca caminhos (mesma regra do gros); do repositório, os testes trocam
+TESTE = not AQUI.startswith("/usr/")
+
+
+def ajuste(nome, padrao):
+    return os.environ.get(nome, padrao) if TESTE else padrao
+
+
+PROC = ajuste("GROS_PROC", "/proc")
+ETC = ajuste("GROS_ETC", "/etc/gros")
+MIXINS = ajuste("GROS_MIXINS", "/usr/share/gros/ros/colcon")
+
+
+def avisar(texto):
+    print(f"gros: {texto}", file=sys.stderr, flush=True)
+
+
+def gb(n):
+    return f"{n / GB:.1f}".replace(".", ",") + " GB"
+
+
+# ---------------------------------------------------------------- a conta
+
+def memoria():
+    """(total, livre) em bytes; livre é o MemAvailable."""
+    v = {}
+    try:
+        with open(os.path.join(PROC, "meminfo")) as f:
+            for linha in f:
+                k, _, resto = linha.partition(":")
+                v[k] = int(resto.split()[0]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return v.get("MemTotal", 0), v.get("MemAvailable", 0)
+
+
+def cpus():
+    n = ajuste("GROS_TESTE_CPUS", "")
+    return int(n) if n else len(os.sched_getaffinity(0))
+
+
+def dividir(total, pacotes=None, trabalhadores=None, tarefas=None):
+    """(pacotes ao mesmo tempo, tarefas em cada um), com o produto dentro do total. O que veio do usuário fica."""
+    if trabalhadores is None:
+        trabalhadores = max(1, total // tarefas) if tarefas else math.isqrt(total)
+        if pacotes:
+            trabalhadores = min(trabalhadores, pacotes)
+    elif trabalhadores == 0:                # "sem limite" para o colcon: uma tarefa em cada
+        return 0, tarefas or 1
+    return trabalhadores, tarefas or max(1, total // trabalhadores)
+
+
+def tetos(total, livre):
+    """(MemoryMax, MemorySwapMax). A reserva é o que sobra para a sessão. O swap do GROS é zram, que mora na RAM:
+    por isso o escopo só pode mandar para lá o tamanho da reserva (uns 3 para 1 comprimido)."""
+    reserva = max(RESERVA_MINIMA, total // 12)
+    return max(GB, livre - reserva), reserva
+
+
+# ---------------------------------------------------------------- o que o usuário já escolheu
+
+def posicao_do_verbo(args):
+    i = 0
+    while i < len(args):
+        if args[i] in ("--log-base", "--log-level"):
+            i += 2
+        elif args[i].startswith("-"):
+            i += 1
+        else:
+            return i
+    return None
+
+
+def valor(args, opcao):
+    """Último valor de uma opção (--opcao X, --opcao=X ou abreviada, como o argparse aceita), ou None."""
+    achado = None
+    for i, a in enumerate(args):
+        nome, igual, val = a.partition("=")
+        if len(nome) >= 5 and opcao.startswith(nome):
+            achado = val if igual else args[i + 1] if i + 1 < len(args) else None
+    return achado
+
+
+def lista(args, opcao):
+    """Os valores de uma opção de vários (--packages-select a b c), até a próxima opção."""
+    if opcao not in args:
+        return []
+    resto = args[len(args) - args[::-1].index(opcao):]
+    fim = next((i for i, a in enumerate(resto) if a.startswith("-")), len(resto))
+    return resto[:fim]
+
+
+def inteiro(texto):
+    try:
+        return max(0, int(texto))
+    except (TypeError, ValueError):
+        return None
+
+
+def casa_do_colcon():
+    return os.path.expanduser(os.environ.get("COLCON_HOME") or "~/.colcon")
+
+
+def ler_yaml(caminho):
+    if not os.path.isfile(caminho):
+        return {}
+    try:
+        import yaml
+        with open(caminho, encoding="utf-8") as f:
+            dados = yaml.safe_load(f)
+    except Exception:  # noqa: BLE001 — arquivo quebrado: quem reclama é o colcon
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def padroes_do_usuario():
+    """A parte `build` do defaults.yaml do usuário com a do colcon_defaults.yaml do workspace por cima."""
+    v = {}
+    for arq in (os.environ.get("COLCON_DEFAULTS_FILE") or os.path.join(casa_do_colcon(), "defaults.yaml"), "colcon_defaults.yaml"):
+        parte = ler_yaml(arq).get("build")
+        v.update(parte if isinstance(parte, dict) else {})
+    return v
+
+
+def tarefas_do_ambiente():
+    """N de um -jN que o usuário pôs no MAKEFLAGS (o que o `gros ros on` pôs vem repetido em GROS_MAKEFLAGS)."""
+    make = os.environ.get("MAKEFLAGS", "")
+    m = re.search(r"(?:^|\s)(?:-?j|--jobs[= ])\s*(\d+)", make)
+    if m and make != os.environ.get("GROS_MAKEFLAGS"):
+        return max(1, int(m.group(1)))
+    return inteiro(os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL")) or None
+
+
+def ligado():
+    if os.environ.get("GROS_COLCON", "").lower() in ("0", "nao", "não", "off"):
+        return False
+    cp = configparser.ConfigParser(interpolation=None)
+    usuario = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "gros", "ros.conf")
+    try:
+        cp.read([os.path.join(ETC, "ros.conf"), usuario], encoding="utf-8")
+    except (configparser.Error, UnicodeDecodeError):
+        return True
+    return cp.get("colcon", "ligado", fallback="sim").strip().lower() not in ("0", "nao", "não", "no", "off")
+
+
+def caminho_dos_mixins():
+    """COLCON_MIXIN_PATH com os mixins do GROS no fim. Nome que o usuário já tem fica de fora: o colcon deixaria
+    vencer o último lido, que seria o nosso."""
+    atuais = [p for p in os.environ.get("COLCON_MIXIN_PATH", "").split(":") if p]
+    deles = set()
+    for pasta in [os.path.join(casa_do_colcon(), "mixin"), *atuais]:
+        for arq in glob.glob(os.path.join(glob.escape(pasta), "**", "*.mixin"), recursive=True):
+            parte = ler_yaml(arq).get("build")
+            deles |= set(parte if isinstance(parte, dict) else ())
+    nossos = [d for d in sorted(glob.glob(os.path.join(MIXINS, "*", ""))) if os.path.basename(d[:-1]) not in deles]
+    return ":".join(atuais + [d.rstrip("/") for d in nossos if d.rstrip("/") not in atuais])
+
+
+# ---------------------------------------------------------------- o build
+
+def preparar(args, verbo):
+    """(argumentos novos, ambiente, limites) de um `colcon … build …`."""
+    meus = args[verbo + 1:]
+    padroes = padroes_do_usuario()
+    total, livre = memoria()
+    tarefas = max(1, min(cpus(), livre // RAM_POR_TAREFA))
+    pedido = inteiro(valor(meus, "--parallel-workers"))
+    if pedido is None:
+        pedido = inteiro(padroes.get("parallel-workers"))
+    if (valor(meus, "--executor") or padroes.get("executor")) == "sequential":
+        pedido = 1
+    pacotes, cada = dividir(tarefas, len(lista(meus, "--packages-select")) or None, pedido, tarefas_do_ambiente())
+
+    novos = []
+    if "--symlink-install" not in meus and "symlink-install" not in padroes:
+        novos.append("--symlink-install")
+    if pedido is None:
+        novos += ["--parallel-workers", str(pacotes)]
+
+    # pelo ambiente, e não por --cmake-args: assim não apaga os cmake-args de ninguém e não briga com uma pasta
+    # build/ que já existe com outro gerador (o CMake só olha estas variáveis na primeira configuração)
+    env = dict(os.environ)
+    make = env.get("MAKEFLAGS", "")
+    if not make or make == env.get("GROS_MAKEFLAGS"):
+        env["MAKEFLAGS"] = f"-j{cada}"
+    elif not re.search(r"(?:^|\s)(?:-?j|--jobs)", make):
+        env["MAKEFLAGS"] = f"{make} -j{cada}"
+    env.setdefault("CMAKE_BUILD_PARALLEL_LEVEL", str(cada))         # o Ninja não lê o MAKEFLAGS
+    if shutil.which("ninja"):
+        env.setdefault("CMAKE_GENERATOR", "Ninja")
+    if shutil.which("ccache"):
+        env.setdefault("CMAKE_C_COMPILER_LAUNCHER", "ccache")
+        env.setdefault("CMAKE_CXX_COMPILER_LAUNCHER", "ccache")
+    if shutil.which("mold") and "-fuse-ld=" not in env.get("LDFLAGS", ""):
+        env["LDFLAGS"] = (env.get("LDFLAGS", "") + " -fuse-ld=mold").strip()
+
+    maximo, troca = tetos(total, livre)
+    limites = {"livre": livre, "pacotes": pacotes, "tarefas": cada, "teto": maximo, "teto_swap": troca}
+    return args[:verbo + 1] + novos + meus, env, limites
+
+
+def comando_do_escopo(limites):
+    """systemd-run com o teto, ou None onde não há systemd de usuário (SSH sem sessão, contêiner, root)."""
+    if os.geteuid() == 0 or not shutil.which("systemd-run"):
+        return None
+    # OOMPolicy=continue: morre só o compilador que passou do teto; com o padrão (stop) o systemd derrubaria o
+    # colcon junto e ninguém diria o que houve
+    base = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", f"MemoryMax={limites['teto']}",
+            "-p", f"MemorySwapMax={limites['teto_swap']}", "-p", "OOMPolicy=continue"]
+    try:
+        r = subprocess.run([*base, "--", "true"], stdin=subprocess.DEVNULL, capture_output=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    return [*base, f"--unit=gros-colcon-{os.getpid()}", "--description=colcon build", "--"]
+
+
+def ler_escopo():
+    """{memory.peak, oom_kill} do escopo em que este processo está; {} fora dele."""
+    try:
+        with open("/proc/self/cgroup") as f:
+            caminho = next(l.split("::", 1)[1].strip() for l in f if l.startswith("0::"))
+        if "/gros-colcon-" not in caminho:
+            return {}
+        pasta = "/sys/fs/cgroup" + caminho
+        with open(os.path.join(pasta, "memory.events")) as f:
+            mortos = next((int(l.split()[1]) for l in f if l.startswith("oom_kill ")), 0)
+        with open(os.path.join(pasta, "memory.peak")) as f:
+            return {"mortos": mortos, "pico": int(f.read())}
+    except (OSError, StopIteration, ValueError):
+        return {}
+
+
+def pasta_do_log(args):
+    """Onde o colcon grava o log desta rodada (link para a mais nova), resolvido; None se ainda não há."""
+    pasta = os.path.join(valor(args, "--log-base") or os.environ.get("COLCON_LOG_PATH") or "log", "latest_build")
+    return os.path.realpath(pasta) if os.path.exists(pasta) else None
+
+
+RE_ERRO = re.compile(r"\berror:|CMake Error|undefined reference|\w*Error: |\bKilled\b|No module named")
+
+
+def primeiras_linhas_do_erro(arquivo, quantas=12):
+    try:
+        with open(arquivo, encoding="utf-8", errors="replace") as f:
+            linhas = [re.sub(r"\x1b\[[0-9;]*[mK]", "", l.rstrip()) for l in f]
+    except OSError:
+        return []
+    inicio = next((i for i, l in enumerate(linhas) if RE_ERRO.search(l)), max(0, len(linhas) - quantas))
+    trecho = itertools.takewhile(lambda l: not l.startswith("ninja: build stopped"), linhas[inicio:inicio + quantas])
+    return [l for l in trecho if l]
+
+
+def ler_resultado(pasta):
+    """O que houve com cada pacote, pelo events.log do colcon."""
+    fim = {}
+    try:
+        with open(os.path.join(pasta, "events.log"), encoding="utf-8", errors="replace") as f:
+            for linha in f:
+                m = re.match(r"\[[\d.]+\] \((.+?)\) (JobQueued|JobEnded): (.*)", linha)
+                if m:
+                    rc = re.search(r"'rc': '?(-?\w+)", m.group(3))
+                    fim[m.group(1)] = rc.group(1) if m.group(2) == "JobEnded" and rc else None
+    except OSError:
+        pass
+    falhos = [p for p, rc in fim.items() if rc not in ("0", "SIGINT", None)]
+    return {"ok": [p for p, rc in fim.items() if rc == "0"],
+            "falhos": [{"pacote": p, "erro": primeiras_linhas_do_erro(os.path.join(pasta, p, "stdout_stderr.log")),
+                        "log": os.path.join(pasta, p, "stdout_stderr.log")} for p in falhos],
+            "nao_compilados": [p for p, rc in fim.items() if rc in ("SIGINT", None)], "log": pasta}
+
+
+def rodar(comando, limites):
+    """Roda o colcon e, no fim, mostra o erro de cada pacote e diz se faltou memória. Devolve o código de saída."""
+    antes = pasta_do_log(comando[1:])
+    try:                                    # se a máquina inteira ficar sem RAM, o kernel começa por aqui
+        with open("/proc/self/oom_score_adj", "w") as f:
+            f.write("500")
+    except OSError:
+        pass
+    p = None
+
+    def repassar(sinal, _):
+        if p is not None and sinal != signal.SIGINT:       # o Ctrl+C o terminal já entrega ao colcon
+            p.send_signal(sinal)
+    for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, repassar)
+    p = subprocess.Popen(comando)
+    codigo = p.wait()
+    log = pasta_do_log(comando[1:])
+    resultado = ler_resultado(log) if log and log != antes else {"ok": [], "falhos": [], "nao_compilados": [], "log": None}
+    # o Ninja escreve o erro do compilador na saída comum, que o colcon só guarda no log: sem isto, a tela diria
+    # "Failed" e mais nada
+    if not {"console_direct+", "console_cohesion+"} & set(comando):
+        for f in resultado["falhos"]:
+            print(f"\ngros: {f['pacote']} não compilou (log: {f['log']})", *("    " + l for l in f["erro"]), sep="\n", file=sys.stderr)
+    escopo = ler_escopo()
+    if escopo.get("mortos"):
+        avisar(f"faltou memória: {escopo['mortos']} processo(s) da compilação passaram do teto de {gb(limites['teto'])} e "
+               "foram encerrados; o resto da máquina não foi afetado. Feche programas e rode de novo"
+               + (", ou use menos tarefas: MAKEFLAGS=-j1 colcon build --parallel-workers 1" if (limites["pacotes"], limites["tarefas"]) != (1, 1) else "."))
+    relatorio = os.environ.get("GROS_COLCON_RELATORIO")
+    if relatorio:
+        with open(relatorio, "w", encoding="utf-8") as f:
+            json.dump({**limites, **escopo, **resultado}, f)
+    return codigo if codigo >= 0 else 128 - codigo
+
+
+def construir(real, args, verbo):
+    novos, env, limites = preparar(args, verbo)
+    escopo = comando_do_escopo(limites)
+    avisar(f"pacotes juntos: {limites['pacotes'] or 'sem limite'}, tarefas em cada um: {limites['tarefas']} "
+           f"({gb(limites['livre'])} livres); "
+           + (f"teto de {gb(limites['teto'])}" if escopo else "SEM teto de memória (não há systemd de usuário aqui)")
+           + ". GROS_COLCON=0 desliga")
+    env["GROS_COLCON_DENTRO"] = json.dumps(limites)
+    dentro = [sys.executable, "-I", os.path.realpath(__file__), "--gros-rodar", real, *novos]
+    comando = [*(escopo or []), *dentro]
+    os.execvpe(comando[0], comando, env)
+
+
+# ---------------------------------------------------------------- o test
+
+def sem_testes(args):
+    """Pacotes compilados com BUILD_TESTING=OFF: o `colcon test` passa por eles calado."""
+    base = valor(args, "--build-base") or "build"
+    so = lista(args, "--packages-select")
+    achados = []
+    for cache in sorted(glob.glob(os.path.join(glob.escape(base), "*", "CMakeCache.txt"))):
+        pacote = os.path.basename(os.path.dirname(cache))
+        if so and pacote not in so:
+            continue
+        with open(cache, encoding="utf-8", errors="replace") as f:
+            if re.search(r"^BUILD_TESTING:\w+=(OFF|0|NO|FALSE)$", f.read(), re.M | re.I):
+                achados.append(pacote)
+    return achados
+
+
+# ---------------------------------------------------------------- entrada
+
+def achar_o_colcon():
+    """O colcon de verdade: o primeiro do PATH que não é um wrapper do GROS."""
+    for pasta in os.environ.get("PATH", "").split(":"):
+        alvo = os.path.join(pasta, "colcon")
+        if pasta and os.path.isfile(alvo) and os.access(alvo, os.X_OK):
+            with open(alvo, "rb") as f:
+                if b"GROS-WRAPPER" not in f.read(512):
+                    return alvo
+    return None
+
+
+def main(args):
+    if args[:1] == ["--gros-rodar"]:
+        return rodar(args[1:], json.loads(os.environ["GROS_COLCON_DENTRO"]))
+    real = achar_o_colcon()
+    if real is None:
+        avisar("colcon não encontrado. Instale o ROS: gros install ros")
+        return 127
+    if ligado() and "GROS_COLCON_DENTRO" not in os.environ:
+        mixins = caminho_dos_mixins()
+        if mixins:
+            os.environ["COLCON_MIXIN_PATH"] = mixins
+        verbo = posicao_do_verbo(args)
+        nome = args[verbo] if verbo is not None else ""
+        if nome == "build" and not {"-h", "--help"} & set(args):
+            construir(real, args, verbo)
+        if nome == "test":
+            fora = sem_testes(args[verbo + 1:])
+            if fora:
+                avisar(f"sem testes (compilado com BUILD_TESTING=OFF): {', '.join(fora)}. Para tê-los: "
+                       "colcon build --cmake-args -DBUILD_TESTING=ON")
+    elif os.environ.get("GROS_COLCON_RELATORIO") and "GROS_COLCON_DENTRO" not in os.environ:
+        return rodar([real, *args], {})      # desligado, mas o `gros ros build` ainda quer saber o que houve
+    os.execv(real, [real, *args])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

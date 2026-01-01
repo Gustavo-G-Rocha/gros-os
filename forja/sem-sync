@@ -1,0 +1,42 @@
+#!/usr/bin/python3 -IS
+"""sem-sync COMANDO [args...]: roda o comando sem esperar o disco, ele e tudo que nascer dele, até dentro de chroot.
+
+fsync, fdatasync, sync, syncfs, msync e sync_file_range respondem "feito" sem fazer nada, por um filtro do kernel
+(seccomp, a mesma técnica do --suppress-sync do systemd-nspawn). Nesta VM cada fsync leva uns 18 ms, e o dpkg faz um
+por arquivo: era a maior parte do tempo de montar um chroot de teste. Só serve para o que é descartável; quem lê os
+arquivos depois vê tudo certo, só um desligamento brusco perderia dados.
+
+Precisa de root para ligar o filtro sem travar o sudo lá dentro. Sem root, roda o comando do jeito normal.
+"""
+import ctypes
+import os
+import struct
+import sys
+
+SYNC = (74, 75, 162, 306, 277, 26)      # x86-64: fsync, fdatasync, sync, syncfs, sync_file_range, msync
+CARREGA, IGUAL, RESPONDE = 0x20, 0x15, 0x06
+DEIXA, FEITO = 0x7FFF0000, 0x00050000   # SECCOMP_RET_ALLOW; SECCOMP_RET_ERRNO com erro 0
+
+
+def passo(codigo, sim, nao, k):
+    return struct.pack("HBBI", codigo, sim, nao, k)
+
+
+def ligar():
+    p = [passo(CARREGA, 0, 0, 4), passo(IGUAL, 1, 0, 0xC000003E), passo(RESPONDE, 0, 0, DEIXA), passo(CARREGA, 0, 0, 0)]
+    p += [passo(IGUAL, len(SYNC) - i, 0, n) for i, n in enumerate(SYNC)]
+    p += [passo(RESPONDE, 0, 0, DEIXA), passo(RESPONDE, 0, 0, FEITO)]
+    filtro = ctypes.create_string_buffer(b"".join(p))
+    programa = ctypes.create_string_buffer(struct.pack("HxxxxxxP", len(p), ctypes.addressof(filtro)))
+    return ctypes.CDLL(None).prctl(22, 2, programa, 0, 0) == 0      # PR_SET_SECCOMP, SECCOMP_MODE_FILTER
+
+
+if len(sys.argv) < 2:
+    sys.exit("uso: sem-sync COMANDO [args...]")
+if os.geteuid() == 0:
+    ligar()
+try:
+    os.execvp(sys.argv[1], sys.argv[1:])
+except OSError as e:
+    print(f"sem-sync: {sys.argv[1]}: {e.strerror}", file=sys.stderr)
+    sys.exit(127 if isinstance(e, FileNotFoundError) else 126)

@@ -1,0 +1,50 @@
+#! /bin/sh
+# GROS — entradas extras do menu do GRUB do sistema instalado (plano mestre 7.1 e 9.6; ADR 0014).
+# Chamado pelo /etc/grub.d/12_gros dentro do grub-mkconfig (update-grub).
+#
+# Clona a entrada padrão que o 10_linux gera — mesmo kernel, raiz (UUID), subvolume btrfs,
+# initrd e parâmetros do /etc/default/grub — e acrescenta parâmetros:
+#   "simula PC B"    mem=8G maxcpus=4 e os módulos nvidia/nouveau/nova barrados, para forçar o vídeo
+#                    da placa-mãe (no PC A: monitor na saída da placa-mãe e vídeo integrado ligado no
+#                    BIOS; senão sobra só o framebuffer genérico do firmware, desenhado por software).
+#                    O AVX2 continua visível para os programas: para isso existe a VM b-simulado.
+#   "baixa latência" preempt=full (o kernel 7.0 da Ubuntu é PREEMPT_DYNAMIC e sobe em "lazy").
+#   "driver livre"   só com o gros-hw-nvidia instalado: sobe com o nouveau no lugar do driver da NVIDIA (a mesma
+#                    saída que o menu da ISO tem; o modo de recuperação usa nomodeset, que não barra o nvidia.ko).
+# gros.perfil= marca o boot para o gros doctor / gros bench; gros.video=nenhum vai para o gros-gpu-escolher.
+set -e
+
+LINUX="${GRUB_D:-/etc/grub.d}/10_linux"
+[ -x "$LINUX" ] || exit 0
+SO="${GRUB_DISTRIBUTOR:-GROS}"
+NVIDIA="nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nvidia_peermem"
+BLOQUEIO="nouveau,nova,nova_core,$NVIDIA"
+ESCOLHER="${GROS_GPU_ESCOLHER:-/usr/lib/gros/hw/gpu-escolher}"      # vem no gros-hw-nvidia
+
+# clonar <id> <título> <parâmetros a mais>: imprime só a primeira entrada (a padrão) do 10_linux,
+# com outro título e outro id (ids repetidos confundem o GRUB_DEFAULT)
+clonar() {
+    GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:-} $3" "$LINUX" 2>/dev/null | awk -v id="$1" -v titulo="$2" -v q="'" '
+        !dentro && /^menuentry / {
+            resto = substr($0, index($0, " --class "))
+            n = index(resto, "$menuentry_id_option " q)
+            if (n > 0) {
+                depois = substr(resto, n + length("$menuentry_id_option ") + 1)
+                resto = substr(resto, 1, n - 1) "$menuentry_id_option " q id q substr(depois, index(depois, q) + 1)
+            }
+            print "menuentry " q titulo q resto
+            dentro = 1
+            next
+        }
+        dentro { print }
+        dentro && /^}/ { exit }'
+}
+
+clonar gros-simula-pc-b "$SO — simula PC B (8 GB, 4 CPUs, vídeo da placa-mãe)" \
+    "mem=8G maxcpus=4 gros.perfil=pc-b gros.video=nenhum modprobe.blacklist=$BLOQUEIO module_blacklist=$BLOQUEIO"
+clonar gros-baixa-latencia "$SO — baixa latência (preempt=full)" \
+    "preempt=full gros.perfil=baixa-latencia"
+if [ -x "$ESCOLHER" ]; then
+    clonar gros-driver-livre "$SO — NVIDIA com o driver livre (nouveau)" \
+        "gros.video=livre module_blacklist=$NVIDIA"
+fi

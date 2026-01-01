@@ -1,0 +1,21 @@
+#!/bin/bash
+# fumaça: o ROS 2 do GROS carrega e o `ros2 doctor` não acusa falha, com o ambiente do `gros ros on`, como o dono.
+# Domínio próprio (90) e só esta máquina: não vê nem atrapalha um robô ligado na rede. Sem ROS instalado: 77.
+. "$(dirname "$0")/../_como-dono.sh"
+ros="$(sed -n 's/^ros *= *//p' /etc/gros/distro.conf 2>/dev/null | head -1)"
+ros="${ros:-lyrical}"
+[ -f "/opt/ros/$ros/setup.bash" ] || exit 77
+# shellcheck disable=SC2016 # é o bash de dentro que expande
+como_dono 200 bash -c '
+    ambiente="$(gros ros on)" || { echo "gros ros on falhou"; exit 1; }
+    eval "$ambiente" || { echo "o ambiente do gros ros on não carrega"; exit 1; }
+    export ROS_DOMAIN_ID=90 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+    logs="$(mktemp -d)" && export ROS_LOG_DIR="$logs"; trap "rm -rf \"$logs\"" EXIT
+    timeout 60 ros2 pkg list >/dev/null || { echo "ros2 pkg list falhou"; exit 1; }
+    timeout 30 python3 -c "import rclpy" || { echo "import rclpy falhou"; exit 1; }
+    # o ros2 doctor sai com 0 mesmo quando acusa falha: quem conta é a linha "Failed modules:". Ficam de fora a versão
+    # dos pacotes (sempre há uma mais nova) e o "platform", que baixa o índice do rosdistro e reprova sem internet
+    saida="$(timeout 90 ros2 doctor --exclude-packages 2>&1)" || { echo "ros2 doctor não terminou"; echo "$saida" | tail -5; exit 1; }
+    ruins="$(sed -n "s/^Failed modules://p" <<<"$saida" | tr " " "\n" | grep -vx "platform" | grep . | paste -sd" ")"
+    [ -z "$ruins" ] || { echo "ros2 doctor reprovou: $ruins"; echo "$saida" | tail -8; exit 1; }
+'

@@ -1,0 +1,80 @@
+#!/usr/bin/python3 -I
+"""Liga o isolamento do perfil Dev no ~/.claude/settings.json deste usuário (ADR 0020).
+
+  padrao-dev --se-preciso    uma vez na vida do usuário (login do Plasma); quem desligar depois é respeitado
+  padrao-dev                 agora (o `gros doctor` manda para cá)
+
+Usuário novo já nasce com ele, do /etc/skel. Aqui é a conta que existia antes: só acrescenta o bloco "sandbox", e nunca
+por cima de um que o dono já tenha. Arquivo que não é JSON fica como está.
+"""
+import json
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()
+MODELO = os.path.join(ganchos.ajuste("GROS_SKEL", "/etc/skel"), ".claude/settings.json")
+ALVO = os.path.expanduser("~/.claude/settings.json")
+MARCA = os.path.expanduser("~/.local/state/gros/perfil-dev")
+
+
+def gravar(caminho: str, dados: dict) -> None:
+    """Troca atômica, com a permissão que o arquivo tinha; se for link (dotfiles), grava no alvo dele."""
+    real = os.path.realpath(caminho)
+    os.makedirs(os.path.dirname(real), exist_ok=True)
+    modo = os.stat(real).st_mode & 0o777 if os.path.exists(real) else 0o600
+    fd, novo = tempfile.mkstemp(dir=os.path.dirname(real), prefix=".settings-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(dados, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        os.chmod(novo, modo)
+        os.replace(novo, real)
+    except BaseException:
+        os.unlink(novo)
+        raise
+
+
+def main() -> int:
+    if os.getuid() == 0:
+        print("padrao-dev: rode como o seu usuário, não como root.", file=sys.stderr)
+        return 1
+    if sys.argv[1:] == ["--se-preciso"]:
+        if os.path.exists(MARCA):
+            return 0
+    elif sys.argv[1:]:
+        print(__doc__, file=sys.stderr)
+        return 2
+    with open(MODELO, encoding="utf-8") as f:
+        bloco = json.load(f)["sandbox"]
+    dados, existia = {}, os.path.exists(ALVO)
+    if existia:
+        try:
+            with open(ALVO, encoding="utf-8") as f:
+                dados = json.loads(f.read().strip() or "{}")
+            if not isinstance(dados, dict):
+                raise ValueError("não é um objeto")
+        except (OSError, ValueError) as e:
+            print(f"padrao-dev: não mexi em {ALVO} ({e}). Conserte o arquivo e rode de novo.", file=sys.stderr)
+            return 1
+    if "sandbox" in dados:
+        print(f"padrao-dev: {ALVO} já tem o seu próprio \"sandbox\"; fica como está.")
+    else:
+        gravar(ALVO, {**dados, "sandbox": bloco})
+        print(f"padrao-dev: isolamento ligado em {ALVO}; vale nas próximas sessões.")
+        if existia:
+            ganchos.notificar("Claude isolado nos seus projetos", "Fora do `gros claude`, os comandos do Claude passam a gravar "
+                              "só na pasta do projeto. Para mudar: bloco \"sandbox\" do ~/.claude/settings.json.")
+    os.makedirs(os.path.dirname(MARCA), exist_ok=True)
+    with open(MARCA, "w", encoding="utf-8"):
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

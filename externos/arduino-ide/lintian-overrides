@@ -1,0 +1,11 @@
+# Arduino IDE: binário de terceiro (Electron/Chromium + ferramentas em Go do Arduino), reempacotado como
+# o fornecedor publicou, sem recompilar e sem "strip" (ADR 0016). Por isso estes avisos são inevitáveis.
+
+# Layout do GROS para binário de fornecedor: /opt/gros-extras/<pacote> (como o ROS em /opt/ros).
+arduino-ide: dir-or-file-in-opt
+# O Chromium dentro do Electron traz as próprias cópias de libpng, freetype, libjpeg...
+arduino-ide: embedded-library
+# Os binários vêm do fornecedor com símbolos; não mexemos neles.
+arduino-ide: unstripped-binary-or-object
+# arduino-cli é Go, ligado estaticamente pelo fornecedor.
+arduino-ide: statically-linked-binary

@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+# liga o timer em todas as contas, sem depender de script de instalação
+d="$1/usr/lib/systemd/user/timers.target.wants"
+mkdir -p "$d"
+ln -s ../gros-vscode-extensoes.timer "$d/gros-vscode-extensoes.timer"
+# sair com 75 é "tento de novo em 15 minutos", não defeito: fora do diagnóstico de falha do gros-agent (ADR 0012, §5)
+d="$1/usr/lib/systemd/user/gros-vscode-extensoes.service.d"
+mkdir -p "$d"
+ln -s /dev/null "$d/50-gros-diagnostico.conf"
