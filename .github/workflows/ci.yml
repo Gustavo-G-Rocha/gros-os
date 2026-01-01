@@ -1,0 +1,187 @@
+# CI de todo PR e da main (ADR 0048). Antes de empurrar, dá para rodar os mesmos passos na forja:
+#   sudo flock /srv/gros-lab/pesado.lock tools/ci-ensaio.sh
+# O ensaio lê ESTE arquivo: executa os "run:" como estão e imita checkout, cache e artefatos. Por isso os passos chamam
+# scripts do repositório e não usam ${{ }} dentro de "run:".
+#
+# O runner é fixado no Ubuntu 26.04, o mesmo sistema do GROS. Ações de terceiros vão fixadas por commit.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash                                # com pipefail: erro antes de um | não passa calado
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mudou:
+    name: O que mudou
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      pacotes: ${{ steps.filtro.outputs.pacotes }}
+      fumaca: ${{ steps.filtro.outputs.fumaca }}
+      agente: ${{ steps.filtro.outputs.agente }}
+      corpus: ${{ steps.filtro.outputs.corpus }}
+      iso: ${{ steps.filtro.outputs.iso }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2                       # o commit de junção do PR e a base dele
+      - id: filtro
+        name: Quais jobs este PR precisa
+        run: tools/ci-filtro.sh
+
+  testes:
+    name: Testes e tema
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ferramentas
+        run: tools/ci-dependencias.sh          # a lista é uma só, para todos os workflows
+      - name: Workflows sem erro (actionlint)
+        run: tools/ci-actionlint.sh
+      - name: Tema e travas (suíte de comandos perigosos + pytest)
+        env:
+          GROS_PULOS_ACEITOS: tests/ci-pulos.txt
+        run: make teste
+
+  pacotes:
+    name: Pacotes e lintian
+    needs: mudou
+    if: needs.mudou.outputs.pacotes == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ferramentas
+        run: tools/ci-dependencias.sh
+      - name: Pacotes .deb + lintian
+        run: make lint
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: deb
+          # duas pastas de propósito: assim o artefato guarda os caminhos a partir da raiz (dist/, theme/)
+          path: |
+            dist/*.deb
+            theme/saida/contraste.md
+          if-no-files-found: error
+          retention-days: 7
+
+  fumaca:
+    name: Fumaça num Ubuntu 26.04 limpo
+    needs: [mudou, pacotes]
+    if: needs.mudou.outputs.fumaca == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ferramentas
+        run: tools/ci-dependencias.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: deb
+      - &cache-da-base
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: build/ci-cache
+          key: base-resolute-${{ hashFiles('tests/base-chroot.sh', 'packages/*/control') }}
+      - &criar-base
+        name: Ubuntu 26.04 limpo
+        run: sudo GROS_BASE_CACHE=build/ci-cache/base.tar.zst tests/base-chroot.sh
+      - name: Instala, confere, sobe o nível, remove
+        run: sudo tests/fumaca-chroot.sh
+
+  agente:
+    name: Agente instalado e travas
+    needs: [mudou, pacotes]
+    if: needs.mudou.outputs.agente == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ferramentas
+        run: tools/ci-dependencias.sh
+      - name: Suíte de comandos perigosos
+        run: python3 agent/classificar.py --suite tests/perigosos.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: deb
+      - *cache-da-base
+      - *criar-base
+      - name: gros-agent instalado (hooks, registro do root, emergência, remoção)
+        run: sudo tests/fumaca-agente.sh
+
+  corpus:
+    name: Corpus de arquivos
+    needs: [mudou, pacotes]
+    if: needs.mudou.outputs.corpus == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Espaço em disco
+        run: tools/ci-espaco.sh
+      - name: Ferramentas
+        run: tools/ci-dependencias.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: deb
+      - *cache-da-base
+      - *criar-base
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: build/debs-corpus
+          key: debs-corpus-${{ hashFiles('tests/corpus-chroot.sh', 'mime/aplicativos.ini') }}
+      - name: Cada tipo de arquivo tem programa e é reconhecido
+        run: sudo GROS_CACHE_DEBS="$PWD/build/debs-corpus" tests/corpus-chroot.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: corpus
+          path: build/corpus
+          retention-days: 7
+
+  verde:
+    name: CI verde
+    needs: [mudou, testes, pacotes, fumaca, agente, corpus]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env:
+      RESULTADOS: ${{ toJSON(needs) }}
+    steps:
+      - name: Todos passaram (ou não eram precisos)
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<< "$RESULTADOS"
+          jq -e '.mudou.result == "success" and .testes.result == "success"
+                 and all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTADOS" > /dev/null
+      - name: Mexeu na ISO?
+        run: |
+          if [ "$(jq -r '.mudou.outputs.iso // "false"' <<< "$RESULTADOS")" = true ]; then
+            aviso="Este PR pode mudar a ISO, e a CI não monta ISO nem liga VM. A prova é na forja e no laboratório (CLAUDE.md)."
+            echo "::notice::$aviso"
+            echo "$aviso" >> "$GITHUB_STEP_SUMMARY"
+          fi

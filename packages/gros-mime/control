@@ -1,0 +1,22 @@
+Package: gros-mime
+Architecture: all
+Section: utils
+Priority: optional
+Depends: gros-core (= ${versao}), python3 (>= 3.10), python3-dbus, python3-gi, shared-mime-info, xdg-utils, desktop-file-utils
+Recommends: konsole, kdialog, kde-spectacle
+Description: tipos de arquivo do GROS — ROS, ações do Dolphin e corpus de teste
+ Tipos de arquivo do ROS 2 (bags, URDF/Xacro, SDF, RViz, launch, PCD) e os
+ de engenharia que o Ubuntu 26.04 não define (STEP, IFC, LAS, sessão do
+ sigrok, draw.io, Parquet, SPSS, Stata, BREP, firmware e outros), com o
+ aplicativo padrão de cada um no GROS (GR OS).
+ .
+ Lançadores para o que nenhum programa abria sozinho: disco de VM sem
+ gravar nele, ISO e IMG só para leitura, e-mail do Outlook, JAR, MAT,
+ HDF5 e tabelas Parquet.
+ .
+ Ações do botão direito do Dolphin: "Perguntar ao Claude sobre isto",
+ "Abrir Claude Code aqui", "Informações do bag", "Reproduzir", "Visualizar
+ robô", "Abrir mundo (sem física)", "Abrir como mapa no RViz" e "Lançar no
+ terminal ROS". O nome do arquivo nunca passa por um shell.
+ .
+ Traz também o corpus de arquivos de teste e o conferidor checar-mime.

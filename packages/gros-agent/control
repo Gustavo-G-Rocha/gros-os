@@ -1,0 +1,21 @@
+Package: gros-agent
+Architecture: all
+Section: admin
+Priority: optional
+Depends: gros-core (= ${versao}), python3 (>= 3.10), adduser, sudo | sudo-rs
+Recommends: snapper, etckeeper, bubblewrap, socat, kdialog, libnotify-bin, pkexec, konsole, smartmontools,
+ python3-dbus, python3-gi, qml6-module-qt-labs-folderlistmodel
+Suggests: claude-code
+Description: GROS Agent — travas e integração do Claude como operador do sistema
+ Portão de risco determinístico (hook PreToolUse do Claude Code), piso fixo
+ de segurança, fichas de liberação única, níveis de autonomia e a
+ configuração gerenciada em /etc/claude-code.
+ .
+ Também traz os outros hooks (contexto, auditoria, aprovação na tela, resumo,
+ vigia de configuração, quarentena do leitor), o registro de mudanças que só o
+ root grava, o gros changes, o botão de emergência (Meta+Shift+C), as rotinas
+ com plano B sem IA e o widget do agente para o Plasma.
+ .
+ O Claude Code em si é software proprietário da Anthropic e não faz parte
+ deste pacote. Sem ele, este pacote não faz nada; removê-lo deixa o sistema
+ intacto.

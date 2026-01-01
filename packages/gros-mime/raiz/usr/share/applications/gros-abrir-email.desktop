@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Mensagens (converter e abrir)
+Name[en]=Messages (convert and open)
+Comment=Converte MBOX, MSG e PST em mensagens .eml; o original não muda
+Comment[en]=Converts MBOX, MSG and PST to .eml messages; the original is not changed
+Exec=/usr/lib/gros/mime/acao email %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=internet-mail
+Terminal=false
+NoDisplay=true
+Categories=Network;Email;
+MimeType=application/mbox;application/vnd.ms-outlook;application/x-outlook-pst;

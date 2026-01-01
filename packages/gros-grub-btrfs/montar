@@ -1,0 +1,103 @@
+#!/bin/bash
+# Gancho de montagem do gros-grub-btrfs (chamado por tools/build-deb.sh; não vai para o .deb).
+#   bash packages/gros-grub-btrfs/montar <dir-do-pacote> <raiz-do-repo>
+#
+# Receita reproduzível: baixa o release FIXADO do grub-btrfs para build/cache/, confere o sha256
+# (e o BLAKE2b, que é o que o PKGBUILD do Arch publica — duas fontes independentes), aplica os
+# remendos do GROS (patches/) e põe os arquivos no lugar. Nada é compilado.
+set -euo pipefail
+
+D="$1"; RAIZ="$2"
+AQUI="$(cd "$(dirname "$0")" && pwd)"
+
+VERSAO=4.14
+URL="https://github.com/Antynea/grub-btrfs/archive/refs/tags/v${VERSAO}.tar.gz"
+SHA256=4fe2f8a49b39e3e561fc51bbc5a0f81a7222c1e9ef8672e014e0ba3bedad20c6
+B2SUM=361fabb41e603f84af096925db7498e24ff68436b9f32cc6d1fe81dd4db58826d02052181d577b6484290016c11009d0b138c4187fcedb76848ef7a52b55222f
+
+CACHE="${GROS_CACHE:-$RAIZ/build/cache}"
+ARQ="$CACHE/grub-btrfs-${VERSAO}.tar.gz"
+mkdir -p "$CACHE"
+
+confere() { [ -s "$1" ] && echo "$SHA256  $1" | sha256sum -c --quiet - >/dev/null 2>&1 \
+                        && echo "$B2SUM  $1" | b2sum -c --quiet - >/dev/null 2>&1; }
+
+if ! confere "$ARQ"; then
+    rm -f "$ARQ" "$ARQ.parcial"
+    curl -fsSL --retry 3 --connect-timeout 20 -o "$ARQ.parcial" "$URL" \
+        || { echo "gros-grub-btrfs: não consegui baixar $URL (sem internet? ponha o arquivo em $ARQ)" >&2; exit 1; }
+    mv "$ARQ.parcial" "$ARQ"
+    confere "$ARQ" || { echo "gros-grub-btrfs: $ARQ NÃO bate com o sha256/b2sum fixados — recusado" >&2; rm -f "$ARQ"; exit 1; }
+fi
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+tar -xzf "$ARQ" -C "$TMP" --no-same-owner
+F="$TMP/grub-btrfs-$VERSAO"
+for p in "$AQUI"/patches/*.patch; do
+    [ -e "$p" ] || continue
+    patch -d "$F" -p1 -s --no-backup-if-mismatch --forward < "$p"
+done
+# páginas de manual (exportadas do org-mode pelo upstream): a fonte "C" não existe no terminal e
+# "\$" é escape de argumento de macro no troff. Código vira negrito; "\$" vira "\e$" (barra literal).
+sed -i -e 's/\\fC/\\fB/g' -e 's/^\.ft C$/.ft B/' -e 's/\\\$/\\e$/g' "$F"/manpages/*.8.man
+# a configuração é lida com "." (não é executada): sem a linha #! o lintian não a toma por script
+sed -i '1{/^#!/d}' "$F/config"
+
+# o mesmo que o "make install" do upstream (SYSTEMD=true, INITCPIO=false, sem rodar grub-mkconfig)
+install -D -m 0755 "$F/41_snapshots-btrfs"     "$D/etc/grub.d/41_snapshots-btrfs"
+install -D -m 0644 "$F/config"                 "$D/etc/default/grub-btrfs/config"
+install -D -m 0755 "$F/grub-btrfsd"            "$D/usr/bin/grub-btrfsd"
+install -D -m 0644 "$F/grub-btrfsd.service"    "$D/usr/lib/systemd/system/grub-btrfsd.service"
+sed -i '/^Description=/a Documentation=man:grub-btrfsd(8) https://github.com/Antynea/grub-btrfs' "$D/usr/lib/systemd/system/grub-btrfsd.service"
+install -d "$D/usr/share/man/man8"
+gzip -9n < "$F/manpages/grub-btrfs.8.man"  > "$D/usr/share/man/man8/grub-btrfs.8.gz"
+gzip -9n < "$F/manpages/grub-btrfsd.8.man" > "$D/usr/share/man/man8/grub-btrfsd.8.gz"
+install -D -m 0644 "$F/README.md"              "$D/usr/share/doc/gros-grub-btrfs/README.md"
+
+# Ajustes do GROS na configuração (o arquivo é lido como bash: a última atribuição vale)
+cat >> "$D/etc/default/grub-btrfs/config" <<'EOF'
+
+# ----------------------------------------------------------------- GROS (gros-grub-btrfs)
+# Ajustes do GROS por cima dos padrões acima. Plano mestre 3.6 e 5.13; ADR 0013.
+GRUB_BTRFS_VERSION="4.14 (gros-grub-btrfs)"
+# Nome do submenu no GRUB (é o que o plano 5.13 manda procurar quando o sistema não inicia)
+GRUB_BTRFS_SUBMENUNAME="Snapshots do GROS"
+# Quantos snapshots aparecem (os mais novos primeiro). A retenção do snapper guarda ~40.
+GRUB_BTRFS_LIMIT="40"
+# A raiz anterior a uma volta (gros snapshot undo/boot) fica guardada em @gros-antigos/:
+# não é snapshot do snapper, então não entra no menu. @docker e @containerd são subvolumes do instalador (ADR 0022):
+# com o driver btrfs, o Docker cria lá dentro um snapshot por camada de imagem.
+GRUB_BTRFS_IGNORE_PREFIX_PATH=("var/lib/docker" "@var/lib/docker" "@/var/lib/docker" "var/lib/containers" "@var/lib/containers" "@/var/lib/containers" "@docker" "@containerd" "@gros-antigos")
+EOF
+
+# Gatilho do initramfs-tools: o gancho de overlay (raiz/usr/share/initramfs-tools/) entra no initrd
+install -d "$D/DEBIAN"
+printf 'activate-noawait update-initramfs\n' > "$D/DEBIAN/triggers"
+
+# copyright em formato DEP-5: arquivos do upstream (GPL-3.0) + os do GROS (GPL-3+).
+# O build-deb.sh só gera o copyright padrão quando o gancho não criou um.
+cat > "$D/usr/share/doc/gros-grub-btrfs/copyright" <<EOF
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: grub-btrfs
+Upstream-Contact: https://github.com/Antynea/grub-btrfs
+Source: https://github.com/Antynea/grub-btrfs/archive/refs/tags/v$VERSAO.tar.gz
+Comment: release $VERSAO conferido por sha256 $SHA256.
+ Remendos do GROS: packages/gros-grub-btrfs/patches/ no repositório gros-os.
+
+Files: *
+Copyright: Antynea e colaboradores do grub-btrfs
+License: GPL-3
+ Arquivos do upstream: /etc/grub.d/41_snapshots-btrfs, /etc/default/grub-btrfs/config,
+ /usr/bin/grub-btrfsd, /usr/lib/systemd/system/grub-btrfsd.service, as páginas de manual e README.md.
+ .
+ Em sistemas Debian, o texto completo está em /usr/share/common-licenses/GPL-3.
+
+Files: usr/lib/systemd/system/grub-btrfsd.service.d/* usr/share/initramfs-tools/* usr/lib/dracut/*
+Copyright: 2026 Gustavo Rocha
+License: GPL-3+
+ Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob os
+ termos da GNU General Public License, versão 3 ou posterior.
+ .
+ Em sistemas Debian, o texto completo está em /usr/share/common-licenses/GPL-3.
+EOF

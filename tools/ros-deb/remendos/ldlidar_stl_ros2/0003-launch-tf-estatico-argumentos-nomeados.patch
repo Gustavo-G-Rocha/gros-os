@@ -1,0 +1,53 @@
+Description: TF estático base_link -> base_laser no formato de argumentos atual
+ Os launch files passam "x y z yaw pitch roll pai filho" posicionais ao static_transform_publisher; o
+ tf2_ros do Lyrical não aceita mais essa forma ("Frame id must not be empty") e o nó do TF morre logo
+ ao subir: o /scan sai, mas sem transformada para base_link (RViz e Nav2 não usam o LiDAR). Troca pelos
+ argumentos nomeados (--x ... --frame-id/--child-frame-id), com os mesmos valores, nos 3 launch files.
+Author: GROS (tools/ros-deb, ADR 0017)
+Forwarded: no
+---
+diff --git a/launch/ld06.launch.py b/launch/ld06.launch.py
+index 7f67211..eb93981 100644
+--- a/launch/ld06.launch.py
++++ b/launch/ld06.launch.py
+@@ -48,7 +48,9 @@ def generate_launch_description():
+     package='tf2_ros',
+     executable='static_transform_publisher',
+     name='base_link_to_base_laser_ld06',
+-    arguments=['0','0','0.18','0','0','0','base_link','base_laser']
++    arguments=['--x', '0', '--y', '0', '--z', '0.18',
++               '--roll', '0', '--pitch', '0', '--yaw', '0',
++               '--frame-id', 'base_link', '--child-frame-id', 'base_laser']
+   )
+ 
+ 
+diff --git a/launch/ld19.launch.py b/launch/ld19.launch.py
+index b6116a9..9756fac 100644
+--- a/launch/ld19.launch.py
++++ b/launch/ld19.launch.py
+@@ -48,7 +48,9 @@ def generate_launch_description():
+     package='tf2_ros',
+     executable='static_transform_publisher',
+     name='base_link_to_base_laser_ld19',
+-    arguments=['0','0','0.18','0','0','0','base_link','base_laser']
++    arguments=['--x', '0', '--y', '0', '--z', '0.18',
++               '--roll', '0', '--pitch', '0', '--yaw', '0',
++               '--frame-id', 'base_link', '--child-frame-id', 'base_laser']
+   )
+ 
+ 
+diff --git a/launch/stl27l.launch.py b/launch/stl27l.launch.py
+index d6b2482..1faeefb 100644
+--- a/launch/stl27l.launch.py
++++ b/launch/stl27l.launch.py
+@@ -46,7 +46,9 @@ def generate_launch_description():
+     package='tf2_ros',
+     executable='static_transform_publisher',
+     name='base_link_to_base_laser_stl27l',
+-    arguments=['0','0','0.18','0','0','0','base_link','base_laser']
++    arguments=['--x', '0', '--y', '0', '--z', '0.18',
++               '--roll', '0', '--pitch', '0', '--yaw', '0',
++               '--frame-id', 'base_link', '--child-frame-id', 'base_laser']
+   )
+ 
+ 

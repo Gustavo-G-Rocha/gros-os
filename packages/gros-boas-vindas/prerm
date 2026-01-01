@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+# Bytecode que o Python possa ter deixado ao lado dos módulos (alguém importou como root)
+# sai junto com o pacote; senão o dpkg não consegue apagar /usr/lib/gros/boas-vindas.
+case "$1" in
+    remove|upgrade|deconfigure|failed-upgrade)
+        find /usr/lib/gros/boas-vindas -depth -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+        ;;
+esac
+
+exit 0

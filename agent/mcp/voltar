@@ -1,0 +1,45 @@
+#!/usr/bin/python3 -I
+"""Desfaz o que uma ferramenta do gros-mcp mudou na conta do usuário, chamando-a de novo com o valor de antes.
+
+  voltar FERRAMENTA '{"argumentos": "de antes"}'
+
+Quem chama é o `gros changes undo`, com o campo `anterior` do histórico. O agente consegue escrever nesse histórico: por isso
+só vale ferramenta que não sai da conta do usuário (so_usuario), a entrada passa pelo mesmo esquema e pelas mesmas recusas,
+e só roda num terminal de verdade, com o dono. Funciona com o agente parado, que é quando ele mais quer desfazer.
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+sys.dont_write_bytecode = True
+
+from gros_mcp import servidor  # noqa: E402
+from gros_mcp.registro import REGISTRO, ErroEntrada, ErroFerramenta, validar  # noqa: E402
+
+
+class PeloDono(servidor.Contexto):
+    def _seguir(self) -> None:
+        """Não é o agente que está agindo: a parada de emergência não segura."""
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or not sys.stdin.isatty():
+        print("quem usa é o 'gros changes undo', num terminal", file=sys.stderr)
+        return 2
+    servidor.carregar()
+    f = REGISTRO.get(argv[0])
+    if f is None or not f.so_usuario:
+        print(f"{argv[0]} não se desfaz por aqui", file=sys.stderr)
+        return 1
+    try:
+        args = validar(f.esquema, json.loads(argv[1]))
+        print(f.funcao(args, PeloDono(f, args)).get("resumo") or "feito")
+    except (ValueError, ErroEntrada, ErroFerramenta) as e:
+        print(f"não consegui voltar: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Janela do SSH no GROS (plano 5.4; ADR 0040). Quem chama: o ssh-agent, antes de cada uso de uma chave, e o ssh ou o
+# git sem terminal, quando precisam de uma senha. Sair com erro = não.
+pergunta="${1:-}"
+
+# O ssh-agent pode ter nascido antes da tela, ou numa sessão que já acabou: vale o que o systemd do usuário sabe agora.
+tela="$(systemctl --user show-environment 2>/dev/null | grep -E '^(WAYLAND_DISPLAY|DISPLAY|XAUTHORITY)=[A-Za-z0-9_./:@-]+$')"
+# shellcheck disable=SC2086
+[ -z "$tela" ] || export $tela
+[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || { echo "ssh-askpass: sem tela para perguntar; negado" >&2; exit 1; }
+# janela nativa do Wayland: no XWayland qualquer programa X11 poderia clicar nela (o Modo ROS põe xcb no ambiente)
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then export QT_QPA_PLATFORM=wayland; else unset QT_QPA_PLATFORM; fi
+
+case "${SSH_ASKPASS_PROMPT:-}|$pergunta" in
+    confirm*) ;;
+    *assphrase*)
+        # A senha da chave nunca vai para a carteira: guardada lá, qualquer programa usaria a chave sem clique nenhum.
+        exec kdialog --title "Senha da chave SSH" --password "$pergunta" ;;
+esac
+exec ksshaskpass "$pergunta"
