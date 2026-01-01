@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""gros-lab: o laboratório de VMs do GROS num comando só (plano 9.5 e apêndice J). Uso: python lab/gros-lab ...
+
+    vm criar PERFIL [NOME] [opções]    a-normal, a-fraco ou b-simulado (lab/lab.conf); NOME padrão: o do perfil
+    vm destruir|ligar|desligar|pausar|retomar|clonar|snapshot|tela|listar ...    igual ao lab/vbox/vm.py
+    iso testar ISO [--so-boot] [opções do instalar-iso.py]    instala numa VM e confere (ou só dá boot)
+    bench VM                           mede uma VM instalada
+    caso NOME --vm VM                  roda um caso do lab/noite.ini
+    noite [--limpar] | noite estado | noite agendar [--hora 02:00]
+    guarda [--uma-vez]                 vigia a RAM e a temperatura
+    usb listar|liberar|anexar|recolher
+    relatorio                          o documento dos 10 critérios do Portão
+    limpar [--sem-perguntar]           volta para dentro da cota de disco
+
+"python lab/gros-lab COMANDO --help" explica cada um. Guia de uma página: lab/LEIA-ME.md
+"""
+import subprocess
+import sys
+from pathlib import Path
+
+VBOX = Path(__file__).resolve().parent / "vbox"
+PERFIS = ("a-normal", "a-fraco", "b-simulado")
+
+
+def traduzir(args: list[str]) -> list[str]:
+    """Script de lab/vbox e argumentos dele para um comando do gros-lab; [] se não existe."""
+    cmd, resto = (args[0], args[1:]) if args else ("", [])
+    if cmd == "vm":
+        if resto[:1] == ["criar"] and len(resto) > 1 and resto[1] in PERFIS:
+            perfil, resto = resto[1], resto[2:]
+            nome = resto.pop(0) if resto and not resto[0].startswith("-") else perfil
+            return ["vm.py", "criar", nome, "--perfil", perfil, *resto]
+        return ["vm.py", *resto]
+    if cmd == "iso" and resto[:1] == ["testar"]:
+        return ["noturno.py", "iso", *resto[1:]]
+    if cmd == "bench" and resto:
+        return ["noturno.py", "caso", "bench", "--vm", *resto]
+    if cmd == "noite" and resto[:1] in (["estado"], ["agendar"]):
+        return ["noturno.py", *resto]
+    if cmd in ("noite", "caso"):
+        return ["noturno.py", cmd, *resto]
+    if cmd in ("guarda", "usb", "relatorio", "limpar"):
+        return [f"{cmd}.py", *resto]
+    return []
+
+
+def main() -> int:
+    alvo = traduzir(sys.argv[1:])
+    if not alvo:
+        print(__doc__)
+        return 0 if sys.argv[1:] in ([], ["--help"], ["-h"]) else 2
+    return subprocess.call([sys.executable, str(VBOX / alvo[0]), *alvo[1:]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

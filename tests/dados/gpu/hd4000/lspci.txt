@@ -1,0 +1,12 @@
+00:00.0 Host bridge [0600]: Intel Corporation 3rd Gen Core processor DRAM Controller [8086:0154] (rev 09)
+	Subsystem: Dell Device [1028:0535]
+	Kernel driver in use: ivb_uncore
+00:02.0 VGA compatible controller [0300]: Intel Corporation 3rd Gen Core processor Graphics Controller [8086:0166] (rev 09)
+	DeviceName:  Onboard IGD
+	Subsystem: Dell Device [1028:0535]
+	Kernel driver in use: i915
+	Kernel modules: i915
+00:14.0 USB controller [0c03]: Intel Corporation 7 Series/C210 Series Chipset Family USB xHCI Host Controller [8086:1e31] (rev 04)
+	Subsystem: Dell Device [1028:0535]
+	Kernel driver in use: xhci_hcd
+	Kernel modules: xhci_pci

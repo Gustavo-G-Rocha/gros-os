@@ -1,0 +1,17 @@
+[Unit]
+Description=GROS — escolhe o driver da placa NVIDIA neste boot (nvidia, nouveau ou nenhum)
+DefaultDependencies=no
+# só faz sentido com o pacote da NVIDIA instalado (é ele que proíbe o nouveau)
+ConditionPathExists=/usr/lib/modprobe.d/nvidia-graphics-drivers.conf
+# antes de o udev ler a configuração do modprobe e carregar os módulos das placas
+Before=systemd-udevd.service systemd-udev-trigger.service systemd-modules-load.service sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# se travar, o boot segue com o padrão do pacote (nouveau proibido)
+TimeoutStartSec=15s
+ExecStart=/usr/lib/gros/hw/gpu-escolher
+
+[Install]
+WantedBy=sysinit.target

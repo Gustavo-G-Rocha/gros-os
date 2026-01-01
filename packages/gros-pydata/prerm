@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = remove ] && [ -z "${DPKG_ROOT:-}" ]; then
+    /usr/lib/gros/pydata/ambiente apagar
+fi
+
+exit 0

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GROS (plano mestre 8.3: ".dig abre no próprio Digital"). O shared-mime-info do Ubuntu 26.04 não conhece
+     *.dig. Mesmo tipo e mesmo glob do linux/digital-simulator.xml que vem no Digital.zip do fornecedor, mais o
+     comentário em pt_BR; fica no repositório para o conferidor de tipos (tools/checar-mime.py) enxergar. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-digital">
+    <comment>Digital circuit</comment>
+    <comment xml:lang="pt_BR">Circuito do Digital (simulador de lógica)</comment>
+    <glob pattern="*.dig"/>
+  </mime-type>
+</mime-info>
