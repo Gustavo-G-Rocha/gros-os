@@ -1,0 +1,26 @@
+# GROS (ADR 0012): grava UM registro vindo de gros-registro.socket (quem mandou vem do SO_PEERCRED).
+[Unit]
+Description=GROS — grava um registro do agente
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gros/agent/registrar
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=15
+ProtectSystem=strict
+ReadWritePaths=/var/log/gros/agent/registro
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+SystemCallArchitectures=native

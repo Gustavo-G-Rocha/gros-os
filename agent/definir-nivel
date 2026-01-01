@@ -1,0 +1,143 @@
+#!/bin/sh
+# /usr/lib/gros/agent/definir-nivel <0|1|2|3> — roda como root, chamado por `gros agent level`.
+# Troca o nível de autonomia em três lugares:
+#   [porta]  /etc/gros/agent.level                       (o portão de risco lê)
+#   [sudo]   /etc/sudoers.d/gros-agent                   (sem senha só nos níveis 2 e 3; o que sobe a
+#                                                         autonomia pede senha sempre; nada enquanto parado)
+#   [modo]   /etc/claude-code/managed-settings.d/20-gros-nivel.json  (modo de permissão do Claude Code)
+#
+#   [grupo]  nos níveis 2 e 3, quem pediu (SUDO_UID ou PKEXEC_UID) entra no grupo gros-agent, o da regra [sudo], ou
+#            sai dele (ADR 0012 §10; ver grupo_do_dono abaixo)
+#
+# Ordem pensada para nunca existir um estado intermediário mais solto que o de partida:
+#   subindo:  porta -> sudo -> modo      descendo:  modo -> sudo -> porta
+# Se qualquer passo falhar, cai para o nível 0 (agente desligado) e avisa.
+set -eu
+
+# Conteúdo do /etc/sudoers.d/gros-agent dos níveis 2 e 3 ($1 = "intermediario" quando ligado).
+conteudo_sudo() {
+    echo '# gerado por gros agent level — não edite'
+    # PROTÓTIPO desligado por padrão (achado 2, ADR 0012): com /etc/gros/sudo-intermediario, o sudo sem
+    # senha do agente só alcança o intermediário do lado do root, que reclassifica cada comando.
+    if [ "${1:-}" = intermediario ]; then
+        echo '%gros-agent ALL=(root) NOPASSWD: /usr/lib/gros/agent/sudo-portao'
+    else
+        echo '%gros-agent ALL=(ALL) NOPASSWD: ALL'
+    fi
+    # O que SOBE a autonomia pede a senha do dono sempre, também para quem está no grupo: no sudoers vale a
+    # ÚLTIMA regra que casa, então esta linha vem depois. Sem ela o 'sudo -k' não pedia nada (o -k só joga
+    # fora a senha guardada) e o agente subiria o próprio nível/perfil por um pseudo-terminal (script -c;
+    # achado 16 da junção; ADR 0012 §10). Descer para o nível 0 e voltar ao perfil pro continuam sem senha.
+    echo '%gros-agent ALL=(root) PASSWD: /usr/lib/gros/agent/retomar, /usr/lib/gros/agent/definir-plano max, /usr/lib/gros/agent/definir-nivel 1, /usr/lib/gros/agent/definir-nivel 2, /usr/lib/gros/agent/definir-nivel 3, /usr/bin/python3 -I /usr/lib/gros/agent/ficha.py *, /usr/bin/python3 /usr/lib/gros/agent/ficha.py *, /usr/bin/rm -f /etc/gros/agent.disabled'
+}
+
+# só mostra o conteúdo (teste e conferência; não precisa de root, não mexe em nada)
+if [ "${1:-}" = --regra-sudo ]; then
+    conteudo_sudo "${2:-}"
+    exit 0
+fi
+
+nivel="${1:-}"
+case "$nivel" in 0|1|2|3) ;; *) echo "uso: definir-nivel 0|1|2|3" >&2; exit 2 ;; esac
+[ "$(id -u)" = 0 ] || { echo "definir-nivel: precisa de root" >&2; exit 1; }
+
+ETC_GROS="${GROS_ETC:-/etc/gros}"
+ETC_CLAUDE="${GROS_ETC_CLAUDE:-/etc/claude-code}"
+SUDOERS_D="${GROS_SUDOERS_D:-/etc/sudoers.d}"
+MODELOS="${GROS_NIVEIS:-/usr/share/gros/agent/niveis}"
+arq_nivel="$ETC_GROS/agent.level"
+arq_modo="$ETC_CLAUDE/managed-settings.d/20-gros-nivel.json"
+arq_sudo="$SUDOERS_D/gros-agent"
+
+atual=0
+[ -r "$arq_nivel" ] && atual="$(cat "$arq_nivel" 2>/dev/null || echo 0)"
+case "$atual" in 0|1|2|3) ;; *) atual=0 ;; esac
+
+porta() {   # $1 = nível
+    mkdir -p "$ETC_GROS"
+    printf '%s\n' "$1" > "$arq_nivel.novo"
+    chmod 644 "$arq_nivel.novo"
+    mv "$arq_nivel.novo" "$arq_nivel"
+}
+
+sudo_regra() {   # $1 = nível
+    if [ "$1" -ge 2 ] && [ -e "$ETC_GROS/agent.disabled" ]; then
+        # parada de emergência: o sudo sem senha do agente só volta no 'gros agent start' (o retomar reaplica)
+        echo "definir-nivel: agente parado — a regra do sudo volta no 'gros agent start'." >&2
+        rm -f "$arq_sudo"
+    elif [ "$1" -ge 2 ]; then
+        if [ ! -d "$SUDOERS_D" ]; then
+            echo "definir-nivel: aviso: $SUDOERS_D não existe (sudo não instalado?) — sem regra de sudo." >&2
+            return 0
+        fi
+        tmp="$(mktemp)"
+        if [ -e "$ETC_GROS/sudo-intermediario" ]; then conteudo_sudo intermediario; else conteudo_sudo; fi > "$tmp"
+        if command -v visudo >/dev/null 2>&1; then
+            visudo -cf "$tmp" >/dev/null
+        fi
+        install -m 0440 -o root -g root "$tmp" "$arq_sudo"
+        rm -f "$tmp"
+    else
+        rm -f "$arq_sudo"
+    fi
+}
+
+modo() {   # $1 = nível
+    if [ "$1" = 0 ]; then
+        rm -f "$arq_modo"
+        return 0
+    fi
+    mkdir -p "$ETC_CLAUDE/managed-settings.d"
+    # JSON inválido em managed-settings.d impede o Claude Code de abrir: confere antes de trocar
+    python3 -c 'import json,sys; assert isinstance(json.load(open(sys.argv[1])), dict)' "$MODELOS/$1.json"
+    cp "$MODELOS/$1.json" "$arq_modo.novo"
+    chmod 644 "$arq_modo.novo"
+    mv "$arq_modo.novo" "$arq_modo"
+}
+
+# Só com o intermediário do sudo ligado (/etc/gros/sudo-intermediario) o dono entra no grupo: aí a regra alcança só o
+# sudo-portao, que reclassifica cada comando como root. Sem ele a regra é 'NOPASSWD: ALL', sudo sem senha por baixo do
+# piso, e por isso quem estiver no grupo sai. Quem baixa o nível sem senha (baixar-nivel, do assistente) tira o
+# PKEXEC_UID do ambiente: sem saber quem é, nada aqui mexe em grupo.
+grupo_do_dono() {   # $1 = nível
+    uid="${PKEXEC_UID:-${SUDO_UID:-}}"
+    case "$uid" in ''|*[!0-9]*) return 0 ;; esac
+    # só gente: nem conta de sistema, nem o nobody
+    if [ "$1" -lt 2 ] || [ "$uid" -lt 1000 ] || [ "$uid" -ge 60000 ]; then return 0; fi
+    usuario="$(getent passwd "$uid" | cut -d: -f1)"
+    [ -n "$usuario" ] || return 0
+    getent group gros-agent >/dev/null || addgroup --system --quiet gros-agent
+    dentro=nao
+    if id -nG "$usuario" | tr ' ' '\n' | grep -qx gros-agent; then dentro=sim; fi
+    case "$([ -e "$ETC_GROS/sudo-intermediario" ] && echo ligado || echo desligado):$dentro" in
+        ligado:sim)
+            echo "grupo gros-agent: $usuario já estava" ;;
+        ligado:nao)
+            gpasswd -a "$usuario" gros-agent >/dev/null
+            echo "grupo gros-agent: $usuario adicionado (vale a partir do próximo login: saia da sessão e entre de novo)" ;;
+        desligado:sim)
+            gpasswd -d "$usuario" gros-agent >/dev/null
+            echo "grupo gros-agent: $usuario retirado (sem o intermediário do sudo, o grupo daria sudo sem senha por baixo do piso)" ;;
+        desligado:nao)
+            echo "grupo gros-agent: $usuario fica de fora (o sudo do agente pede senha até o intermediário do sudo ser ligado)" ;;
+    esac
+}
+
+fechar_tudo() {
+    trap - EXIT
+    rm -f "$arq_modo" "$arq_modo.novo" "$arq_sudo" "$arq_nivel.novo" 2>/dev/null || true
+    mkdir -p "$ETC_GROS" 2>/dev/null && printf '0\n' > "$arq_nivel" 2>/dev/null || true
+    echo "definir-nivel: FALHOU ao aplicar o nível $nivel — agente deixado no nível 0 (desligado)." >&2
+    exit 1
+}
+trap fechar_tudo EXIT
+
+if [ "$nivel" -ge "$atual" ]; then
+    porta "$nivel"; sudo_regra "$nivel"; modo "$nivel"
+else
+    modo "$nivel"; sudo_regra "$nivel"; porta "$nivel"
+fi
+
+trap - EXIT
+echo "nível de autonomia do agente: $nivel"
+grupo_do_dono "$nivel" || { echo "definir-nivel: o nível vale, mas não consegui acertar o grupo gros-agent" >&2; exit 1; }

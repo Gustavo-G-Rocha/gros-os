@@ -1,0 +1,69 @@
+=== START CALAMARES 3.3.14
+2026-12-22 - 20:27:03 [6]:     Building partition information map
+2026-12-22 - 20:27:03 [6]:     .. partitions on "/dev/nbd0"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "/dev/nbd0p1" "/dev/nbd0p1"
+     mountPoint: :   "/boot/efi"
+     fs: :   "fat32"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "/dev/nbd0p2" "/dev/nbd0p2"
+     mountPoint: :   ""
+     fs: :   "unknown"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "/dev/nbd0p3" "/dev/nbd0p3"
+     mountPoint: :   ""
+     fs: :   "ntfs"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "" "New Partition"
+     mountPoint: :   "/"
+     fs: :   "btrfs"
+     claimed :   "true"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "" "unallocated"
+     mountPoint: :   ""
+     fs: :   "unknown"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "/dev/nbd0p4" "/dev/nbd0p4"
+     mountPoint: :   ""
+     fs: :   "ntfs"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]: QStringList findEssentialLVs(const QList<PartitionCoreModule::DeviceInfo*>&)
+2026-12-22 - 20:27:03 [6]:     Checking LVM use on 1 devices
+2026-12-22 - 20:27:03 [6]: QVariantList FillGlobalStorageJob::createPartitionList() const
+2026-12-22 - 20:27:03 [6]:     Building partition information map
+2026-12-22 - 20:27:03 [6]:     .. partitions on "/dev/nbd0"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "/dev/nbd0p1" "/dev/nbd0p1"
+     mountPoint: :   "/boot/efi"
+     fs: :   "fat32"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "/dev/nbd0p2" "/dev/nbd0p2"
+     mountPoint: :   ""
+     fs: :   "unknown"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "/dev/nbd0p3" "/dev/nbd0p3"
+     mountPoint: :   ""
+     fs: :   "ntfs"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "" "New Partition"
+     mountPoint: :   "/"
+     fs: :   "btrfs"
+     claimed :   "true"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "" "unallocated"
+     mountPoint: :   ""
+     fs: :   "unknown"
+     claimed :   "false"
+2026-12-22 - 20:27:03 [6]:     ..  mapping for "/dev/nbd0p4" "/dev/nbd0p4"
+     mountPoint: :   ""
+     fs: :   "ntfs"
+     claimed :   "false"
+2026-12-22 - 20:27:05 [6]: QStringList findEssentialLVs(const QList<PartitionCoreModule::DeviceInfo*>&)
+2026-12-22 - 20:27:05 [6]:     Checking LVM use on 1 devices
+2026-12-22 - 20:27:05 [6]: void Calamares::JobThread::finalize()
+2026-12-22 - 20:27:05 [6]:     There are 8 jobs, total weight 2
+2026-12-22 - 20:27:05 [6]:     .. Job 1 "gros_freio" +wt 1 tot.wt 1
+2026-12-22 - 20:27:05 [6]:     .. Job 2 "Gerenciando configurações de auto-montagem…" +wt 0.142857 tot.wt 1.14286
+2026-12-22 - 20:27:05 [6]:     .. Job 3 "Limpando todas as montagens temporárias…" +wt 0.142857 tot.wt 1.28571
+2026-12-22 - 20:27:05 [6]:     .. Job 4 "Limpar as montagens para as operações nas partições em /dev/nbd0" +wt 0.142857 tot.wt 1.42857
+2026-12-22 - 20:27:05 [6]:     .. Job 5 "Redimensionar partição /dev/nbd0p3" +wt 0.142857 tot.wt 1.57143
+2026-12-22 - 20:27:05 [6]:     .. Job 6 "Criar nova partição de 3174MiB em /dev/nbd0 (nbd0) com entradas gros" +wt 0.142857 tot.wt 1.71429
+2026-12-22 - 20:27:05 [6]:     .. Job 7 "Definir informações da partição" +wt 0.142857 tot.wt 1.85714
+2026-12-22 - 20:27:05 [6]:     .. Job 8 "Gerenciando configurações de auto-montagem…" +wt 0.142857 tot.wt 2
+2026-12-22 - 20:27:05 [6]: virtual void Calamares::JobThread::run()

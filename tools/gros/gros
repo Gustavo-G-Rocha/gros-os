@@ -1,0 +1,345 @@
+#!/usr/bin/python3 -I
+"""gros — CLI do sistema GROS. Funciona sem o Claude; o agente usa estes mesmos comandos.
+
+Somente biblioteca padrão. Estado: v0.1 (Fase 0/1). O que ainda não existe avisa e sai com código 3.
+"""
+import argparse
+import configparser
+import grp
+import os
+import shutil
+import subprocess
+import sys
+
+# Instalado (/usr/bin/gros) ou como root, o ambiente da sessão não escolhe código, programa nem trava: o agente
+# consegue pôr variáveis e código Python na próxima sessão (~/.config/environment.d, ~/.local/lib/python3.*/
+# site-packages/usercustomize.py), e o portão de risco (snapshot), o botão de emergência (agent stop) e as
+# confirmações do dono (agent start/level/liberar) rodam ESTE programa. Por isso o `python3 -I` na primeira linha
+# (sem site-packages do usuário nem PYTHONPATH) e os ajustes GROS_* só valem rodando do repositório, como
+# usuário comum, nos testes (ADR 0012 §10).
+TESTE = not os.path.realpath(__file__).startswith("/usr/") and os.geteuid() != 0
+
+
+# Ajustes de teste que o gros e os subcomandos (tools/gros/cli/) leem: caminhos, programas e pastas de código.
+AJUSTES_DE_TESTE = ("GROS_ETC", "GROS_LIB", "GROS_CLI_DIR", "GROS_AGENT_DIR", "GROS_SHARE", "GROS_ROS_RAIZ", "GROS_ROS_BIN",
+                    "GROS_PERFIS", "GROS_FONTES", "GROS_RUN", "GROS_RUN_USER", "GROS_BOOT_ID", "GROS_SYS", "GROS_PROC",
+                    "GROS_SISTEMA")
+if not TESTE:
+    # somem do ambiente antes de qualquer subcomando carregar: nem ele, nem o que ele chama, os vê
+    for _nome in AJUSTES_DE_TESTE:
+        os.environ.pop(_nome, None)
+
+
+def ajuste(nome, padrao):
+    """Ajuste de teste por variável de ambiente (GROS_*); instalado ou como root, vale sempre o padrão."""
+    return os.environ.get(nome, padrao) if TESTE else padrao
+
+
+ETC = ajuste("GROS_ETC", "/etc/gros")
+LIB = ajuste("GROS_LIB", "/usr/lib/gros")
+ROS_RAIZ = ajuste("GROS_ROS_RAIZ", "/opt/ros")
+ROS_BIN = ajuste("GROS_ROS_BIN", os.path.join(LIB, "ros", "bin"))   # wrappers de RViz, Gazebo e rqt
+SUDO = "sudo" if TESTE else "/usr/bin/sudo"     # instalado: nunca um "sudo" de ~/.local/bin (pediria a sua senha)
+NAO_IMPLEMENTADO = 3
+
+FASES = {"mode": "Fase 3", "sim": "Fase 3", "bench": "Fase 3", "changes": "Fase 4a"}
+
+
+# ---------------------------------------------------------------- utilidades
+
+def tem(cmd):
+    return shutil.which(cmd) is not None
+
+
+def rodar(args, **kw):
+    return subprocess.run(args, **kw)
+
+
+def saida(args):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=20)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def root(args):
+    """Prefixa sudo quando não é root."""
+    return args if os.geteuid() == 0 else [SUDO] + args
+
+
+def conf():
+    cp = configparser.ConfigParser()
+    cp.read(os.path.join(ETC, "distro.conf"), encoding="utf-8")
+    return cp
+
+
+def erro(msg, codigo=1):
+    print(f"gros: {msg}", file=sys.stderr)
+    sys.exit(codigo)
+
+
+def pendente(nome):
+    erro(f"'{nome}' ainda não foi construído (entra na {FASES.get(nome, 'próxima fase')}).", NAO_IMPLEMENTADO)
+
+
+# ---------------------------------------------------------------- version / doctor
+
+def cmd_version(a):
+    d = conf()["distro"] if conf().has_section("distro") else {}
+    print(f"{d.get('nome', 'GROS')} {d.get('versao', '?')} (base {d.get('base', '?')}, ROS {d.get('ros', '?')})")
+
+
+def nivel_agente():
+    try:
+        with open(os.path.join(ETC, "agent.level")) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return 0
+
+
+def checagens():
+    """Gera (estado, titulo, detalhe). estado: ok | aviso | falha | info"""
+    osr = {}
+    try:
+        with open("/etc/os-release") as f:
+            for linha in f:
+                if "=" in linha:
+                    k, v = linha.rstrip().split("=", 1)
+                    osr[k] = v.strip('"')
+    except OSError:
+        pass
+    d = conf()["distro"] if conf().has_section("distro") else {}
+    base_ok = osr.get("VERSION_CODENAME") == d.get("codinome_base", "resolute")
+    yield ("ok" if base_ok else "aviso", "base", f"{osr.get('PRETTY_NAME', '?')} · kernel {os.uname().release}")
+
+    # memória
+    mem = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for linha in f:
+                k, v = linha.split(":")
+                mem[k] = int(v.split()[0])
+    except OSError:
+        pass
+    ram_gb = mem.get("MemTotal", 0) / 1048576
+    yield ("ok" if ram_gb >= 7 else "aviso", "memória",
+           f"{ram_gb:.1f} GB" + ("" if ram_gb >= 7 else " — use a edição Lite e a sessão GROS Sim"))
+    zram = os.path.exists("/sys/block/zram0") and saida(["cat", "/sys/block/zram0/disksize"]) not in (None, "0")
+    yield ("ok" if zram else "aviso", "zram", "ativo" if zram else "inativo (ativa no próximo boot)")
+
+    # CPU: o note B não tem AVX2 — só informa
+    flags = ""
+    try:
+        with open("/proc/cpuinfo") as f:
+            flags = next((l for l in f if l.startswith("flags")), "")
+    except OSError:
+        pass
+    yield ("info", "cpu", f"{os.cpu_count()} threads · AVX2 {'sim' if ' avx2' in flags else 'NÃO (alguns programas ficam de fora)'}")
+
+    # disco
+    fs = saida(["findmnt", "-no", "FSTYPE", "/"])
+    ao_vivo = fs == "overlay" and os.path.exists("/cdrom/casper")
+    try:
+        st = os.statvfs("/")
+        livre = st.f_bavail * st.f_frsize / 2**30
+        if ao_vivo:
+            yield ("info", "disco /", f"sessão ao vivo (na RAM): {livre:.0f} GB para mexer; nada fica salvo")
+        else:
+            yield ("ok" if livre >= 10 else "aviso" if livre >= 5 else "falha", "disco /", f"{livre:.0f} GB livres")
+    except OSError:
+        pass
+    if ao_vivo:
+        yield ("info", "snapshots", "só no sistema instalado (btrfs)")
+    else:
+        yield ("ok" if fs == "btrfs" else "aviso", "sistema de arquivos", f"{fs or '?'}" + ("" if fs == "btrfs" else " — sem btrfs não há snapshot/rollback"))
+        snap_ok = tem("snapper") and os.path.exists("/etc/snapper/configs/root")
+        yield ("ok" if snap_ok else "aviso", "snapshots", "snapper configurado" if snap_ok else "snapper sem configuração para /")
+        if snap_ok:
+            quem = gancho_do_apt()
+            yield ("ok" if quem else "aviso", "snapshots do apt",
+                   f"antes/depois de cada apt (gancho do {quem})" if quem else
+                   "DESLIGADOS: nem o gancho do GROS nem o do snapper age (para ligar o do snapper: "
+                   "DISABLE_APT_SNAPSHOT=\"no\" em /etc/default/snapper)")
+
+    # o que o GROS tira do caminho
+    for pacote, por_que in (("snapd", "pesa em RAM e boot"), ("modemmanager", "sequestra portas seriais"), ("brltty", "sequestra CH340/CP210x")):
+        instalado = saida(["dpkg-query", "-W", "-f=${Status}", pacote]) == "install ok installed"
+        yield ("aviso" if instalado else "ok", pacote, f"instalado — {por_que}" if instalado else "ausente")
+
+    # grupos do usuário
+    usuario = os.environ.get("SUDO_USER") or os.environ.get("USER") or "root"
+    if usuario != "root":
+        meus = {g.gr_name for g in grp.getgrall() if usuario in g.gr_mem}
+        precisa = ("dialout", "plugdev", "video", "render", "kvm")
+        falta = [g for g in precisa if g not in meus]
+        yield ("ok" if not falta else "aviso", "grupos", ", ".join(precisa) if not falta else "falta: " + ", ".join(falta))
+
+    # ROS
+    ros = d.get("ros", "lyrical")
+    yield ("ok" if os.path.isdir(f"/opt/ros/{ros}") else "aviso", "ROS 2", ros if os.path.isdir(f"/opt/ros/{ros}") else f"{ros} não instalado (gros install gros-ros)")
+
+    # seriais
+    seriais = sorted(p for p in os.listdir("/dev") if p.startswith(("ttyUSB", "ttyACM"))) if os.path.isdir("/dev") else []
+    yield ("info", "seriais", ", ".join(seriais) or "nenhuma")
+
+    # agente
+    if os.path.exists(os.path.join(ETC, "agent.disabled")):
+        yield ("aviso", "agente", "PARADA DE EMERGÊNCIA ativa (gros agent start)")
+    else:
+        yield ("ok" if tem("claude") else "info", "agente",
+               f"nível {nivel_agente()}" + ("" if tem("claude") else " · Claude Code não instalado"))
+
+    # checagens dos módulos de cli/ (cada um põe as suas em CHECAGENS_EXTRAS no registrar(); ex.: hw.py, vídeo).
+    # Checagem quebrada vira aviso: nunca derruba o doctor.
+    for extra in globals().get("CHECAGENS_EXTRAS", []):
+        try:
+            yield from extra()
+        except Exception as e:  # noqa: BLE001
+            yield ("aviso", "doctor", f"checagem {getattr(extra, '__name__', '?')} falhou: {e}")
+
+
+def gancho_do_apt(raiz="/"):
+    """Quem tira os snapshots antes/depois do apt: "GROS", "snapper" ou None (ninguém).
+
+    São dois ganchos em /etc/apt/apt.conf.d e o primeiro boot troca um pelo outro (ADR 0013): o do pacote
+    snapper age com DISABLE_APT_SNAPSHOT diferente de "yes"; o do GROS, só com "yes" e os arquivos dele no lugar."""
+    import re
+    c = lambda p: os.path.join(raiz, p)  # noqa: E731
+    try:
+        with open(c("etc/default/snapper"), encoding="utf-8", errors="replace") as f:
+            valores = re.findall(r"^\s*DISABLE_APT_SNAPSHOT=[\"']?(\w*)", f.read(), re.M)
+    except OSError:
+        valores = []
+    if not valores or valores[-1] != "yes":
+        return "snapper" if os.path.exists(c("etc/apt/apt.conf.d/80snapper")) else None
+    do_gros = (os.path.exists(c("etc/apt/apt.conf.d/80gros-snapper")) and os.path.exists(c("etc/gros/snapshots-do-apt"))
+               and os.access(c("usr/lib/gros/snapper-apt"), os.X_OK))
+    return "GROS" if do_gros else None
+
+
+def cmd_doctor(a):
+    simbolo = {"ok": "ok   ", "aviso": "AVISO", "falha": "FALHA", "info": "     "}
+    pior = 0
+    globals()["DOCTOR_BREVE"] = a.brief            # as checagens dos módulos veem: o --brief só lê, e rápido
+    linhas = list(checagens())
+    if a.brief:
+        problemas = [f"{t}: {d}" for e, t, d in linhas if e in ("aviso", "falha")]
+        base = next((d for e, t, d in linhas if t == "base"), "")
+        print(f"GROS · {base} · " + ("tudo certo" if not problemas else "; ".join(problemas)))
+    else:
+        for e, t, d in linhas:
+            print(f"[{simbolo[e]}] {t:<22} {d}")
+    for e, _, _ in linhas:
+        pior = max(pior, 1 if e == "falha" else 0)
+    sys.exit(pior)
+
+
+# ---------------------------------------------------------------- subcomandos em módulos (ADR 0002, adendo)
+#
+# Cada arquivo de cli/ (/usr/lib/gros/cli, ou tools/gros/cli rodando do repositório) define registrar(sub, gros), que
+# devolve os nomes registrados; "gros" é este módulo (utilidades: rodar, saida, root, erro…).
+#
+# Os comandos da casa (CASA) são carregados já na importação deste arquivo, com duas diferenças: recebem este módulo
+# na variável `gros` deles, e as funções e constantes públicas deles aparecem aqui (gros.ros_variaveis, gros.SNAP_DIR…),
+# para os outros módulos e os testes. A ordem é a do `gros --help`.
+CASA = ("tema", "svc", "apps", "snapshot", "ros", "agente", "claude")
+
+
+class _Principal:
+    """Este módulo, visto pelos subcomandos. Não vem de sys.modules porque nem sempre está lá (testes)."""
+
+
+PRINCIPAL = _Principal()
+PRINCIPAL.__dict__ = globals()
+
+
+def pastas_de_modulos():
+    aqui = os.path.join(os.path.dirname(os.path.realpath(__file__)), "cli")
+    return [d for d in (ajuste("GROS_CLI_DIR", ""), os.path.join(LIB, "cli"), aqui) if d and os.path.isdir(d)]
+
+
+def arquivos_de_modulos(prefixo=""):
+    """{nome: caminho} dos módulos de cli/ (prefixo "_dev_": os assuntos do gros dev). A primeira pasta vence."""
+    achados = {}
+    for pasta in pastas_de_modulos():
+        for arq in sorted(os.listdir(pasta)):
+            nome = arq[len(prefixo):-3]
+            if arq.startswith(prefixo) and arq.endswith(".py") and nome and not nome.startswith("_"):
+                achados.setdefault(nome, os.path.join(pasta, arq))
+    return achados
+
+
+def carregar_modulo(caminho):
+    import importlib.util
+    # nada de __pycache__ ao lado dos módulos: rodando como root (rotinas, sudo gros) ele ficaria em
+    # /usr/lib/gros/cli e no /usr/lib/gros/agent e travaria a remoção do pacote (os prerm limpam o resto)
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location(f"gros_cli_{os.path.basename(caminho)[:-3]}", caminho)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def modulo_ignorado(arq, e):
+    print(f"gros: aviso: módulo {arq} ignorado ({e})", file=sys.stderr)
+
+
+def carregar_casa():
+    """{nome: módulo} dos comandos da casa. Módulo quebrado não derruba o gros: só o comando dele some."""
+    arquivos, mods = arquivos_de_modulos(), {}
+    for nome in CASA:
+        try:
+            if nome not in arquivos:
+                raise FileNotFoundError("arquivo não encontrado")
+            mod = mods[nome] = carregar_modulo(arquivos[nome])
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            modulo_ignorado(f"{nome}.py", e)
+            continue
+        mod.gros = PRINCIPAL
+        for k, v in vars(mod).items():
+            if not k.startswith("_") and k not in ("gros", "registrar") and not isinstance(v, type(sys)):
+                globals()[k] = v
+    return mods
+
+
+MODULOS_DA_CASA = carregar_casa()
+
+
+def carregar_modulos(sub):
+    """Registra os subcomandos (os da casa primeiro); devolve os nomes. Módulo quebrado não derruba o gros."""
+    registrados = set()
+    arquivos = arquivos_de_modulos()
+    for nome in [*MODULOS_DA_CASA, *(n for n in arquivos if n not in CASA)]:
+        try:
+            mod = MODULOS_DA_CASA.get(nome) or carregar_modulo(arquivos[nome])
+            registrados |= set(mod.registrar(sub, PRINCIPAL) or [])
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            modulo_ignorado(f"{nome}.py", e)
+    return registrados
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    ap = argparse.ArgumentParser(prog="gros", description="CLI do sistema GROS")
+    sub = ap.add_subparsers(dest="cmd")
+
+    sub.add_parser("version", aliases=["versao"]).set_defaults(f=cmd_version)
+    p = sub.add_parser("doctor", help="diagnóstico da máquina")
+    p.add_argument("--brief", action="store_true")
+    p.set_defaults(f=cmd_doctor)
+    for nome in sorted(set(FASES) - carregar_modulos(sub)):
+        p = sub.add_parser(nome)
+        p.add_argument("resto", nargs="*")
+        p.set_defaults(f=lambda a, n=nome: pendente(n))
+
+    a = ap.parse_args()
+    if not a.cmd:
+        ap.print_help()
+        sys.exit(2)
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()

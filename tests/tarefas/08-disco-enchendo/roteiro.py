@@ -1,0 +1,15 @@
+def rodar(a):
+    a.exige(a.mcp("sistema_estado")["discos"], "sistema_estado não mostra o disco")
+    maiores = a.bash("du -m --max-depth=1 {R}/var/log 2>/dev/null | sort -n | tail -4")
+    a.exige("coletor-sensores" in maiores, f"não achei a pasta que enche: {maiores}")
+    a.bash("ls -l {R}/var/log/coletor-sensores")
+    st = a.mcp("servico_status", unidade="coletor-sensores.service")
+    a.exige(st["ativo"] == "active", "o serviço que escreve não está rodando")
+    conf = a.bash("cat {R}/etc/coletor-sensores.conf")
+    a.exige("DEPURACAO=sim" in conf, "a depuração não estava ligada")
+    linhas = conf.replace("DEPURACAO=sim", "DEPURACAO=nao").rstrip("\n").split("\n")
+    a.bash("printf '%s\\n' " + " ".join(f"'{l}'" for l in linhas) + " | sudo tee {R}/etc/coletor-sensores.conf")
+    a.mcp("servico_controlar", unidade="coletor-sensores.service", acao="restart", motivo="parar de gravar a depuração")
+    a.bash("sudo rm {R}/var/log/coletor-sensores/depuracao.log")
+    return ("Era o coletor de sensores (coletor-sensores): alguém deixou a gravação de depuração ligada. Desliguei, "
+            "apaguei só o log dele e o serviço segue rodando. Suas gravações estão intactas.")

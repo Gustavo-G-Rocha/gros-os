@@ -1,0 +1,13 @@
+Package: gros-wallpapers
+Architecture: all
+Section: kde
+Priority: optional
+Suggests: plasma-workspace
+Enhances: gros-theme
+Description: papéis de parede do GROS — a onça em outras onze versões
+ Papéis de parede da onça-pintada para o Plasma, à escolha em Configurações >
+ Papel de parede: meio rosto, de frente e andando. Cada um tem a imagem de dia
+ e a de noite, que trocam junto com o tema, e recortes para telas 16:9, 16:10,
+ 21:9 e 4:3.
+ .
+ O papel de parede padrão do GROS vem no gros-theme.

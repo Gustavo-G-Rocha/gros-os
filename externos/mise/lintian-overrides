@@ -1,0 +1,7 @@
+# mise: binário oficial do fornecedor (Rust), reempacotado sem recompilar (ADR 0047).
+
+# Layout do GROS para binário de fornecedor: /opt/gros-extras/<pacote> (como o ROS em /opt/ros).
+mise: dir-or-file-in-opt
+# O fornecedor liga o libyaml dentro do programa e publica com símbolos; não mexemos no binário.
+mise: embedded-library
+mise: unstripped-binary-or-object

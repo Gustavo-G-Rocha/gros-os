@@ -1,0 +1,22 @@
+# GROS (ADR 0012): registro do agente. Os hooks rodam como o usuário e mandam cada registro por aqui;
+# quem grava é o root (gros-registro@.service), então o agente não reescreve nem apaga o próprio histórico.
+[Unit]
+Description=GROS — registro do agente (histórico de mudanças que só o root grava)
+
+[Socket]
+ListenStream=/run/gros/registro.sock
+SocketMode=0666
+DirectoryMode=0755
+Accept=yes
+MaxConnections=32
+MaxConnectionsPerSource=16
+# Uma rajada de conexões (o agente enchendo o socket) NÃO pode derrubar o socket: com o limite de ativação
+# padrão (200 em 2 s) o systemd põe a unidade em falha e tudo passaria a cair na reserva do usuário, o mesmo
+# que 'systemctl stop gros-registro.socket' (piso). Sem o limite fatal; a rajada só fica mais lenta (PollLimit)
+# e o registrar recusa acima da taxa por uid (achado 15 da junção).
+TriggerLimitIntervalSec=0
+PollLimitIntervalSec=2s
+PollLimitBurst=100
+
+[Install]
+WantedBy=sockets.target
