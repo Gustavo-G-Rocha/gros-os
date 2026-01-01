@@ -1,0 +1,27 @@
+# GROS — câmeras Intel RealSense e RealSense (o ros-lyrical-librealsense2 não traz regra udev; ADR 0035).
+#
+# Os números são os da regra oficial da versão empacotada, config/99-realsense-libusb.rules da librealsense 2.59.2
+# (https://github.com/realsenseai/librealsense, Apache-2.0). O que muda: lá qualquer conta e qualquer programa abre a câmera
+# (0666, e 0777 no /sys); aqui, o usuário da sessão (uaccess) e o grupo plugdev. Ficaram de fora o script da R200, que não
+# existe no sistema, e o que desliga o acelerômetro pelo programa "at".
+# Atualizou o pacote? Compare os números com os do arquivo novo e acerte também o /usr/share/gros/hw/usb.tsv.
+ACTION=="remove", GOTO="gros_realsense_fim"
+
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="8086", ATTRS{idProduct}=="0a80|0a66|0aa3|0aa2|0aa5|0abf|0acb|0ad0|04b4|0ad1|0ad2|0ad3|0ad4|0ad5|0ad6|0af2|0af6|0afe|0aff|0b00|0b01|0b03|0b07|0b0c|0b0d", ENV{GROS_REALSENSE}="1"
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="8086", ATTRS{idProduct}=="0b3a|0b3d|0b48|0b49|0b4b|0b4d|0b52|0b56|0b5b|0b5c|0b64|0b68|0b6a|0b6b|1155|1156", ENV{GROS_REALSENSE}="1"
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="38e5", ENV{GROS_REALSENSE}="1"
+# modo de recuperação (gravação do firmware da câmera)
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="8086", ATTRS{idProduct}=="0ab3|0adb|0adc|0ade|0b55|0add", ENV{GROS_REALSENSE}="1"
+# T265
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="8087", ATTRS{idProduct}=="0af3|0b37", ENV{GROS_REALSENSE}="1"
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="03e7", ATTRS{idProduct}=="2150", ENV{GROS_REALSENSE}="1"
+
+ENV{GROS_REALSENSE}!="1", GOTO="gros_realsense_fim"
+
+# a câmera e os sensores de movimento; os /dev/video* já são do grupo video e do usuário da sessão
+SUBSYSTEM=="usb|hidraw|iio|misc", GROUP="plugdev", MODE="0660", TAG+="uaccess"
+# o acelerômetro e o giroscópio se ligam por arquivos do /sys, que a permissão acima não alcança
+SUBSYSTEM=="iio", RUN+="/bin/sh -c 'chgrp -R plugdev /sys%p && chmod -R g+rwX /sys%p'"
+DRIVER=="hid_sensor*", RUN+="/bin/sh -c 'chgrp -R plugdev /sys%p && chmod -R g+rwX /sys%p'"
+
+LABEL="gros_realsense_fim"

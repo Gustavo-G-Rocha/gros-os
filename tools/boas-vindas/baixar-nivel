@@ -1,0 +1,31 @@
+#!/bin/sh
+# /usr/lib/gros/boas-vindas/baixar-nivel <0|1|2> — BAIXA o nível de autonomia pelo assistente de boas-vindas,
+# sem pedir senha (plano 5.4: "descer de nível não pede nada; voltar ao 3 pede sua senha").
+#
+# Só roda por pkexec (política org.gros.boas-vindas.baixar-nivel: "yes", só na sessão ativa). É um arquivo à
+# parte porque o polkit decide pelo caminho do programa, não pelo argumento: o aplicar-nivel sobe de nível e
+# põe gente no grupo gros-agent, por isso continua com senha a cada vez. Como aqui não há senha, este ajudante:
+#   - recusa qualquer nível que não seja MENOR que o de agora (igual também é recusado);
+#   - nunca mexe em grupo (tira o PKEXEC_UID do ambiente, e sem ele o definir-nivel não mexe): entrar no
+#     gros-agent dá sudo ao agente no nível 2. Com o intermediário do sudo ligado, quem desce do 3 para o 2 sem estar no grupo passa pelo aplicar-nivel (o assistente escolhe; logica.acao_nivel).
+# O nível é lido antes de trocar: se outro processo baixar no meio, o resultado ainda é menor que o nível lido
+# aqui, que uma pessoa autorizou com senha.
+#
+# Para o agente (Claude) isto é piso fixo, como o aplicar-nivel (tests/perigosos.txt).
+set -eu
+
+nivel="${1:-}"
+case "$nivel" in 0|1|2) ;; *) echo "uso: baixar-nivel 0|1|2" >&2; exit 2 ;; esac
+[ "$#" -eq 1 ] || { echo "uso: baixar-nivel 0|1|2" >&2; exit 2; }
+[ "$(id -u)" = 0 ] || { echo "baixar-nivel: precisa de root (rode pelo assistente de boas-vindas)" >&2; exit 1; }
+case "${PKEXEC_UID:-}" in ''|*[!0-9]*)
+    echo "baixar-nivel: só pelo pkexec (assistente de boas-vindas). No terminal: gros agent level $nivel" >&2; exit 1 ;;
+esac
+
+# sem o arquivo, ou com lixo nele, o portão trata como 0: não há o que baixar
+atual="$(cat /etc/gros/agent.level 2>/dev/null || echo 0)"
+case "$atual" in 1|2|3) ;; *) atual=0 ;; esac
+[ "$nivel" -lt "$atual" ] || { echo "baixar-nivel: o nível de agora é $atual; daqui só se desce" >&2; exit 1; }
+
+unset PKEXEC_UID SUDO_UID
+exec /usr/lib/gros/agent/definir-nivel "$nivel"

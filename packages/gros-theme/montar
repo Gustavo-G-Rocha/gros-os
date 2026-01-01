@@ -1,0 +1,32 @@
+#!/bin/bash
+# Gancho do tools/build-deb.sh para o gros-theme: copia a identidade visual gerada por
+# theme/gerar.py (theme/saida/raiz/) para dentro do pacote. Não é empacotado.
+# Uso: bash packages/gros-theme/montar <dir-do-pacote> <raiz-do-repo>
+#
+# Vai para o pacote só o que a geração atual lista em theme/saida/identidade-pacote.txt: sobra de geração
+# antiga (asset renomeado) ou arquivo largado em theme/saida/raiz/ fica de fora.
+set -euo pipefail
+d="$1"
+repo="$2"
+saida="$repo/theme/saida"
+lista="$saida/identidade-pacote.txt"
+
+[ -f "$saida/identidade-esperados.txt" ] && [ -f "$lista" ] || { echo "gros-theme: rode 'make tema' antes (falta theme/saida)" >&2; exit 1; }
+
+# tudo que a geração produz (e o que a rasterização deveria ter produzido) tem de existir:
+# PNG sem rsvg-convert = pacote quebrado
+faltam=0
+exemplo=""
+while IFS= read -r rel; do
+    case "$rel" in
+        raiz/*) if [ ! -s "$saida/$rel" ]; then faltam=$((faltam + 1)); exemplo="$rel"; fi ;;
+    esac
+done < <(cat "$saida/identidade-esperados.txt" "$lista")
+if [ "$faltam" -gt 0 ]; then
+    echo "gros-theme: faltam $faltam arquivos gerados (ex.: $exemplo)." >&2
+    echo "  Instale librsvg2-bin, grub-common, fonts-inter e fonts-jetbrains-mono e rode 'make tema'." >&2
+    exit 1
+fi
+
+# a lista já deixa de fora as fontes SVG de onde os PNGs saem (pastas fonte/); a marca e o ícone em SVG vão
+sed -n 's|^raiz/||p' "$lista" | tr '\n' '\0' | (cd "$saida/raiz" && xargs -0 cp -a --parents -t "$d")

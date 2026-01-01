@@ -1,0 +1,223 @@
+#!/usr/bin/python3 -I
+"""/usr/lib/gros/agent/registrar — lado do root do registro do agente (ADR 0012).
+
+Ativado por gros-registro.socket (Accept=yes): a entrada padrão É a conexão. Lê UMA linha JSON,
+descobre quem mandou pelo SO_PEERCRED (não confia no que vem escrito) e anexa em
+/var/log/gros/agent/registro/<uid>.jsonl, arquivo do root que o dono lê e o agente não reescreve.
+Fica em /var/log (subvolume @log), fora da raiz: voltar a raiz por snapshot não reescreve a auditoria
+(achado 4 da junção).
+Responde "ok" ou "erro <motivo>".
+
+O agente pode ACRESCENTAR registros em nome do próprio usuário (é o mesmo uid dos hooks), mas não
+consegue apagar nem reescrever o que já foi gravado. É isso que este serviço garante — inclusive contra
+"encher o arquivo" (achado 15 da junção):
+  * nada é apagado: passou de MAX_ARQUIVO, o arquivo GIRA para <uid>.jsonl.<AAAAMMDDhhmmss> (sem
+    sobrescrever outro girado) e o registro.ler() continua lendo os girados;
+  * cota: se a soma de <uid>.jsonl* passar do TETO, responde "erro cheio" e avisa no journal — recusa
+    linhas novas, não descarta as velhas;
+  * taxa: cada uid tem um orçamento de bytes por hora; acima dele, "erro taxa" e aviso no journal. Uso
+    normal fica muito abaixo; quem enche de propósito leva dias para chegar ao teto;
+  * tudo isso sob uma trava por uid (DIR/.<uid>.trava): duas conexões ao mesmo tempo não giram por cima.
+Com "erro …" o cliente (registro.anotar) cai na reserva do usuário, que o gros changes marca como tal e que o
+próprio agente consegue alterar. Por isso toda recusa fica contada em DIR/.<uid>.recusa (do root, o dono lê): o
+gros agent status e o widget mostram o aviso por 7 dias.
+"""
+import fcntl
+import json
+import os
+import pwd
+import socket
+import struct
+import sys
+import time
+from datetime import datetime
+
+PRODUCAO = os.path.realpath(__file__).startswith("/usr/lib/gros/")
+
+
+def ajuste(nome, padrao):
+    """Ajuste de teste por variável de ambiente; rodando do pacote vale sempre o padrão."""
+    return padrao if PRODUCAO else type(padrao)(os.environ.get(nome) or padrao)
+
+
+DIR = ajuste("GROS_REGISTRO_DIR", "/var/log/gros/agent/registro")
+MAX_LINHA = 16 * 1024
+MAX_ARQUIVO = ajuste("GROS_REGISTRO_MAX", 64 * 1024 * 1024)      # passou disso, gira (nada é apagado)
+TETO = ajuste("GROS_REGISTRO_TETO", 1024 * 1024 * 1024)         # soma de <uid>.jsonl*: passou, recusa
+TAXA = ajuste("GROS_REGISTRO_TAXA", 4 * 1024 * 1024)            # bytes por hora por uid
+
+
+def responder(con, texto):
+    try:
+        con.sendall((texto + "\n").encode())
+    except OSError:
+        pass
+
+
+def aviso(texto):
+    """StandardError=journal: o prefixo <4> vira prioridade 'warning' no journal."""
+    print(f"<4>registrar: {texto}", file=sys.stderr, flush=True)
+
+
+def arquivos_do_uid(uid):
+    base = f"{uid}.jsonl"
+    try:
+        return [os.path.join(DIR, n) for n in os.listdir(DIR) if n == base or n.startswith(base + ".")]
+    except OSError:
+        return []
+
+
+def ocupado(uid):
+    total = 0
+    for p in arquivos_do_uid(uid):
+        try:
+            total += os.path.getsize(p)
+        except OSError:
+            pass
+    return total
+
+
+def girar(caminho):
+    """<uid>.jsonl -> <uid>.jsonl.<AAAAMMDDhhmmss>[-n]. link() falha se o nome existe: nunca sobrescreve."""
+    carimbo = datetime.now().strftime("%Y%m%d%H%M%S")
+    for n in range(1000):
+        novo = f"{caminho}.{carimbo}" + (f"-{n}" if n else "")
+        try:
+            os.link(caminho, novo)
+        except FileExistsError:
+            continue
+        os.unlink(caminho)
+        return novo
+    raise OSError("sem nome livre para girar o registro")
+
+
+def dentro_da_taxa(uid, n_bytes):
+    """Orçamento por hora (janela fixa), guardado em DIR/.<uid>.taxa (do root). Chamado com a trava presa."""
+    caminho = os.path.join(DIR, f".{uid}.taxa")
+    janela = int(time.time() // 3600)
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            dados = json.load(f)
+        usado = int(dados.get("bytes", 0)) if dados.get("janela") == janela else 0
+    except (OSError, ValueError, AttributeError, TypeError):
+        usado = 0
+    if usado + n_bytes > TAXA:
+        return False
+    gravar_json(caminho, {"janela": janela, "bytes": usado + n_bytes}, 0o600)
+    return True
+
+
+def gravar_json(caminho, dados, modo):
+    tmp = caminho + ".novo"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False)
+    os.chmod(tmp, modo)
+    os.replace(tmp, caminho)
+
+
+def marcar_recusa(uid, motivo):
+    """Conta a linha recusada em DIR/.<uid>.recusa: {linhas, desde, ultima, motivo}. Recomeça do zero se a última
+    recusa tem mais de 7 dias (o aviso já saiu do status). Chamado com a trava presa; nunca muda a resposta."""
+    caminho = os.path.join(DIR, f".{uid}.recusa")
+    agora = datetime.now().astimezone()
+    dados = {"linhas": 0, "desde": agora.isoformat(timespec="seconds")}
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            lido = json.load(f)
+        if (agora - datetime.fromisoformat(lido["ultima"])).days < 7:
+            dados = {"linhas": int(lido["linhas"]), "desde": str(lido["desde"])}
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    dados.update(linhas=dados["linhas"] + 1, ultima=agora.isoformat(timespec="seconds"), motivo=motivo)
+    try:
+        gravar_json(caminho, dados, 0o644)
+    except OSError as e:
+        aviso(f"não consegui marcar a recusa do uid {uid}: {e}")
+
+
+def anexar(caminho, uid, dados):
+    fd = os.open(caminho, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        st = os.fstat(fd)
+        if os.geteuid() == 0 and st.st_uid == 0:
+            try:
+                gid_dono = pwd.getpwuid(uid).pw_gid if uid != 0 else 0
+                if st.st_gid != gid_dono:
+                    os.fchown(fd, 0, gid_dono)      # root:<grupo do dono> 0640 — o dono lê, os outros não
+                os.fchmod(fd, 0o640 if uid != 0 else 0o644)
+            except (KeyError, OSError):
+                pass
+        os.write(fd, dados)
+    finally:
+        os.close(fd)
+
+
+def main():
+    con = socket.socket(fileno=os.dup(0))
+    try:
+        cred = con.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+        pid, uid, gid = struct.unpack("3i", cred)
+    except OSError:
+        responder(con, "erro sem-credencial")
+        return 1
+    con.settimeout(3)
+    dados = b""
+    try:
+        while len(dados) <= MAX_LINHA and b"\n" not in dados:
+            pedaco = con.recv(4096)
+            if not pedaco:
+                break
+            dados += pedaco
+    except OSError:
+        pass
+    linha = dados.split(b"\n", 1)[0]
+    if not linha or len(linha) > MAX_LINHA:
+        responder(con, "erro tamanho")
+        return 1
+    try:
+        r = json.loads(linha.decode("utf-8"))
+        if not isinstance(r, dict) or not r.get("id"):
+            raise ValueError
+    except (ValueError, UnicodeDecodeError):
+        responder(con, "erro json")
+        return 1
+    r["uid"] = uid                                  # quem mandou de verdade
+    r["pid_origem"] = pid
+    r["recebido"] = datetime.now().astimezone().isoformat(timespec="seconds")
+    saida = (json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+    os.makedirs(DIR, mode=0o755, exist_ok=True)
+    caminho = os.path.join(DIR, f"{uid}.jsonl")
+    trava = os.open(os.path.join(DIR, f".{uid}.trava"), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        if ocupado(uid) + len(saida) > TETO:
+            aviso(f"registro do uid {uid} CHEIO ({TETO} bytes): linha recusada, nada foi apagado. "
+                  f"O dono confere em {DIR} e arquiva os {uid}.jsonl.* antigos.")
+            marcar_recusa(uid, "cheio")
+            responder(con, "erro cheio")
+            return 1
+        if not dentro_da_taxa(uid, len(saida)):
+            aviso(f"uid {uid} passou de {TAXA} bytes/hora no registro: linha recusada (vai para a reserva do usuário)")
+            marcar_recusa(uid, "taxa")
+            responder(con, "erro taxa")
+            return 1
+        try:
+            if os.path.getsize(caminho) > MAX_ARQUIVO:
+                novo = girar(caminho)
+                aviso(f"registro do uid {uid} girou para {os.path.basename(novo)} (nada foi apagado)")
+        except FileNotFoundError:
+            pass
+        anexar(caminho, uid, saida)
+    finally:
+        os.close(trava)
+    responder(con, "ok")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001
+        print(f"registrar: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

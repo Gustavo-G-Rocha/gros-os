@@ -1,0 +1,3 @@
+# GROS — indexação de arquivos desligada por padrão (plano 7.1): ela disputa disco com build e simulação.
+[Basic Settings]
+Indexing-Enabled=false

@@ -1,0 +1,92 @@
+#!/bin/bash
+# GROS-WRAPPER — abre um programa gráfico do ROS (rviz2, gz, rqt) com o contorno de Wayland do GROS.
+# Plano mestre 3.3; ADR 0010. Chamado pelos wrappers em /usr/lib/gros/ros/bin/:
+#     abrir-gui <programa> [argumentos...]
+#
+# Plataforma Qt (QT_QPA_PLATFORM), do mais forte para o mais fraco:
+#     GROS_QT_QPA_PLATFORM (definida, mesmo vazia = não mexe) > ~/.config/gros/ros.conf > /etc/gros/ros.conf > xcb
+# Só vale numa sessão Wayland; no X11 e no SSH o programa abre como sempre.
+# Aberto pelo menu (sem ambiente ROS), carrega o ambiente com `gros ros on` antes.
+nome="${1:?uso: abrir-gui <programa> [argumentos...]}"
+shift
+AQUI="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+BIN="$(readlink -f "$AQUI/bin")"
+
+aviso() { echo "gros: $*" >&2; }
+
+# ler_conf <seção> <chave> <arquivo>: imprime o valor (vazio vale) e devolve 0 se a chave existe
+ler_conf() {
+    [ -r "$3" ] || return 1
+    awk -v s="$1" -v k="$2" '
+        /^[[:space:]]*[#;]/ { next }
+        /^[[:space:]]*\[/ { sec = $0; sub(/^[[:space:]]*\[/, "", sec); sub(/\][[:space:]]*$/, "", sec); next }
+        sec == s && index($0, "=") {
+            kk = substr($0, 1, index($0, "=") - 1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", kk)
+            if (kk == k) { v = substr($0, index($0, "=") + 1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v); val = v; achou = 1 }
+        }
+        END { if (achou) { print val; exit 0 } exit 1 }' "$3"
+}
+
+# o programa de verdade: primeiro no PATH que não seja um wrapper do GROS
+real=""
+achar() {
+    local d alvo partes
+    IFS=: read -ra partes <<< "$PATH"
+    for d in "${partes[@]}"; do
+        [ -n "$d" ] || continue
+        [ "$(readlink -f "$d" 2>/dev/null)" = "$BIN" ] && continue
+        alvo="$d/$nome"
+        [ -f "$alvo" ] && [ -x "$alvo" ] || continue
+        head -c 512 "$alvo" 2>/dev/null | grep -qa 'GROS-WRAPPER' && continue
+        real="$alvo"
+        return 0
+    done
+    return 1
+}
+
+if ! achar && [ -z "${GROS_ROS:-}" ] && command -v gros >/dev/null 2>&1; then
+    if amb="$(gros ros on 2>/dev/null)"; then
+        eval "$amb"
+        achar
+    fi
+fi
+if [ -z "$real" ]; then
+    aviso "$nome não encontrado. Instale o ROS (gros install ros) ou carregue o ambiente (gros ros on)."
+    exit 127
+fi
+
+if [ "${GROS_QT_QPA_PLATFORM+x}" = x ]; then
+    plat="$GROS_QT_QPA_PLATFORM"
+elif plat="$(ler_conf qt plataforma "${XDG_CONFIG_HOME:-$HOME/.config}/gros/ros.conf")"; then
+    :
+elif plat="$(ler_conf qt plataforma "${GROS_ETC:-/etc/gros}/ros.conf")"; then
+    :
+else
+    plat=xcb
+fi
+
+if [ -n "$plat" ] && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    if [ "$plat" = xcb ] && [ -z "${DISPLAY:-}" ]; then
+        aviso "sessão Wayland sem XWayland (DISPLAY vazio): $nome vai abrir nativo"
+    else
+        export QT_QPA_PLATFORM="$plat"
+    fi
+fi
+# Cores do tema em uso (ADR 0028). Só quando ninguém escolheu arquivo; se der errado, o programa abre como sempre.
+tema() { timeout 10 python3 "${GROS_TEMA_APPS:-/usr/lib/gros/cli/_tema_apps.py}" "$@" >/dev/null 2>&1; }
+case "$nome" in
+    rviz2)
+        case " $* " in *" -d "*|*" --display-config"*) ;; *) tema rviz-padrao || true ;; esac
+        ;;
+    gz)
+        if [ "${1:-}" = sim ]; then
+            janela=1
+            for a in "$@"; do
+                case "$a" in -s|-h|--help|--help-all|--version|--versions|--gui-config|--gui-config=*) janela="" ;; esac
+            done
+            config="${XDG_STATE_HOME:-$HOME/.local/state}/gros/gazebo/gui.config"
+            [ -n "$janela" ] && tema gz "$config" && set -- "$@" --gui-config "$config"
+        fi
+        ;;
+esac
+exec "$real" "$@"

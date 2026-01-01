@@ -1,0 +1,29 @@
+#!/bin/sh
+set -e
+
+UNIDADE=grub-btrfsd.service
+
+case "$1" in
+    remove)
+        if command -v deb-systemd-helper >/dev/null 2>&1; then
+            deb-systemd-helper mask "$UNIDADE" >/dev/null || true
+        fi
+        # sem o grub-btrfsd, o 41_snapshots-btrfs (conffile que fica) não gera nada: o submenu sai
+        if [ -e /boot/grub/grub.cfg ] && [ -d /run/systemd/system ] && command -v update-grub >/dev/null 2>&1; then
+            update-grub >/dev/null 2>&1 || true
+        fi
+        ;;
+    purge)
+        if command -v deb-systemd-helper >/dev/null 2>&1; then
+            deb-systemd-helper purge "$UNIDADE" >/dev/null || true
+            deb-systemd-helper unmask "$UNIDADE" >/dev/null || true
+        fi
+        rm -f /boot/grub/grub-btrfs.cfg /boot/grub/grub-btrfs.cfg.bkp /boot/grub/grub-btrfs.new
+        ;;
+esac
+
+if [ -d /run/systemd/system ]; then
+    systemctl --system daemon-reload >/dev/null 2>&1 || true
+fi
+
+exit 0

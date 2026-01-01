@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+# a cópia do tema do GRUB que o postinst pôs no /boot (o dpkg não sabe dela)
+BOOT_GRUB=/boot/grub
+
+case "$1" in
+    remove|purge)
+        rm -rf "$BOOT_GRUB/themes/gros" "$BOOT_GRUB/themes/gros.novo"
+        rmdir "$BOOT_GRUB/themes" 2>/dev/null || true
+        # initramfs e menu do GRUB sem o tema que acabou de sair
+        if command -v update-initramfs >/dev/null 2>&1; then
+            dpkg-trigger --no-await update-initramfs 2>/dev/null || true
+        fi
+        if [ -e "$BOOT_GRUB/grub.cfg" ] && command -v update-grub >/dev/null 2>&1; then
+            update-grub >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+exit 0

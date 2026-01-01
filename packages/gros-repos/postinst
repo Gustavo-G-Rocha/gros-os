@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+# gros-repos (ADR 0007): liga os repositórios de fornecedor cuja chave confere.
+# Roda também como gatilho quando outro pacote mexe em /etc/apt/sources.list.d (ex.: o ros2-apt-source do ROS
+# chega e assume o repositório do ROS; ou sai, e o do GROS volta).
+case "$1" in
+    configure|triggered)
+        /usr/lib/gros/repos/fontes sincronizar
+        ;;
+esac
+
+exit 0
