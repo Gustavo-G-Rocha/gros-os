@@ -1,0 +1,57 @@
+name: remoto
+run-name: "k27-diag2"
+on:
+  push:
+    branches: ['rodar/**']
+permissions:
+  contents: read
+jobs:
+  rodar:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: alvo/k27-diag2
+          persist-credentials: false
+      - name: preparo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMANDO: "sudo tests/base-chroot.sh >/dev/null 2>&1; C=/srv/gros-lab/chroots/resolute\npython3 mime/corpus.py --help | head -20; python3 mime/corpus.py gerar /tmp/corpus >/dev/null 2>&1 || python3 mime/corpus.py /tmp/corpus | tail -2\nsudo cp -r /tmp/corpus $C/tmp/corpus; sudo chmod -R a+rX $C/tmp/corpus\ncurl -sL -o /tmp/real.lml https://raw.githubusercontent.com/KDE/labplot/c666870ec037d33502b82f51b6bda0f24538810a/data/examples/General/Multi-Ranges.lml; sudo cp /tmp/real.lml $C/tmp/corpus/real.lml\nsudo mount -t proc proc $C/proc; sudo mount --bind /dev $C/dev; sudo mount -t tmpfs tmpfs $C/dev/shm\nsudo chroot $C env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 7zip arj zstd libarchive-tools rpm ark cpio >/dev/null 2>&1\nsudo chroot $C env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq labplot octave kicad pspp xvfb wmctrl openbox dbus-x11 >/dev/null 2>&1; echo apt=$?\ncat > /tmp/d.sh <<'S'\ncd /tmp/corpus\nexport HOME=/tmp/casa LANG=C.UTF-8 XDG_RUNTIME_DIR=/tmp/xr; mkdir -p $HOME $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR\nXvfb :7 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7; openbox >/dev/null 2>&1 & sleep 1\nabre() { n=\"$1\"; s=$2; shift 2; dbus-run-session \"$@\" > /tmp/o.txt 2>&1 & p=$!; for i in $(seq $s); do sleep 1; kill -0 $p 2>/dev/null || break; done; echo \"--- $n: vivo=$(kill -0 $p 2>/dev/null && echo sim || { wait $p; echo \"nao rc=$?\"; })\"; wmctrl -l | cut -d' ' -f5-; grep -iE \"error|segv|crash|fault|assert\" /tmp/o.txt | head -5; pkill -P $p; kill $p 2>/dev/null; for z in eeschema pcbnew gerbview kicad octave octave-gui octave-gui-11.1 labplot labplot2 psppire; do pkill -x $z; done; sleep 3; }\necho \"=== LABPLOT\"; for f in dados/projeto.lml real.lml dados/projeto.opj; do abre $f 25 labplot /tmp/corpus/$f; done; abre vazio 20 labplot\necho \"=== OCTAVE\"; abre octave-cru 25 octave --gui; ls -la $HOME/.config/octave; cat $HOME/.config/octave/*.ini | head -40\nrm -rf $HOME/.config/octave; mkdir -p $HOME/.config/octave; printf '[news]\\nallow_web_connection=false\\n' > $HOME/.config/octave/octave-gui.ini; abre octave-semeado 25 octave --gui; head -30 $HOME/.config/octave/octave-gui.ini\necho \"=== KICAD\"; ls -la /usr/share/kicad/template | grep -i table; find / -name \"*-lib-table\" -not -path \"/proc/*\" 2>/dev/null | head\nK=$HOME/.config/kicad/9.0; abre sch-cru 20 eeschema /tmp/corpus/eletronica/placa.kicad_sch\nrm -rf $HOME/.config/kicad; mkdir -p $K; echo '{}' > $K/kicad_common.json; abre sch-common 25 eeschema /tmp/corpus/eletronica/placa.kicad_sch; ls -la $K\nrm -rf $HOME/.config/kicad; mkdir -p $K; echo '{}' > $K/kicad_common.json; for t in sym fp; do cp /usr/share/kicad/template/$t-lib-table $K/; done\nfor x in \"eeschema placa.kicad_sch\" \"pcbnew placa.kicad_pcb\" \"kicad placa.kicad_pro\" \"gerbview placa.gbr\"; do set -- $x; f=$(ls /tmp/corpus/eletronica/*.${2##*.} | head -1); abre \"$1 $f\" 25 $1 $f; done; ls -la $K; head -c 600 $K/kicad_common.json; head -5 $K/sym-lib-table\necho \"=== PSPP\"; abre pspp 15 psppire /tmp/corpus/dados/tabela.sav; ls -la $HOME/.config/pspp $HOME/.config/psppire* 2>/dev/null\nS\nsudo cp /tmp/d.sh $C/tmp/d.sh; sudo chroot $C bash /tmp/d.sh 2>&1"
+        run: |
+          {
+            # nome e PIDs como na forja: há teste antigo que mede o tamanho de uma linha com o número do processo dentro
+            echo 200000 | sudo tee /proc/sys/kernel/ns_last_pid >/dev/null
+            echo "127.0.1.1 forja" | sudo tee -a /etc/hosts >/dev/null; sudo hostnamectl set-hostname forja
+            sudo rm -f /var/lib/man-db/auto-update
+            printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/sbin/nada >/dev/null; sudo chmod +x /usr/local/sbin/nada
+            for f in /usr/sbin/update-initramfs /usr/sbin/update-grub /usr/sbin/grub-install; do
+              sudo dpkg-divert --local --rename --divert "$f.gros" --add "$f"; sudo ln -sf /usr/local/sbin/nada "$f"
+            done
+            echo 'force-unsafe-io' | sudo tee /etc/dpkg/dpkg.cfg.d/gros >/dev/null
+            # os pacotes já baixados (ponte.py guardar-preparo): o servidor do Ubuntu às vezes leva 5 min para o que daqui sai em 5 s
+            if gh release download ponte-preparo --repo "$GITHUB_REPOSITORY" --pattern preparo.tar --dir /tmp; then
+              sudo tar -xf /tmp/preparo.tar -C / && rm /tmp/preparo.tar
+            else
+              sudo sed -i 's/^Components:.*/Components: main restricted universe multiverse/' /etc/apt/sources.list.d/ubuntu.sources
+              sudo apt-get update -q
+            fi
+            instalar() { sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o APT::Keep-Downloaded-Packages=true fakeroot debhelper dh-python lintian shellcheck python3-pytest python3-yaml python3-psutil apt-utils reprepro librsvg2-bin imagemagick fonts-inter fonts-jetbrains-mono grub-common grub2-common plymouth plymouth-themes xvfb xauth python3-pyqt6 python3-pyqt6.qtsvg python3-pyqt6.qtqml python3-pyqt6.qtquick qt6-svg-plugins qt6-declarative-dev-tools qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtcore qml6-module-qt-labs-folderlistmodel inotify-tools btrfs-progs debootstrap ubuntu-keyring gnupg gpgv xz-utils zstd curl dpkg-dev grub-efi-amd64-signed libegl1 libgl1 libxkbcommon0 dbus shared-mime-info desktop-file-utils xdg-utils tmux rsync file attr acl libxml2-utils jq rclone; }
+            instalar || { sudo apt-get update -q && instalar; }
+            sudo mkdir -p /srv/gros-lab/chroots && sudo chown "$USER" /srv/gros-lab /srv/gros-lab/chroots
+            case "$COMANDO" in
+              *base-chroot*) ;;
+              *fumaca*|*checar*|*chroot*)          # o Ubuntu limpo de onde as fumaças partem
+                if gh release download ponte-preparo --repo "$GITHUB_REPOSITORY" --pattern base.tar.zst --dir /tmp; then
+                  sudo tar --zstd --numeric-owner --xattrs -xf /tmp/base.tar.zst -C / && rm /tmp/base.tar.zst
+                fi ;;
+            esac
+          } 2>&1 | while IFS= read -r l; do printf '%(%T)T %s\n' -1 "$l"; done > /tmp/preparo.log; [ "${PIPESTATUS[0]}" = 0 ] || { tail -40 /tmp/preparo.log; echo "GROS-PONTE: preparo falhou"; exit 1; }
+      - name: comando
+        env:
+          COMANDO: "sudo tests/base-chroot.sh >/dev/null 2>&1; C=/srv/gros-lab/chroots/resolute\npython3 mime/corpus.py --help | head -20; python3 mime/corpus.py gerar /tmp/corpus >/dev/null 2>&1 || python3 mime/corpus.py /tmp/corpus | tail -2\nsudo cp -r /tmp/corpus $C/tmp/corpus; sudo chmod -R a+rX $C/tmp/corpus\ncurl -sL -o /tmp/real.lml https://raw.githubusercontent.com/KDE/labplot/c666870ec037d33502b82f51b6bda0f24538810a/data/examples/General/Multi-Ranges.lml; sudo cp /tmp/real.lml $C/tmp/corpus/real.lml\nsudo mount -t proc proc $C/proc; sudo mount --bind /dev $C/dev; sudo mount -t tmpfs tmpfs $C/dev/shm\nsudo chroot $C env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq 7zip arj zstd libarchive-tools rpm ark cpio >/dev/null 2>&1\nsudo chroot $C env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq labplot octave kicad pspp xvfb wmctrl openbox dbus-x11 >/dev/null 2>&1; echo apt=$?\ncat > /tmp/d.sh <<'S'\ncd /tmp/corpus\nexport HOME=/tmp/casa LANG=C.UTF-8 XDG_RUNTIME_DIR=/tmp/xr; mkdir -p $HOME $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR\nXvfb :7 -screen 0 1280x800x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7; openbox >/dev/null 2>&1 & sleep 1\nabre() { n=\"$1\"; s=$2; shift 2; dbus-run-session \"$@\" > /tmp/o.txt 2>&1 & p=$!; for i in $(seq $s); do sleep 1; kill -0 $p 2>/dev/null || break; done; echo \"--- $n: vivo=$(kill -0 $p 2>/dev/null && echo sim || { wait $p; echo \"nao rc=$?\"; })\"; wmctrl -l | cut -d' ' -f5-; grep -iE \"error|segv|crash|fault|assert\" /tmp/o.txt | head -5; pkill -P $p; kill $p 2>/dev/null; for z in eeschema pcbnew gerbview kicad octave octave-gui octave-gui-11.1 labplot labplot2 psppire; do pkill -x $z; done; sleep 3; }\necho \"=== LABPLOT\"; for f in dados/projeto.lml real.lml dados/projeto.opj; do abre $f 25 labplot /tmp/corpus/$f; done; abre vazio 20 labplot\necho \"=== OCTAVE\"; abre octave-cru 25 octave --gui; ls -la $HOME/.config/octave; cat $HOME/.config/octave/*.ini | head -40\nrm -rf $HOME/.config/octave; mkdir -p $HOME/.config/octave; printf '[news]\\nallow_web_connection=false\\n' > $HOME/.config/octave/octave-gui.ini; abre octave-semeado 25 octave --gui; head -30 $HOME/.config/octave/octave-gui.ini\necho \"=== KICAD\"; ls -la /usr/share/kicad/template | grep -i table; find / -name \"*-lib-table\" -not -path \"/proc/*\" 2>/dev/null | head\nK=$HOME/.config/kicad/9.0; abre sch-cru 20 eeschema /tmp/corpus/eletronica/placa.kicad_sch\nrm -rf $HOME/.config/kicad; mkdir -p $K; echo '{}' > $K/kicad_common.json; abre sch-common 25 eeschema /tmp/corpus/eletronica/placa.kicad_sch; ls -la $K\nrm -rf $HOME/.config/kicad; mkdir -p $K; echo '{}' > $K/kicad_common.json; for t in sym fp; do cp /usr/share/kicad/template/$t-lib-table $K/; done\nfor x in \"eeschema placa.kicad_sch\" \"pcbnew placa.kicad_pcb\" \"kicad placa.kicad_pro\" \"gerbview placa.gbr\"; do set -- $x; f=$(ls /tmp/corpus/eletronica/*.${2##*.} | head -1); abre \"$1 $f\" 25 $1 $f; done; ls -la $K; head -c 600 $K/kicad_common.json; head -5 $K/sym-lib-table\necho \"=== PSPP\"; abre pspp 15 psppire /tmp/corpus/dados/tabela.sav; ls -la $HOME/.config/pspp $HOME/.config/psppire* 2>/dev/null\nS\nsudo cp /tmp/d.sh $C/tmp/d.sh; sudo chroot $C bash /tmp/d.sh 2>&1"
+        run: |
+          echo "GROS-PONTE: comecou $(nproc) cpus $(free -m | awk '/^Mem/{print $2}') MB $(df -BG --output=avail / | tail -1 | tr -d ' ') livres"
+          rc=0; bash -c "$COMANDO" 2>&1 || rc=$?
+          echo "GROS-PONTE: saiu $rc"
+          exit "$rc"
