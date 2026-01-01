@@ -1,0 +1,49 @@
+# Toda noite: instala o ROS 2, o gros-core, o gros-ros e o gros-ros-lite de hoje num Ubuntu 26.04 limpo, navega nos
+# níveis 0, 1 e 2 e roda o gros bench (plano 7.6 e 11; ADR 0048). Pega quebra que vem de fora: pacote novo do Ubuntu
+# ou do ROS. O GitHub só agenda workflow que está na main e desliga o agendamento após 60 dias sem commit.
+#
+# Nasce DESLIGADO: num repositório privado são 2.000 minutos grátis por mês para tudo, e uma rodada por noite gastaria
+# boa parte. Para ligar: Settings → Secrets and variables → Actions → Variables → GROS_NOTURNO = sim. Job pulado não
+# gasta minuto. À mão (Run workflow) roda sempre.
+name: Noturno
+
+on:
+  schedule:
+    - cron: "17 6 * * *"                       # 03:17 em São Paulo; fora da hora cheia, que atrasa
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash                                # com pipefail: erro antes de um | não passa calado
+
+concurrency:
+  group: noturno
+  cancel-in-progress: false
+
+jobs:
+  navegar:
+    name: ROS do dia, navegação e bench
+    if: github.event_name == 'workflow_dispatch' || vars.GROS_NOTURNO == 'sim'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Espaço em disco
+        run: tools/ci-espaco.sh
+      - name: Ferramentas
+        run: tools/ci-dependencias.sh
+      - name: Pacotes .deb
+        run: make deb
+      - name: Instala, navega nos níveis 0, 1 e 2 e mede
+        run: sudo tools/ci-noturno.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: noturno
+          path: build/noturno
+          retention-days: 90

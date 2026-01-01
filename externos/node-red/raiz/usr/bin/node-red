@@ -1,0 +1,8 @@
+#!/bin/sh
+# Node-RED do GROS (ADR 0047). O padrão do projeto é atender a rede toda e sem senha, e quem abre o editor roda qualquer
+# comando neste PC. Aqui ele só atende este PC, mesmo que o ~/.node-red/settings.js diga outra coisa. Para abrir à rede,
+# ponha antes uma senha (adminAuth) no settings.js e rode: node-red -D uiHost=0.0.0.0
+# Usa o Node do sistema, e não o do projeto em que você está.
+red=/opt/gros/node-red/node_modules/node-red/red.js
+case "${1:-}" in admin) exec /usr/bin/node "$red" "$@" ;; esac
+exec /usr/bin/node "$red" -D uiHost=127.0.0.1 "$@"

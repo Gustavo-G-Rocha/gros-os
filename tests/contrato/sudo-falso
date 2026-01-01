@@ -1,0 +1,13 @@
+#!/usr/bin/python3 -I
+"""Entra no lugar do /usr/bin/sudo na caixa do contrato: manda os argumentos ao ajudante do rodar.py, que só anota."""
+import json
+import socket
+import sys
+
+s = socket.socket(socket.AF_UNIX)
+s.connect("/run/gros/sudo-falso.sock")
+s.sendall(json.dumps(sys.argv[1:]).encode() + b"\n")
+r = json.loads(s.makefile().readline())
+sys.stdout.write(r["saida"])
+sys.stderr.write(r["erro"])
+sys.exit(r["codigo"])

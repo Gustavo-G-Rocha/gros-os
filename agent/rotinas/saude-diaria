@@ -1,0 +1,144 @@
+#!/usr/bin/python3 -I
+"""Rotina saude-diaria (plano 5.10) — roda como root, 1×/dia (gros-agent-saude-diaria.timer; quando: _comum.condicoes).
+
+Plano B sem IA, sempre: disco, SMART, unidades falhas, erros graves do journal, temperatura, snapshots,
+idade da última atualização e o `gros doctor`. Só incomoda o dono (notificação) se achar algo.
+Com IA (perfil max: sempre; pro: só se achou algo): o mensageiro pede ao Claude, como o usuário, uma
+explicação em português e propostas — em modo só leitura.
+"""
+import glob
+import os
+import re
+import shutil
+import sys
+import time
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _comum as c  # noqa: E402
+
+ROTINA = "saude-diaria"
+TEMP_LIMITE_C = 90
+DISCO_MIN_PCT = 10
+DISCO_MIN_GB = 5
+
+
+def disco(achados, info):
+    for ponto in ("/", "/home", "/var/log"):
+        try:
+            st = os.statvfs(ponto)
+        except OSError:
+            continue
+        livre_gb = st.f_bavail * st.f_frsize / 2**30
+        total = st.f_blocks * st.f_frsize / 2**30 or 1
+        pct = 100 * livre_gb / total
+        info.append(f"disco {ponto}: {livre_gb:.1f} GB livres ({pct:.0f}%)")
+        if pct < DISCO_MIN_PCT or livre_gb < DISCO_MIN_GB:
+            achados.append(f"pouco espaço em {ponto}: {livre_gb:.1f} GB livres ({pct:.0f}%)")
+
+
+def smart(achados, info):
+    if not shutil.which("smartctl"):
+        info.append("SMART: smartctl não instalado (não verificado)")
+        return
+    r = c.rodar(["smartctl", "--scan"], timeout=30)
+    for linha in r.stdout.splitlines():
+        dev = linha.split()[0] if linha.split() else ""
+        if not dev.startswith("/dev/"):
+            continue
+        h = c.rodar(["smartctl", "-H", dev], timeout=60)        # só lê a saúde: nada é escrito no disco
+        if "FAILED" in h.stdout or "FAILING" in h.stdout:
+            achados.append(f"SMART reprovou {dev}: faça backup já")
+        elif "PASSED" in h.stdout or "OK" in h.stdout:
+            info.append(f"SMART {dev}: ok")
+
+
+def unidades(achados, info):
+    r = c.rodar(["systemctl", "--failed", "--no-legend", "--plain", "--no-pager"], timeout=30)
+    falhas = [l.split()[0] for l in r.stdout.splitlines() if l.split()]
+    if falhas:
+        achados.append(f"unidades com falha: {', '.join(falhas[:8])}" + (" …" if len(falhas) > 8 else ""))
+    else:
+        info.append("unidades: nenhuma com falha")
+
+
+def journal(achados, info):
+    r = c.rodar(["journalctl", "-p", "crit", "--since", "-24h", "-q", "--no-pager", "-o", "short-iso"], timeout=60)
+    criticos = [l for l in r.stdout.splitlines() if l.strip()]
+    e = c.rodar(["journalctl", "-p", "err", "--since", "-24h", "-q", "--no-pager", "-o", "cat"], timeout=60)
+    erros = [l for l in e.stdout.splitlines() if l.strip()]
+    info.append(f"journal (24 h): {len(erros)} erro(s), {len(criticos)} crítico(s)")
+    if criticos:
+        achados.append(f"{len(criticos)} mensagem(ns) crítica(s) no journal nas últimas 24 h; a última: {criticos[-1][:160]}")
+
+
+def temperatura(achados, info):
+    maior, onde = None, None
+    for arq in glob.glob("/sys/class/thermal/thermal_zone*/temp") + glob.glob("/sys/class/hwmon/hwmon*/temp*_input"):
+        try:
+            with open(arq) as f:
+                t = int(f.read().strip()) / 1000
+        except (OSError, ValueError):
+            continue
+        if 0 < t < 150 and (maior is None or t > maior):
+            maior, onde = t, arq
+    if maior is None:
+        info.append("temperatura: sensor não encontrado")
+        return
+    info.append(f"temperatura máxima agora: {maior:.0f} °C")
+    if maior >= TEMP_LIMITE_C:
+        achados.append(f"temperatura alta: {maior:.0f} °C ({onde})")
+
+
+def snapshots_e_atualizacao(achados, info):
+    if os.path.exists("/etc/snapper/configs/root"):
+        info.append("snapshots: snapper configurado")
+    else:
+        info.append("snapshots: snapper sem configuração para / (sem rollback automático)")
+    ultima = None
+    try:
+        with open("/var/log/apt/history.log", encoding="utf-8", errors="replace") as f:
+            for linha in f:
+                if linha.startswith("End-Date:"):
+                    ultima = linha.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    if ultima:
+        try:
+            dias = (time.time() - datetime.strptime(" ".join(ultima.split()), "%Y-%m-%d %H:%M:%S").timestamp()) / 86400
+            info.append(f"última mexida no apt: há {dias:.0f} dia(s)")
+            if dias > 14:
+                achados.append(f"o apt não roda há {dias:.0f} dias: a atualização semanal não está acontecendo")
+        except ValueError:
+            pass
+
+
+def doctor(achados, info):
+    r = c.rodar(c.gros_cmd("doctor", "--brief"), timeout=60)
+    linha = (r.stdout.strip().splitlines() or ["(sem saída)"])[0]
+    info.append(f"gros doctor: {linha}")
+    if r.returncode not in (0,):
+        achados.append(f"gros doctor apontou falha: {linha[:200]}")
+
+
+def rodar(args):
+    achados, info = [], []
+    for checagem in (disco, smart, unidades, journal, temperatura, snapshots_e_atualizacao, doctor):
+        try:
+            checagem(achados, info)
+        except Exception as e:  # noqa: BLE001 — uma checagem quebrada não derruba as outras
+            info.append(f"{checagem.__name__}: não verificado ({type(e).__name__})")
+    info.append("login do Claude: quem confere é o mensageiro, do lado do usuário (gros doctor mostra)")
+    texto = (f"GROS — saúde diária · {datetime.now():%d/%m/%Y %H:%M}\n\n"
+             + ("ACHADOS:\n" + "\n".join(f"  ! {a}" for a in achados) + "\n\n" if achados else "Nada de errado.\n\n")
+             + "CONFERIDO:\n" + "\n".join(f"  - {i}" for i in info))
+    rel = c.salvar_relatorio(ROTINA, texto, {"achados": achados, "info": info})
+    nivel = "problema" if achados else "ok"
+    resumo = (f"{len(achados)} achado(s): " + "; ".join(achados))[:300] if achados else "tudo certo"
+    c.registrar(ROTINA, nivel, resumo, rel, pedir_ia=c.quer_ia(ROTINA, bool(achados)))
+    print(texto)
+    return 0
+
+
+if __name__ == "__main__":
+    c.principal(ROTINA, rodar)
