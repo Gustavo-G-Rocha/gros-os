@@ -1,0 +1,1 @@
+O Nav2 do meu robô entregador (em ~/ros_ws/entregador) está comendo a CPU inteira. Deixa ele mais leve, sem mudar o tamanho nem a velocidade do robô.

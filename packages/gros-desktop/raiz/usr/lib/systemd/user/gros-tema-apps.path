@@ -1,0 +1,11 @@
+# GROS (ADR 0028): toda troca de tema grava o kdeglobals do usuário. Quem espera é o systemd; nada fica rodando.
+# Um caminho só: com um segundo que ainda não existe (kdedefaults/kdeglobals), o systemd 259 perde a mudança do primeiro.
+[Unit]
+Description=GROS — percebe a troca de tema
+
+[Path]
+PathChanged=%h/.config/kdeglobals
+Unit=gros-tema-apps.service
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Descarrega o perfil AppArmor do Arduino IDE quando o pacote sai.
+set -e
+case "$1" in
+    remove|purge)
+        if [ -f /etc/apparmor.d/gros-arduino-ide ] && aa-enabled --quiet 2>/dev/null; then
+            apparmor_parser -R /etc/apparmor.d/gros-arduino-ide >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+exit 0

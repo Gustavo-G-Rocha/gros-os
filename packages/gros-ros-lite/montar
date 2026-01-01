@@ -1,0 +1,15 @@
+#!/bin/bash
+# Gancho do tools/build-deb.sh (não vai dentro do .deb): põe os perfis gerados por ros/perfis/gerar.py
+# em /usr/share/gros/ros/perfis, onde o `gros sim` e o `gros bench` procuram (ADR 0009).
+# Uso: bash packages/gros-ros-lite/montar <dir-do-pacote> <raiz-do-repo>
+set -euo pipefail
+d="$1"
+raiz="$2"
+destino="$d/usr/share/gros/ros/perfis"
+for perfil in lite padrao nivel1; do
+    [ -d "$raiz/ros/perfis/$perfil" ] || { echo "montar: falta ros/perfis/$perfil (rode ros/perfis/gerar.py)" >&2; exit 1; }
+    ( cd "$raiz/ros/perfis" && find "$perfil" -type f | sort ) | while read -r f; do
+        install -D -m 0644 "$raiz/ros/perfis/$f" "$destino/$f"
+    done
+done
+install -D -m 0644 "$raiz/ros/perfis/LEIA-ME.md" "$d/usr/share/doc/gros-ros-lite/perfis.md"

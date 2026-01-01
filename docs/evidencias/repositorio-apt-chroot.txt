@@ -1,0 +1,86 @@
+# Saída de "sudo GROS_TRAB=/srv/gros-lab/ag-13-repo-apt bash tests/repo-apt-chroot.sh" na forja (Ubuntu 26.04, VirtualBox)
+# 22/12/2026, commit 7516388 do ramo wp/13-repo-apt. Chaves de TESTE geradas na hora e apagadas no fim (ADR 0018).
+# Linhas "gpg:" (informativas da geração das chaves) omitidas.
+
+>> chaves de teste (GNUPGHOME temporário)
+   boa: 9566D262CC768D481FC4483178E7EF461C55882E   atacante: 9D82EFDF30B5065EFC70FFF41CC4E6A42983FACD
+>> servidor http em 127.0.0.1
+   http://127.0.0.1:43221/apt
+>> cópia do repositório com a chave pública de TESTE
+  ok    sem impressão digital fixada o build recusa a chave
+  ok    chave intrusa junto da boa: o build recusa
+   42 pacotes em dist/ (inclui o gros-archive-keyring ligado)
+  ok    lintian do gros-archive-keyring (desligado e ligado) sem erro
+   lintian: running with root privileges is not recommended!
+   lintian: W: gros-archive-keyring: possible-bashism-in-maintainer-script '[[' [postinst:38]
+   lintian: W: gros-archive-keyring: possible-bashism-in-maintainer-script 'function fechar(' [postinst:21]
+>> montagem e assinatura (tools/repo-apt.sh)
+  ok    sem GROS_APT_SENHA a chave com senha não assina
+  ok    sem GROS_APT_CHAVE não monta assinado
+  ok    chave que não é a fixada é recusada
+  ok      (e a mensagem diz isso)
+  ok    assinado com a senha pela GROS_APT_SENHA
+   repositório APT do GROS em /srv/gros-lab/ag-13-repo-apt/repo-apt.o1kOZn/www/apt: 42 pacotes, suite resolute/main (amd64 + all), assinado por 9566D262CC768D481FC4483178E7EF461C55882E
+  ok    InRelease confere com gpgv (só a chave de teste)
+  ok    Release.gpg confere
+  ok    --publicado: o mesmo conteúdo passa
+  ok    --publicado: mesma versão com outro conteúdo é recusada
+  ok      (e a mensagem diz qual pacote)
+  ok    chave publicada = a de teste
+>> chroot limpo do Ubuntu 26.04
+   base: Ubuntu 26.04 LTS, apt 3.2.0; avisos da própria base: 0
+>> 1. pacote com a fonte DESLIGADA (o distro.conf do git: endereço provisório)
+  ok    dpkg -i gros-archive-keyring (desligado)
+  ok    link da fonte criado
+  ok    fonte com Enabled: no
+  ok    apt update sem erro
+  ok    apt update nem procura o endereço provisório
+  ok    apt update sem aviso novo
+  ok    gros-core sem candidato
+>> 2. pacote com a fonte LIGADA em http://127.0.0.1:43221/apt
+  ok    dpkg -i gros-archive-keyring (ligado) troca a fonte sem perguntar
+  ok    fonte sem Enabled: no
+  ok    fonte aponta para o repositório de teste
+  ok    chave instalada é a de teste
+  ok    apt update sem erro
+  ok    baixou o InRelease assinado do GROS
+  ok    apt update SEM nenhum aviso novo (assinatura aceita)
+  ok    índice baixado por hash (by-hash, SHA512)
+  ok    lista assinada guardada pelo apt
+  ok    gros-core: candidato 0.1.0
+  ok    gros-core: candidato vem do repositório do GROS
+  ok    origem GROS no apt
+   gros-core:
+     Installed: (none)
+     Candidate: 0.1.0
+     Version table:
+        0.1.0 500
+           500 http://127.0.0.1:43221/apt resolute/main amd64 Packages
+>> 3. instala o gros-core pelo repositório
+  ok    apt-get install gros-core
+  ok    baixado de http://127.0.0.1:43221/apt
+  ok    gros-core instalado
+  ok    gros version roda
+  ok    apt-cache policy: *** 0.1.0 instalado
+>> 4. o apt recusa o que não é do GROS
+  ok    InRelease adulterado: recusado (BADSIG)
+  ok    assinado por outra chave: recusado (NO_PUBKEY)
+  ok    sem assinatura com Signed-By: recusado
+  ok    nenhuma recusa trocou o candidato
+>> 5. modo laboratório (--sem-assinatura + Trusted: yes, em outro endereço)
+  ok    repositório volta a ser assinado
+  ok    laboratório: o apt enxerga o repositório sem assinatura
+  ok    repositório assinado aceito de novo
+>> 6. remoção
+  ok    apt-get remove gros-archive-keyring
+  ok    link da fonte saiu
+  ok    chave saiu
+  ok    apt update limpo depois da remoção
+  ok    sem aviso novo depois da remoção
+>> 7. gancho da ISO (iso/ganchos/gros-20-chave-apt.sh)
+  ok    sem o pacote em dist/: avisa e segue
+  ok    com o pacote: instala, liga e o apt aceita
+  ok    chave que não é a fixada: a montagem da ISO para
+  ok    gancho deixou o link e a chave
+
+REPO-APT: tudo certo

@@ -1,0 +1,43 @@
+#!/bin/bash
+# GROS — ROS 2 Humble ou Jazzy num contêiner, ao lado do ROS do sistema (plano 7.3; ADR 0049).
+#
+#   /usr/lib/gros/ros/antigo humble|jazzy               terminal com o ROS daquela versão
+#   /usr/lib/gros/ros/antigo humble rviz2               um programa só
+#
+# Na primeira vez baixa a imagem oficial (cerca de 1 GB). A pasta pessoal, a tela, a rede e o ROS_DOMAIN_ID são os mesmos
+# do sistema; o ambiente do ROS do sistema não entra. Um workspace compilado aqui não serve lá: use uma pasta para cada.
+set -euo pipefail
+distro="${1:-}"; shift || true
+case "$distro" in humble|jazzy) ;; *) echo "uso: antigo humble|jazzy [programa...]" >&2; exit 2 ;; esac
+RECEITA="${GROS_DISTROBOX_INI:-/usr/share/gros/ros/distrobox.ini}"
+nome="gros-$distro"
+# só o podman sem root: o distrobox cria o contêiner com --privileged, e no Docker isso valeria como root na máquina
+command -v podman >/dev/null && command -v distrobox >/dev/null || { echo "gros: faltam o podman e o distrobox: sudo apt install podman distrobox" >&2; exit 127; }
+
+dominio="${ROS_DOMAIN_ID:-$(gros ros domain 2>/dev/null || true)}"
+faixa="${ROS_AUTOMATIC_DISCOVERY_RANGE:-}"
+[ -n "$faixa" ] || case "$(gros ros net 2>/dev/null || true)" in lan) faixa=SUBNET ;; *) faixa=LOCALHOST ;; esac
+
+# ambiente do zero, com o que a sessão precisa: PYTHONPATH, AMENT_*, LD_LIBRARY_PATH e PATH do ROS do sistema ficam fora
+limpo=(DBX_CONTAINER_MANAGER=podman PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin)
+for v in HOME USER LOGNAME SHELL TERM COLORTERM LANG LANGUAGE LC_ALL TZ DISPLAY XAUTHORITY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS \
+         XDG_RUNTIME_DIR XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME \
+         QT_QPA_PLATFORM LIBGL_ALWAYS_SOFTWARE; do
+    [ -z "${!v:-}" ] || limpo+=("$v=${!v}")
+done
+limpo+=("ROS_DOMAIN_ID=${dominio:-0}")
+if [ "$distro" = humble ]; then             # o Humble não conhece a variável nova
+    [ "$faixa" != LOCALHOST ] || limpo+=(ROS_LOCALHOST_ONLY=1)
+else
+    limpo+=("ROS_AUTOMATIC_DISCOVERY_RANGE=$faixa")
+fi
+# RViz e rqt em sessão Wayland: o mesmo contorno dos programas do ROS do sistema (plano 3.3)
+[ -z "${WAYLAND_DISPLAY:-}" ] || [ -z "${DISPLAY:-}" ] || [ -n "${QT_QPA_PLATFORM:-}" ] || limpo+=(QT_QPA_PLATFORM=xcb)
+
+if ! podman container exists "$nome"; then
+    echo "gros: criando o contêiner $nome (baixa a imagem do ROS 2 $distro, cerca de 1 GB)" >&2
+    env -i "${limpo[@]}" distrobox assemble create --file "$RECEITA" --name "$nome" >&2
+fi
+[ $# -gt 0 ] || set -- bash -i
+# shellcheck disable=SC2016  # quem expande é o bash de dentro do contêiner
+exec env -i "${limpo[@]}" distrobox enter --name "$nome" -- bash -c '. "/opt/ros/$0/setup.bash" && exec "$@"' "$distro" "$@"

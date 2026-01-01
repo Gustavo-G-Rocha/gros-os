@@ -1,0 +1,29 @@
+#!/bin/sh
+# fumaça: o que a sessão gráfica precisa para subir continua no lugar (sem gros-desktop: 77), e o compositor sobe de
+# verdade por alguns segundos, como o dono, numa tela virtual, sem tocar na sessão que estiver aberta.
+. "$(dirname "$0")/../_como-dono.sh"
+dpkg-query -W -f='${Status}' gros-desktop 2>/dev/null | grep -q "install ok installed" || exit 77
+for b in startplasma-wayland kwin_wayland plasmashell sddm dbus-run-session; do
+    command -v "$b" >/dev/null || { echo "faltando: $b"; exit 1; }
+done
+QT_QPA_PLATFORM=minimal timeout 30 plasmashell --version >/dev/null 2>&1 || { echo "plasmashell não abre"; exit 1; }
+if [ -d /run/systemd/system ]; then
+    systemctl cat display-manager.service >/dev/null 2>&1 || { echo "display-manager.service sumiu"; exit 1; }
+fi
+# shellcheck disable=SC2016 # é o sh de dentro que expande
+como_dono 90 dbus-run-session -- sh -c '
+    XDG_RUNTIME_DIR="$(mktemp -d)" && export XDG_RUNTIME_DIR || exit 1
+    unset WAYLAND_DISPLAY DISPLAY
+    kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --socket gros-fumaca > "$XDG_RUNTIME_DIR/kwin.log" 2>&1 &
+    k=$!; n=0; r=0
+    until [ -S "$XDG_RUNTIME_DIR/gros-fumaca" ]; do
+        n=$((n + 1))
+        if [ "$n" -gt 80 ] || ! kill -0 "$k" 2>/dev/null; then r=1; break; fi
+        sleep 0.5
+    done
+    if [ "$r" = 0 ]; then sleep 3; kill -0 "$k" 2>/dev/null || r=1; fi
+    if [ "$r" != 0 ]; then echo "o kwin_wayland não ficou de pé"; tail -8 "$XDG_RUNTIME_DIR/kwin.log"; fi
+    kill "$k" 2>/dev/null; wait "$k" 2>/dev/null
+    rm -rf "$XDG_RUNTIME_DIR"
+    exit "$r"
+'
