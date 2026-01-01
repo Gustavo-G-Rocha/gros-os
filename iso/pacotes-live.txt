@@ -1,0 +1,40 @@
+# Pacotes que só existem por causa da ISO/instalador (um por linha). O resto vem de gros-lite / gros-full.
+# kernel e firmware
+linux-generic
+linux-firmware
+intel-microcode
+amd64-microcode
+# sistema ao vivo
+casper
+# instalador
+calamares
+calamares-settings-ubuntu-common-data
+# bootloader que o instalador grava no disco (BIOS e UEFI/Secure Boot)
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+os-prober
+# discos
+dosfstools
+mtools
+squashfs-tools
+rsync
+cryptsetup
+cryptsetup-initramfs
+lvm2
+# base
+sudo
+locales
+console-setup
+keyboard-configuration
+network-manager
+systemd-resolved
+systemd-timesyncd
+ca-certificates
+curl
+nano
+less

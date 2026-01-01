@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GROS (plano mestre 8.3: "MPP (MS Project) -> ProjectLibre").
+     No shared-mime-info do Ubuntu 26.04, *.mpp só existe como áudio Musepack (audio/x-musepack) e *.pod
+     como documentação Perl. Arquivo .mpp do MS Project é um contêiner OLE2 (começa com D0 CF 11 E0): com
+     o mesmo glob, a assinatura desempata e o Musepack (que começa com "MP+"/"MPCK") continua sendo áudio.
+     O .pod do ProjectLibre leva peso maior que o do Perl: num sistema de engenharia, .pod é projeto. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.ms-project">
+    <comment>Microsoft Project document</comment>
+    <comment xml:lang="pt_BR">Projeto do Microsoft Project</comment>
+    <sub-class-of type="application/x-ole-storage"/>
+    <magic priority="60">
+      <match type="string" offset="0" value="\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"/>
+    </magic>
+    <glob pattern="*.mpp"/>
+    <glob pattern="*.mpt"/>
+  </mime-type>
+  <mime-type type="application/x-projectlibre">
+    <comment>ProjectLibre project</comment>
+    <comment xml:lang="pt_BR">Projeto do ProjectLibre</comment>
+    <glob pattern="*.pod" weight="60"/>
+  </mime-type>
+</mime-info>

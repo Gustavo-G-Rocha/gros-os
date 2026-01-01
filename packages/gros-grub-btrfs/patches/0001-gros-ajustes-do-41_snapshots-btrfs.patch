@@ -1,0 +1,39 @@
+GROS: três ajustes no 41_snapshots-btrfs do grub-btrfs 4.14.
+
+1. Pacote removido sem purge deixa /etc/grub.d/41_snapshots-btrfs (é conffile): sem o
+   grub-btrfsd instalado o script não gera nada (como o 20_memtest86+ faz).
+2. O grub-mkconfig do Debian/Ubuntu também lê /etc/default/grub.d/*.cfg; o script só lia
+   /etc/default/grub. Rodando sozinho (grub-btrfsd), as entradas dos snapshots perdiam a linha de
+   comando do kernel posta pelos arquivos de grub.d.
+3. O snapper grava a descrição com entidades XML ("GROS rec&#xE9;m-instalado"); o script copiava
+   isso cru para o menu. Agora decodifica (perl, que é essencial no Debian/Ubuntu).
+
+--- a/41_snapshots-btrfs
++++ b/41_snapshots-btrfs
+@@ -41,8 +41,17 @@
+ sysconfdir="/etc"
+ grub_btrfs_config="${sysconfdir}/default/grub-btrfs/config"
+ 
++# GROS: pacote removido (sem purge) deixa este arquivo, que é conffile; aí não gera nada.
++[ -x /usr/bin/grub-btrfsd ] || exit 0
++
+ [ -f "$grub_btrfs_config" ] && . "$grub_btrfs_config"
+ [ -f "${sysconfdir}/default/grub" ] && . "${sysconfdir}/default/grub"
++# GROS: como o grub-mkconfig do Debian/Ubuntu, lê também /etc/default/grub.d/*.cfg, para as
++# entradas dos snapshots usarem a mesma linha de comando do kernel das entradas normais.
++for gros_cfg in "${sysconfdir}"/default/grub.d/*.cfg; do
++    if [ -f "$gros_cfg" ]; then . "$gros_cfg"; fi
++done
++unset gros_cfg
+ 
+ ## Error Handling
+ print_error()
+@@ -358,6 +367,8 @@
+         if [[ -s "$grub_btrfs_mount_point/${path_snapshot%"/"*}/$snapper_info" ]] ; then
+             type_snapshot=$(awk -F"<|>" 'match($2, /^type/) {print $3}' "$grub_btrfs_mount_point/${path_snapshot%"/"*}/$snapper_info") # search matching string beginning "type"
+             description_snapshot=$(awk -F"<|>" 'match($2, /^description/) {print $3}' "$grub_btrfs_mount_point/${path_snapshot%"/"*}/$snapper_info") # search matching string beginning "description"
++            # GROS: o snapper grava acentos como entidades XML (&#xE9;); no menu vai o texto de verdade
++            description_snapshot=$(printf '%s' "$description_snapshot" | perl -CS -pe 's/&#x([0-9A-Fa-f]+);/chr(hex($1))/ge; s/&#([0-9]+);/chr($1)/ge; s/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&apos;//g; s/&amp;/&/g')
+         elif [[ -s "$grub_btrfs_mount_point/${path_snapshot%"/"*}/$timeshift_info" ]] ; then
+             type_snapshot=$(awk -F" : " 'match($1, /^[ \t]+"tags"/) {gsub(/"|,/,"");print $2}' "$grub_btrfs_mount_point/${path_snapshot%"/"*}/$timeshift_info") # search matching string beginning "tags"
+             description_snapshot=$(awk -F" : " 'match($1, /^[ \t]+"comments"/) {gsub(/"|,/,"");print $2}' "$grub_btrfs_mount_point/${path_snapshot%"/"*}/$timeshift_info") # search matching string beginning "comments" fix '
