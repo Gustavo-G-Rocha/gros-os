@@ -1,0 +1,226 @@
+#!/usr/bin/python3 -I
+"""Hook SessionStart do GROS — `contexto` (plano 5.6 e Apêndice F, ADR 0012 e 0032).
+
+Entrada (docs oficiais): session_id, transcript_path, cwd, hook_event_name="SessionStart",
+source = startup | resume | clear | compact | fork, e opcionalmente model, agent_type.
+Saída: {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "..."}}.
+SessionStart não bloqueia nada; se este hook falhar, a sessão abre sem o resumo (e o portão continua valendo).
+
+Injeta, em frases de fato (não ordens): resumo do sistema (gros doctor --brief), nível de autonomia,
+perfil do plano, parada de emergência, se é rotina sem ninguém na tela, esta máquina, pendências e últimas mudanças.
+O texto vai para a nuvem da Anthropic: da máquina entra só o que ajuda a decidir, nunca nome de rede ou de host,
+número de série, destino do backup ou texto que um aparelho USB escreve de si mesmo.
+"""
+import configparser
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta
+
+sys.path.insert(0, "/usr/lib/gros/agent")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))   # o vizinho ganha
+
+import ganchos  # noqa: E402
+
+ganchos.fixar_path()                      # antes de qualquer programa: nada de ~/.local/bin (ADR 0012, "Junção")
+import perfil  # noqa: E402
+import registro  # noqa: E402
+
+LIMITE = 3500
+LIMITE_DOCTOR = 900                        # muitos avisos não podem empurrar o resto para fora
+RAIZ = ganchos.ajuste("GROS_RAIZ", "/")    # teste: /proc, /sys e /dev falsos
+# (seção, chave, como aparece) do preferencias.conf (Boas-vindas, ADR 0015); o resto do arquivo fica de fora
+PREFERENCIAS = (("maquina", "perfil", "perfil da máquina"), ("tema", "modo", "tema"), ("ros", "domain_id", "ROS_DOMAIN_ID"),
+                ("ros", "alcance", "alcance do ROS"), ("backup", "modo", "backup"))
+
+
+def doctor() -> str:
+    cmd = ganchos.ajuste("GROS_DOCTOR_CMD", "gros doctor --brief").split()
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=8)
+        return (r.stdout or "").strip().splitlines()[0] if r.stdout.strip() else "gros doctor não respondeu"
+    except (OSError, subprocess.SubprocessError, IndexError):
+        return "gros doctor indisponível"
+
+
+def ler(caminho: str) -> str:
+    try:
+        with open(os.path.join(RAIZ, caminho.lstrip("/")), encoding="utf-8", errors="replace") as f:
+            return f.read(256 * 1024)
+    except OSError:
+        return ""
+
+
+def listar(caminho: str) -> list[str]:
+    try:
+        return sorted(os.listdir(os.path.join(RAIZ, caminho.lstrip("/"))))
+    except OSError:
+        return []
+
+
+def driver(caminho: str) -> str:
+    try:
+        return os.path.basename(os.readlink(os.path.join(RAIZ, caminho.lstrip("/"), "driver")))
+    except OSError:
+        return "sem driver"
+
+
+def cpu() -> str:
+    info = ler("/proc/cpuinfo")
+    modelo = re.search(r"^model name\s*:\s*(.+)$", info, re.M)
+    flags = re.search(r"^flags\s*:\s*(.+)$", info, re.M)
+    if not modelo or not flags:
+        return ""
+    tem = set(flags.group(1).split())
+    falta = [nome for f, nome in (("avx2", "AVX2"), ("fma", "FMA")) if f not in tem]
+    return (f"CPU {modelo.group(1).strip()[:60]}, {len(re.findall(r'^processor', info, re.M))} threads, "
+            + ("com AVX2 e FMA" if not falta else "SEM " + " e ".join(falta)
+               + (" (o MPPI do Nav2 não roda aqui: DWB)" if "FMA" in falta else "")))
+
+
+def ram() -> str:
+    m = re.search(r"^MemTotal:\s+(\d+)", ler("/proc/meminfo"), re.M)
+    return f"RAM {int(m.group(1)) / 1048576:.1f} GB" if m else ""
+
+
+def placas() -> str:
+    pci = "/sys/bus/pci/devices"
+    video = [d for d in listar(pci) if ler(f"{pci}/{d}/class").startswith("0x03")]
+    if not video:
+        return ""
+    nomes = {}
+    try:
+        r = subprocess.run(ganchos.ajuste("GROS_LSPCI_CMD", "lspci -D -mm").split(), capture_output=True, text=True, timeout=2)
+        for linha in r.stdout.splitlines():
+            m = re.match(r'(\S+) "[^"]*" "([^"]*)" "([^"]*)"', linha)
+            if m:
+                nomes[m.group(1)] = f"{m.group(2)} {m.group(3)}"[:80]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "vídeo " + "; ".join(
+        f"{nomes.get(d) or ler(f'{pci}/{d}/vendor').strip()[:6] + ':' + ler(f'{pci}/{d}/device').strip()[:6]}"
+        f" (driver: {driver(f'{pci}/{d}')})" for d in video[:3])
+
+
+def config_do_usuario(nome: str) -> str:
+    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "gros", nome)
+
+
+def motor() -> str:
+    """Escolha do `gros hw gpu` (gpu.env, ADR 0014)."""
+    try:
+        with open(config_do_usuario("gpu.env"), encoding="utf-8") as f:
+            texto = f.read(16384)
+    except (OSError, UnicodeDecodeError):
+        texto = ""
+    m = re.search(r"^GROS_GZ_MOTOR=(ogre2?)\s*$", texto, re.M)
+    if not m:
+        return "motor do Gazebo ainda não escolhido (`gros hw gpu` mede e escolhe)"
+    return f"motor do Gazebo {m.group(1)} " + (
+        "por software (lento: simule sem janela)" if re.search(r"^GROS_GZ_SOFTWARE=1\s*$", texto, re.M) else "com a placa de vídeo")
+
+
+def seriais() -> str:
+    """ttyUSB0 (10c4:ea60, cp210x, /dev/ldlidar): só o ID USB, o driver e o nome dado por regra do udev."""
+    portas = [t for t in listar("/sys/class/tty") if re.fullmatch(r"tty(USB|ACM)\d+", t)]
+    apelidos = {}
+    for nome in listar("/dev") if portas else []:
+        try:
+            apelidos.setdefault(os.path.basename(os.readlink(os.path.join(RAIZ, "dev", nome))), f"/dev/{nome}")
+        except OSError:
+            pass                                          # não é link
+    itens = []
+    for t in portas[:6]:
+        base = f"/sys/class/tty/{t}/device"
+        detalhes = []
+        for sobe in ("", "/..", "/../..", "/../../.."):   # do tty até o aparelho USB, que tem o idVendor
+            usb = ":".join(ler(f"{base}{sobe}/{c}").strip().lower() for c in ("idVendor", "idProduct"))
+            if re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{4}", usb):
+                detalhes.append(usb)
+                break
+        itens.append(f"{t} ({', '.join([*detalhes, driver(base)] + [apelidos[t]] * (t in apelidos))})")
+    return "seriais " + ("; ".join(itens) or "nenhuma ligada")
+
+
+def disco() -> str:
+    st = os.statvfs(RAIZ)
+    fs = re.findall(r"^\S+ / (\S+) ", ler("/proc/mounts"), re.M)
+    return (f"disco / com {st.f_bavail * st.f_frsize / 2**30:.0f} GB livres de {st.f_blocks * st.f_frsize / 2**30:.0f}"
+            + (f" ({fs[-1]})" if fs else ""))
+
+
+def preferencias() -> str:
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.read(config_do_usuario("preferencias.conf"), encoding="utf-8")
+    achadas = [(rotulo, cp.get(secao, chave, fallback="").strip().lower()) for secao, chave, rotulo in PREFERENCIAS]
+    # valor simples ou nada: o arquivo é editável e o texto dele entraria na conversa
+    return ", ".join(f"{r} {v}" for r, v in achadas if re.fullmatch(r"[a-z0-9_-]{1,20}", v))
+
+
+def esta_maquina() -> list[str]:
+    def tentar(f):
+        try:
+            return f()
+        except Exception:  # noqa: BLE001 — um dado a menos não derruba o resumo da sessão
+            return ""
+    fatos = [t for t in map(tentar, (cpu, ram, placas, motor, seriais, disco)) if t]
+    prefs = tentar(preferencias)
+    return ["Esta máquina: " + " · ".join(fatos) + "."] + ([f"Preferências do dono: {prefs}."] if prefs else [])
+
+
+def montar(dados: dict) -> str:
+    n = ganchos.nivel()
+    linhas = [f"Sistema GROS: {doctor()[:LIMITE_DOCTOR]}",
+              f"Nível de autonomia do agente: {n} ({ganchos.NOMES_NIVEL.get(n, '?')}).",
+              f"Perfil de uso do plano Claude: {ganchos.conf_valor('plano', 'perfil', 'pro')}."]
+    linhas.append(perfil.descricao())
+    if ganchos.parado():
+        linhas.append("O agente está em PARADA DE EMERGÊNCIA: o portão de risco nega todas as ferramentas "
+                      "até o dono rodar `gros agent start` num terminal.")
+    rotina = ganchos.em_rotina()
+    if rotina:
+        linhas.append(f"Esta sessão é a rotina agendada '{rotina}', sem ninguém na frente da tela: o que pediria "
+                      "confirmação é negado e vira pendência para o dono.")
+    linhas += esta_maquina()
+    linhas.append(f"Pasta de quarentena do subagente leitor: {ganchos.pasta_da_quarentena()}")
+    # antes das listas: se faltar espaço, quem perde a ponta são as mudanças recentes
+    linhas.append("Histórico unificado e desfazer: `gros changes list`, `gros changes show <id>`, "
+                  "`gros changes undo <id>` (o undo pede confirmação do dono num terminal).")
+    try:
+        todos = registro.ler(giros=1)          # toda sessão: só o recente (os girados ficam para o gros changes)
+    except Exception:  # noqa: BLE001
+        todos = []
+    pend = registro.pendencias(todos)
+    if pend:
+        linhas.append(f"Pendências esperando o dono ({len(pend)}):")
+        for p in pend[-5:]:
+            linhas.append(f"  - [{p.get('id')}] {p.get('resumo') or p.get('texto') or '?'}")
+    ontem = (datetime.now().astimezone() - timedelta(days=1)).isoformat(timespec="seconds")
+    recentes = [r for r in todos if r.get("tipo") == "mudanca" and str(r.get("ts", "")) >= ontem]
+    if recentes:
+        linhas.append(f"Mudanças feitas pelo agente nas últimas 24 h: {len(recentes)}. Últimas:")
+        for r in recentes[-3:]:
+            linhas.append(f"  - [ag-{r.get('id')}] {r.get('ferramenta', '?')}: {r.get('resumo') or r.get('alvo') or '?'}")
+    texto = "\n".join(linhas)
+    return texto if len(texto) <= LIMITE else texto[: LIMITE - 1] + "…"
+
+
+def main():
+    dados = ganchos.ler_entrada()
+    perfil.preparar_pastas()
+    perfil.apontar_caches()
+    texto = montar(dados)
+    registro.journal(f"sessão iniciada ({dados.get('source', '?')})", 6, evento="SessionStart",
+                     sessao=dados.get("session_id"), cwd=dados.get("cwd"), rotina=ganchos.em_rotina() or None)
+    ganchos.sair({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": texto}})
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001  — sem contexto, mas a sessão segue (o portão é quem trava)
+        print(f"contexto: {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)

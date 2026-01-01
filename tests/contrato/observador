@@ -1,0 +1,13 @@
+#!/bin/sh
+# Segundo hook do teste de contrato (ADR 0021). Nos eventos em geral só anota a entrada que o Claude Code mandou; no
+# PreToolUse também NEGA tudo com o motivo OBSERVADOR: se só ele negou, o portão deixou passar. Chamada cujo id tem
+# "livre" (posto pela API falsa) ele deixa seguir. CONTRATO_OBS (arquivo da sessão) e CONTRATO_SO_ANOTA vêm do rodar.py.
+entrada="$(cat)"
+[ -n "${CONTRATO_OBS:-}" ] && printf '{"projeto":"%s","pwd":"%s","entrada":%s}\n' "${CLAUDE_PROJECT_DIR:-}" "$PWD" "$entrada" >> "$CONTRATO_OBS"
+case "$entrada" in
+    *'"tool_use_id":"toolu_livre_'*) exit 0 ;;
+    *'"hook_event_name":"PreToolUse"'*) ;;
+    *) exit 0 ;;
+esac
+[ "${CONTRATO_SO_ANOTA:-}" = 1 ] && exit 0
+printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"OBSERVADOR: o portão deixou passar"}}\n'

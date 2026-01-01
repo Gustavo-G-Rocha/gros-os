@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=rqt
+GenericName=Ferramentas gráficas do ROS 2
+Comment=rqt pelo wrapper do GROS (XWayland numa sessão Wayland)
+Exec=/usr/lib/gros/ros/bin/rqt
+TryExec=/opt/ros/lyrical/bin/rqt
+Icon=/opt/ros/lyrical/share/rqt_gui/resource/rqt.svg
+Terminal=false
+Categories=Science;Robotics;
+Keywords=ros;ros2;rqt;gráfico;tópicos;parâmetros;

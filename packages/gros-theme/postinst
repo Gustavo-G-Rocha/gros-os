@@ -1,0 +1,46 @@
+#!/bin/sh
+set -e
+
+# GROS — liga a tela de boot e o tema do GRUB do gros-theme (plano 6.7).
+TEMA_BOOT=/usr/share/plymouth/themes/gros/gros.plymouth
+LINK_BOOT=/usr/share/plymouth/themes/default.plymouth
+# o tema do GRUB vai do pacote (TEMA_GRUB) para o /boot (BOOT_GRUB/themes/gros): o GRUB lê o /boot mesmo
+# quando a raiz é criptografada e o /boot é separado. O /etc/default/grub.d/60-gros-tema.cfg aponta para lá.
+TEMA_GRUB=/usr/share/grub/themes/gros
+BOOT_GRUB=/boot/grub
+
+# cópia nova inteira e troca no fim: um tema pela metade nunca fica no /boot
+copiar_tema_grub() {
+    mkdir -p "$BOOT_GRUB/themes" &&
+        rm -rf "$BOOT_GRUB/themes/gros.novo" &&
+        cp -a "$TEMA_GRUB" "$BOOT_GRUB/themes/gros.novo" &&
+        rm -rf "$BOOT_GRUB/themes/gros" &&
+        mv "$BOOT_GRUB/themes/gros.novo" "$BOOT_GRUB/themes/gros"
+}
+
+case "$1" in
+    configure)
+        # Plymouth: prioridade acima do bgrt/spinner do Ubuntu (110); quem escolheu outro à mão
+        # (update-alternatives --set) continua com a escolha dele.
+        update-alternatives --install "$LINK_BOOT" default.plymouth "$TEMA_BOOT" 150
+
+        # initramfs: só se a tela de boot ativa é a nossa (é lá dentro que o Plymouth lê as imagens e,
+        # pelo gancho /usr/share/initramfs-tools/hooks/gros-theme, as fontes).
+        # Pelo gatilho do initramfs-tools: roda uma vez só, no fim da instalação.
+        if [ "$(readlink -f "$LINK_BOOT" 2>/dev/null || true)" = "$TEMA_BOOT" ] && command -v update-initramfs >/dev/null 2>&1; then
+            dpkg-trigger --no-await update-initramfs 2>/dev/null || update-initramfs -u || true
+        fi
+
+        # GRUB: o tema vai para o /boot (também em chroot/ISO: o instalador leva o /boot para o disco)
+        if [ -d "${BOOT_GRUB%/*}" ]; then
+            copiar_tema_grub || echo "gros-theme: aviso: não deu para copiar o tema do GRUB para $BOOT_GRUB/themes/gros; o menu usa o de $TEMA_GRUB" >&2
+        fi
+        # e o menu é regenerado só onde ele já existe (sistema instalado). Em chroot/ISO não há
+        # grub.cfg; o instalador gera o menu depois, já com o tema.
+        if [ -e "$BOOT_GRUB/grub.cfg" ] && command -v update-grub >/dev/null 2>&1; then
+            update-grub >/dev/null 2>&1 || echo "gros-theme: aviso: update-grub falhou; o menu do GRUB fica sem o tema até a próxima atualização" >&2
+        fi
+        ;;
+esac
+
+exit 0

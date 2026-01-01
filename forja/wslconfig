@@ -1,0 +1,9 @@
+; Copie este arquivo para C:\Users\<você>\.wslconfig  (plano mestre, apêndice J)
+[wsl2]
+; teto: o Windows nunca fica sem os ~6 GB restantes do PC A (16 GB)
+memory=10GB
+; metade das threads — ajustar quando o modelo exato do i5 for confirmado
+processors=6
+swap=4GB
+; KVM dentro do WSL2 (spike N)
+nestedVirtualization=true

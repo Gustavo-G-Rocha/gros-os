@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=ProjectLibre
+GenericName=Project management
+GenericName[pt_BR]=Gestão de projetos
+Comment=Project schedules, Gantt charts and resources; opens Microsoft Project files
+Comment[pt_BR]=Cronogramas, gráfico de Gantt e recursos; abre arquivos do Microsoft Project
+Exec=projectlibre %f
+Icon=projectlibre
+Terminal=false
+Categories=Office;ProjectManagement;
+MimeType=application/vnd.ms-project;application/x-projectlibre;
+Keywords=gantt;project;schedule;mpp;
+Keywords[pt_BR]=gantt;projeto;cronograma;mpp;

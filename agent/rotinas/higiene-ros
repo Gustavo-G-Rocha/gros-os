@@ -1,0 +1,180 @@
+#!/usr/bin/python3 -I
+"""Rotina higiene-ros (plano 5.10) — roda como o USUÁRIO, 1×/semana (unidade de usuário:
+mexe só em arquivos do usuário e nunca precisa de root).
+
+Plano B sem IA, restrito a ~/ros_ws e aos logs do ROS:
+  * apaga logs com mais de N dias (agent.conf [rotinas] logs_dias): ~/.ros/log, ~/.local/state/ros/log
+    e <workspace>/log de cada workspace;
+  * apaga builds órfãos antigos: <workspace>/build/<pacote> sem src correspondente e sem mexida há
+    builds_orfaos_dias (o install/ órfão só é avisado: pode estar em uso);
+  * avisa de bags grandes (bag_grande_gb), sem apagar nada: /srv/ros-bags (a pasta de bags do GROS, ADR 0013),
+    ~/ros_ws, ~/bags e ~/rosbags.
+Nunca segue link simbólico nem sai das pastas acima.
+"""
+import os
+import shutil
+import sys
+import time
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _comum as c  # noqa: E402
+
+ROTINA = "higiene-ros"
+BAGS = c.T("GROS_BAGS_DIR", "/srv/ros-bags")
+
+
+def workspaces(home):
+    base = os.path.join(home, "ros_ws")
+    if not os.path.isdir(base) or os.path.islink(base):
+        return []
+    achados = []
+    for d in [base] + [os.path.join(base, x) for x in sorted(os.listdir(base))]:
+        if os.path.isdir(os.path.join(d, "src")) and not os.path.islink(d):
+            achados.append(d)
+    return achados
+
+
+def pacotes_do_src(ws):
+    nomes = set()
+    for raiz, dirs, arquivos in os.walk(os.path.join(ws, "src")):
+        dirs[:] = [x for x in dirs if not x.startswith(".") and not os.path.islink(os.path.join(raiz, x))]
+        if "package.xml" in arquivos:
+            try:
+                with open(os.path.join(raiz, "package.xml"), encoding="utf-8", errors="replace") as f:
+                    texto = f.read(65536)
+                ini, fim = texto.find("<name>"), texto.find("</name>")
+                if 0 <= ini < fim:
+                    nomes.add(texto[ini + 6:fim].strip())
+            except OSError:
+                pass
+        if "COLCON_IGNORE" in arquivos:
+            dirs[:] = []
+    return nomes
+
+
+def tamanho(caminho):
+    total = 0
+    for raiz, dirs, arquivos in os.walk(caminho):
+        dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(raiz, x))]
+        for a in arquivos:
+            try:
+                total += os.lstat(os.path.join(raiz, a)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def mais_novo(caminho):
+    t = os.lstat(caminho).st_mtime
+    for raiz, dirs, arquivos in os.walk(caminho):
+        dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(raiz, x))]
+        for a in arquivos + dirs:
+            try:
+                t = max(t, os.lstat(os.path.join(raiz, a)).st_mtime)
+            except OSError:
+                pass
+    return t
+
+
+def dentro(p, base):
+    p, base = os.path.realpath(p), os.path.realpath(base)
+    return p != base and p.startswith(base + os.sep)
+
+
+def apagar(caminho, base):
+    """Apaga caminho (arquivo ou pasta) só se ele estiver DENTRO de base e não for link."""
+    if os.path.islink(caminho) or not dentro(caminho, base):
+        return 0
+    n = tamanho(caminho) if os.path.isdir(caminho) else os.lstat(caminho).st_size
+    if os.path.isdir(caminho):
+        shutil.rmtree(caminho)
+    else:
+        os.unlink(caminho)
+    return n
+
+
+def limpar_logs(pasta, dias, agora, feitos):
+    if not os.path.isdir(pasta) or os.path.islink(pasta):
+        return 0
+    liberado = 0
+    for nome in os.listdir(pasta):
+        alvo = os.path.join(pasta, nome)
+        if nome.startswith("latest") or os.path.islink(alvo):
+            continue
+        try:
+            if agora - mais_novo(alvo) > dias * 86400:
+                liberado += apagar(alvo, pasta)
+                feitos.append(f"log antigo apagado: {alvo}")
+        except OSError:
+            continue
+    return liberado
+
+
+def bags_grandes(home, limite):
+    grandes = []
+    for base in (os.path.join(home, "ros_ws"), os.path.join(home, "bags"), os.path.join(home, "rosbags"), BAGS):
+        if not os.path.isdir(base) or os.path.islink(base):
+            continue
+        for raiz, dirs, arquivos in os.walk(base):
+            dirs[:] = [x for x in dirs if not x.startswith(".") and x not in ("build", "install", "log", "src")
+                       and not os.path.islink(os.path.join(raiz, x))]
+            if "metadata.yaml" in arquivos and any(a.endswith((".db3", ".mcap")) for a in arquivos):
+                t = tamanho(raiz)
+                if t >= limite:
+                    grandes.append((raiz, t))
+                dirs[:] = []
+                continue
+            for a in arquivos:
+                if a.endswith((".bag", ".mcap", ".db3")):
+                    try:
+                        t = os.lstat(os.path.join(raiz, a)).st_size
+                    except OSError:
+                        continue
+                    if t >= limite:
+                        grandes.append((os.path.join(raiz, a), t))
+    return grandes
+
+
+def rodar(args):
+    home = os.path.expanduser("~")
+    dias_log = int(c.conf_rotinas("logs_dias", "14") or 14)
+    dias_build = int(c.conf_rotinas("builds_orfaos_dias", "30") or 30)
+    limite_bag = float(c.conf_rotinas("bag_grande_gb", "1") or 1) * 2**30
+    agora = time.time()
+    feitos, avisos, liberado = [], [], 0
+    for pasta in (os.path.join(home, ".ros", "log"), os.path.join(home, ".local", "state", "ros", "log")):
+        liberado += limpar_logs(pasta, dias_log, agora, feitos)
+    for ws in workspaces(home):
+        liberado += limpar_logs(os.path.join(ws, "log"), dias_log, agora, feitos)
+        nomes = pacotes_do_src(ws)
+        for sub, apaga in (("build", True), ("install", False)):
+            pasta = os.path.join(ws, sub)
+            if not os.path.isdir(pasta) or os.path.islink(pasta):
+                continue
+            for pac in sorted(os.listdir(pasta)):
+                alvo = os.path.join(pasta, pac)
+                if pac in nomes or pac.startswith((".", "_")) or not os.path.isdir(alvo) or os.path.islink(alvo):
+                    continue
+                if sub == "install" and pac in ("lib", "share", "include", "bin", "etc", "opt", "local"):
+                    continue                                 # install mesclado (--merge-install)
+                if apaga and agora - mais_novo(alvo) > dias_build * 86400:
+                    liberado += apagar(alvo, pasta)
+                    feitos.append(f"build órfão apagado: {alvo}")
+                elif not apaga:
+                    avisos.append(f"install órfão (não apaguei, pode estar em uso): {alvo}")
+    for caminho, t in bags_grandes(home, limite_bag):
+        avisos.append(f"bag grande: {caminho} ({t / 2**30:.1f} GB)")
+    resumo = f"liberados {liberado / 2**20:.0f} MB; {len(feitos)} item(ns) apagado(s)" + \
+        (f"; {len(avisos)} aviso(s)" if avisos else "")
+    texto = (f"GROS — higiene do ROS · {datetime.now():%d/%m/%Y %H:%M}\n\n{resumo}\n\n"
+             + ("APAGADO:\n" + "\n".join(f"  - {x}" for x in feitos) + "\n\n" if feitos else "")
+             + ("AVISOS:\n" + "\n".join(f"  ! {x}" for x in avisos) + "\n" if avisos else ""))
+    rel = c.salvar_relatorio(ROTINA, texto, {"feitos": feitos, "avisos": avisos, "liberado_bytes": liberado})
+    c.registrar(ROTINA, "aviso" if avisos else "ok", resumo, rel, pedir_ia=c.quer_ia(ROTINA, bool(avisos)))
+    print(texto)
+    return 0
+
+
+if __name__ == "__main__":
+    c.principal(ROTINA, rodar)

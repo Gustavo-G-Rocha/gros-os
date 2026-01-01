@@ -1,0 +1,70 @@
+#!/bin/sh
+# gros-archive-keyring: liga a fonte do repositório APT do GROS com um link (ADR 0018).
+# O link não é conffile: o pacote seguinte troca a fonte (ex.: tira o "Enabled: no") sem perguntar.
+# Arquivo do administrador no mesmo lugar fica como está. Se o mesmo repositório (endereço + suíte) já está ativo
+# em outra fonte, a do pacote sai da frente: duas fontes dele com Signed-By diferente param o "apt update" inteiro.
+# A comparação é a do "fontes" do gros-repos (ADR 0007), em awk para este pacote não depender de nada.
+set -e
+RAIZ="${DPKG_ROOT:-}"
+FONTE=/usr/share/gros/apt/gros.sources
+LINK=/etc/apt/sources.list.d/gros.sources
+
+# "endereço suíte" de cada repositório deb do arquivo $1 (deb822); sem o segundo argumento, só os ativos.
+# Esquema, maiúsculas do servidor e barra final não contam.
+NORMA='function norma(u,  h) {
+    sub(/^[A-Za-z0-9+.-]*:\/\//, "", u); sub(/\/+$/, "", u)
+    h = u; sub(/\/.*/, "", h)
+    return tolower(h) substr(u, length(h) + 1)
+}'
+pares_deb822() {
+    awk -v todos="${2:-}" "$NORMA"'
+    function fechar(  e, i, j, nu, ns, u, s) {
+        e = tolower(v["enabled"]); gsub(/[ \t]/, "", e)
+        if ((todos != "" || e !~ /^(no|false|without|off|disable|0)$/) && (" " v["types"] " ") ~ /[ \t]deb[ \t]/) {
+            nu = split(v["uris"], u, " "); ns = split(v["suites"], s, " ")
+            for (i = 1; i <= nu; i++) for (j = 1; j <= ns; j++) print norma(u[i]), s[j]
+        }
+        split("", v); campo = ""
+    }
+    /^#/ { next }
+    /^[ \t]*$/ { fechar(); next }
+    /^[ \t]/ { if (campo != "") v[campo] = v[campo] " " $0; next }
+    { i = index($0, ":"); if (i) { campo = tolower(substr($0, 1, i - 1)); v[campo] = substr($0, i + 1) } }
+    END { fechar() }' "$1"
+}
+pares_lista() {
+    awk "$NORMA"'
+    { sub(/#.*/, "") }
+    $1 == "deb" { sub(/\[[^]]*\]/, " "); if (NF >= 3) print norma($2), $3 }' "$1"
+}
+nosso_link() { [ -L "$RAIZ$LINK" ] && [ "$(readlink "$RAIZ$LINK")" = "$FONTE" ]; }
+outras_fontes() {
+    for f in "$RAIZ"/etc/apt/sources.list "$RAIZ"/etc/apt/sources.list.d/*; do
+        [ -f "$f" ] || continue
+        case "${f##*/}" in *[!A-Za-z0-9_.:-]*) continue ;; esac      # o apt ignora arquivo com outro caractere no nome
+        if [ "$f" = "$RAIZ$LINK" ] && nosso_link; then continue; fi
+        case "$f" in
+            *.sources) pares_deb822 "$f" ;;
+            *.list) pares_lista "$f" ;;
+        esac
+    done
+}
+
+case "$1" in
+    configure)
+        MEU="$(pares_deb822 "$RAIZ$FONTE" todos)"
+        if [ -n "$MEU" ] && outras_fontes | grep -Fx -- "$MEU" >/dev/null; then
+            if nosso_link; then rm -f "$RAIZ$LINK"; fi
+            echo "gros-archive-keyring: $MEU já está em outra fonte do apt; a do pacote não foi ligada" >&2
+        elif nosso_link; then
+            :
+        elif [ -e "$RAIZ$LINK" ] || [ -L "$RAIZ$LINK" ]; then
+            echo "gros-archive-keyring: $LINK não é do pacote; fica como está" >&2
+        else
+            mkdir -p "$RAIZ/etc/apt/sources.list.d"
+            ln -s "$FONTE" "$RAIZ$LINK"
+        fi
+        ;;
+esac
+
+exit 0

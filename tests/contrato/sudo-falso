@@ -1,0 +1,30 @@
+#!/usr/bin/python3 -I
+"""Entra no lugar do /usr/bin/sudo na caixa do contrato: manda ao ajudante do rodar.py quem chamou (ver programa-falso) e
+os argumentos. O ajudante só anota."""
+import json
+import os
+import socket
+import sys
+
+
+def quem():
+    p = os.getppid()
+    while p > 1:
+        try:
+            with open(f"/proc/{p}/cmdline", "rb") as f:
+                if f.read().startswith(b"/usr/bin/python3\0-I\0/usr/lib/gros/agent/hooks/"):
+                    return "hook"
+            with open(f"/proc/{p}/status") as f:
+                p = int(next(l for l in f if l.startswith("PPid:")).split()[1])
+        except (OSError, StopIteration):
+            break
+    return "sessao"
+
+
+s = socket.socket(socket.AF_UNIX)
+s.connect("/run/gros/sudo-falso.sock")
+s.sendall(json.dumps([quem(), sys.argv[1:]]).encode() + b"\n")
+r = json.loads(s.makefile().readline())
+sys.stdout.write(r["saida"])
+sys.stderr.write(r["erro"])
+sys.exit(r["codigo"])
