@@ -1,0 +1,3 @@
+# direnv: entrar na pasta carrega o ROS e este workspace (uma vez: direnv allow). Sem direnv: gros ros on .
+watch_file install/setup.bash
+eval "$(gros ros on "$PWD")"

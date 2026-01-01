@@ -1,0 +1,36 @@
+#!/bin/sh
+set -e
+
+UNIDADE=grub-btrfsd.service
+
+case "$1" in
+    configure|abort-upgrade|abort-deconfigure|abort-remove)
+        # O postrm mascara a unidade ao remover o pacote: desmascara SEMPRE ao voltar, senão o
+        # gros-primeiro-boot não consegue habilitá-la depois.
+        if command -v deb-systemd-helper >/dev/null 2>&1; then
+            deb-systemd-helper unmask "$UNIDADE" >/dev/null || true
+        fi
+        # O grub-btrfsd só faz sentido com o snapper ligado para / — quem liga os dois numa
+        # instalação nova é o gros-primeiro-boot. Aqui: sistema que já tem snapper configurado.
+        if [ -e /etc/snapper/configs/root ] && command -v deb-systemd-helper >/dev/null 2>&1; then
+            if deb-systemd-helper --quiet was-enabled "$UNIDADE"; then
+                deb-systemd-helper enable "$UNIDADE" >/dev/null || true
+            else
+                deb-systemd-helper update-state "$UNIDADE" >/dev/null || true
+            fi
+        fi
+        if [ -d /run/systemd/system ]; then
+            systemctl --system daemon-reload >/dev/null 2>&1 || true
+            if [ -e /etc/snapper/configs/root ] && systemctl -q is-enabled "$UNIDADE" 2>/dev/null; then
+                systemctl restart "$UNIDADE" >/dev/null 2>&1 || true
+            fi
+        fi
+        # Submenu "Snapshots do GROS": só num sistema instalado, com GRUB de verdade.
+        # (Na montagem da ISO e no chroot do instalador não há /boot/grub/grub.cfg.)
+        if [ -e /boot/grub/grub.cfg ] && [ -d /run/systemd/system ] && command -v update-grub >/dev/null 2>&1; then
+            update-grub >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+exit 0

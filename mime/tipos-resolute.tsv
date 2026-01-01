@@ -1,0 +1,1156 @@
+# Foto dos tipos MIME do Ubuntu 26.04 (shared-mime-info + XMLs dos aplicativos da Full).
+# Gerada por: tools/checar-mime.py tipos. Não edite à mão.
+# tipo	origem	apelidos	pais	globs(padrão:peso)
+application/andrew-inset	shared-mime-info			*.ez:50
+application/annodex	shared-mime-info	application/x-annodex		*.anx:50
+application/appinstaller	shared-mime-info		application/xml	*.appinstaller:50
+application/appx	shared-mime-info		application/zip	*.appx:50
+application/appxbundle	shared-mime-info		application/zip	*.appxbundle:50
+application/atom+xml	shared-mime-info		application/xml	*.atom:50
+application/base64	okteta		text/plain	*.base64:50 *.b64:50
+application/btoa	okteta		text/plain	*.b2a:50 *.btoa:50
+application/cbor	shared-mime-info			*.cbor:50
+application/dicom	shared-mime-info			dicomdir:50 *.dcm:50
+application/ecmascript	shared-mime-info	text/ecmascript	text/javascript	*.es:50
+application/epub+zip	shared-mime-info		application/zip	*.epub:50
+application/fits	shared-mime-info	image/x-fits image/fits		*.fits:50 *.fit:50 *.fts:50
+application/font-tdpfr	shared-mime-info	application/vnd.truedoc		*.pfr:50
+application/geo+json	shared-mime-info	application/vnd.geo+json	application/json	*.geojson:50 *.geo.json:50
+application/geopackage+sqlite3	qgis		application/vnd.sqlite3	*.gpkg:50
+application/gml+xml	shared-mime-info		application/xml	*.gml:50
+application/gnunet-directory	shared-mime-info			*.gnd:50
+application/gpx+xml	shared-mime-info	application/gpx application/x-gpx+xml application/x-gpx	application/xml	*.gpx:50
+application/gretl.bindata	gretl			*.gdtb:50
+application/gretl.data	gretl			*.gdt:50
+application/gretl.session	gretl			*.gretl:50
+application/gzip	shared-mime-info	application/x-gzip		*.gz:50
+application/illustrator	shared-mime-info	application/vnd.adobe.illustrator		*.ai:50
+application/ipfix	org.wireshark.Wireshark			*.ipfix:50 *.ipfix.gz:50 *.ipfix.zst:50 *.ipfix.lz4:50
+application/its+xml	shared-mime-info		application/xml	*.its:50
+application/java-archive	shared-mime-info	application/x-jar application/x-java-archive	application/zip	*.jar:50
+application/jrd+json	shared-mime-info		application/json	*.jrd:50
+application/json	shared-mime-info		application/json5	*.json:50
+application/json-patch+json	shared-mime-info		application/json	*.json-patch:50
+application/json5	shared-mime-info		text/javascript	*.json5:50
+application/kdenlivelayout	org.kde.kdenlive		text/plain	*.kdenlivelayout:50
+application/ld+json	shared-mime-info		application/json	*.jsonld:50
+application/mac-binhex40	shared-mime-info		text/plain	*.hqx:50
+application/mathematica	shared-mime-info	application/x-mathematica	text/plain	*.nb:50
+application/mathml+xml	shared-mime-info	text/mathml	application/xml	*.mml:50
+application/mbox	shared-mime-info		text/plain	*.mbox:50
+application/metalink+xml	shared-mime-info		application/xml	*.metalink:50
+application/metalink4+xml	shared-mime-info		application/xml	*.meta4:50
+application/msix	shared-mime-info		application/zip	*.msix:50
+application/msixbundle	shared-mime-info		application/zip	*.msixbundle:50
+application/msword	shared-mime-info+libreoffice	application/vnd.ms-word application/x-msword zz-application/zz-winassoc-doc	application/x-ole-storage	*.doc:50
+application/msword-template	shared-mime-info		application/msword	*.dot:50
+application/mxf	shared-mime-info			*.mxf:50
+application/octet-stream	shared-mime-info			
+application/oda	shared-mime-info			*.oda:50
+application/ogg	shared-mime-info	application/x-ogg		*.ogx:50
+application/ovf	shared-mime-info	application/x-virtualbox-ova	application/x-tar	*.ova:50
+application/owl+xml	shared-mime-info		application/xml	*.owx:50
+application/oxps	shared-mime-info		application/zip	*.oxps:50
+application/pdf	shared-mime-info	application/x-pdf image/pdf application/acrobat application/nappdf		*.pdf:50
+application/pgp-encrypted	shared-mime-info	application/pgp		*.pgp:50 *.gpg:50 *.asc:10
+application/pgp-keys	shared-mime-info			*.skr:50 *.pkr:50 *.asc:10 *.pgp:50 *.gpg:50 *.key:50
+application/pgp-signature	shared-mime-info			*.asc:10 *.sig:50 *.pgp:50 *.gpg:50
+application/pkcs10	shared-mime-info+gcr-crypto-types			*.p10:50 *.csr:50
+application/pkcs10+pem	gcr-crypto-types		application/x-pem-file	
+application/pkcs12+pem	gcr-crypto-types		application/x-pem-file	
+application/pkcs7-mime	shared-mime-info+gcr-crypto-types	application/x-pkcs7-certificates		*.p7c:50 *.p7m:50 *.spc:50 *.p7b:50
+application/pkcs7-mime+pem	gcr-crypto-types		application/x-pem-file	
+application/pkcs7-signature	shared-mime-info+gcr-crypto-types		text/plain	*.p7s:50
+application/pkcs8	shared-mime-info+gcr-crypto-types			*.p8:50 *.p8:75 *.pkcs8:55
+application/pkcs8+pem	gcr-crypto-types		application/x-pem-file	
+application/pkcs8-encrypted	shared-mime-info			*.p8e:50
+application/pkix-cert	shared-mime-info+gcr-crypto-types	application/x-x509-ca-cert application/x-x509-user-cert		*.cer:50 *.cer:75 *.crt:55 *.cert:55 *.der:50 *.crt:50 *.cert:50 *.pem:50
+application/pkix-cert+pem	gcr-crypto-types		application/x-pem-file	
+application/pkix-crl	shared-mime-info+gcr-crypto-types			*.crl:50 *.crl:75
+application/pkix-crl+pem	gcr-crypto-types		application/x-pem-file	
+application/pkix-pkipath	shared-mime-info			*.pkipath:50
+application/postscript	shared-mime-info		text/plain	*.ps:50
+application/prs.plucker	shared-mime-info			
+application/ram	shared-mime-info			*.ram:50
+application/raml+yaml	shared-mime-info		application/yaml	*.raml:50
+application/rdf+xml	shared-mime-info	text/rdf	application/xml	*.rdf:50 *.rdfs:50 *.owl:50
+application/relax-ng-compact-syntax	shared-mime-info	application/x-rnc	text/plain	*.rnc:50
+application/relaxng	kde5+kde6		application/xml	*.rng:50
+application/rss+xml	shared-mime-info	text/rss	application/xml	*.rss:50
+application/rtf	shared-mime-info	text/rtf	text/plain	*.rtf:50
+application/schema+json	shared-mime-info		application/json	*.json:50
+application/sdp	shared-mime-info	application/x-sdp application/vnd.sdp	text/plain	*.sdp:50
+application/sieve	shared-mime-info			*.siv:50 *.sieve:50
+application/sla	meshlab+prusa-slicer			*.stl:50
+application/smil+xml	shared-mime-info	application/smil	application/xml	*.smil:50 *.smi:50 *.sml:50 *.kino:50
+application/sparql-query	shared-mime-info			*.qs:50
+application/sparql-results+xml	shared-mime-info		application/xml	*.srx:50
+application/sql	shared-mime-info	text/x-sql	text/plain	*.sql:50
+application/toml	shared-mime-info		text/plain	*.toml:50
+application/trig	shared-mime-info	application/x-trig	text/plain	*.trig:50
+application/vnd.adobe.flash.movie	shared-mime-info	application/x-shockwave-flash application/futuresplash		*.swf:50 *.spl:50
+application/vnd.amazon.mobi8-ebook	shared-mime-info+calibre-mimetypes	application/x-mobi8-ebook	application/x-mobipocket-ebook application/x-palm-database	*.azw3:50 *.kfx:50
+application/vnd.android.package-archive	shared-mime-info		application/java-archive	*.apk:50
+application/vnd.appimage	shared-mime-info		application/x-executable application/vnd.squashfs	*.appimage:60
+application/vnd.apple.keynote	shared-mime-info	application/x-iwork-keynote-sffkey	application/zip	*.key:80
+application/vnd.apple.mpegurl	shared-mime-info		text/plain	*.m3u:50 *.m3u8:50
+application/vnd.apple.numbers	shared-mime-info	application/x-iwork-numbers-sffnumbers	application/zip	*.numbers:50
+application/vnd.apple.pages	shared-mime-info	application/x-iwork-pages-sffpages	application/zip	*.pages:50
+application/vnd.apple.pkpass	shared-mime-info		application/zip	*.pkpass:50
+application/vnd.chess-pgn	shared-mime-info	application/x-chess-pgn	text/plain	*.pgn:50
+application/vnd.coffeescript	shared-mime-info		text/plain	*.coffee:50
+application/vnd.comicbook+zip	shared-mime-info	application/x-cbz	application/zip	*.cbz:50
+application/vnd.comicbook-rar	shared-mime-info	application/x-cbr	application/vnd.rar	*.cbr:50
+application/vnd.corel-draw	shared-mime-info	application/cdr application/coreldraw application/x-cdr application/x-coreldraw image/cdr image/x-cdr zz-application/zz-winassoc-cdr		*.cdr:50
+application/vnd.cups-ppd	shared-mime-info		text/plain	*.ppd:50
+application/vnd.dart	shared-mime-info	text/x-dart	text/plain	*.dart:50
+application/vnd.dbf	shared-mime-info	application/dbase application/dbf application/x-dbase application/x-dbf		*.dbf:50
+application/vnd.debian.binary-package	shared-mime-info	application/x-deb application/x-debian-package		*.deb:50 *.udeb:50
+application/vnd.efi.img	shared-mime-info	application/x-raw-disk-image		*.raw-disk-image:50 *.img:50
+application/vnd.efi.iso	shared-mime-info	application/x-cd-image application/x-iso9660-image	application/vnd.efi.img	*.iso:80 *.iso9660:50
+application/vnd.emusic-emusic_package	shared-mime-info			*.emp:50
+application/vnd.flatpak	shared-mime-info	application/vnd.xdgapp		*.flatpak:50 *.xdgapp:50
+application/vnd.flatpak.ref	shared-mime-info		text/plain	*.flatpakref:50
+application/vnd.flatpak.repo	shared-mime-info		text/plain	*.flatpakrepo:50
+application/vnd.framemaker	shared-mime-info	application/x-frame		*.fm:50
+application/vnd.gerber	shared-mime-info+kicad-gerbers	application/x-gerber	text/plain	*.gbr:50
+application/vnd.google-earth.kml+xml	shared-mime-info+qgis		application/xml	*.kml:50
+application/vnd.google-earth.kmz	shared-mime-info+qgis		application/zip	*.kmz:50
+application/vnd.gtkwave-ae2	x-gtkwave-extension-ae2			*.ae2:50
+application/vnd.gtkwave-aet	x-gtkwave-extension-aet			*.aet:50
+application/vnd.gtkwave-evcd	x-gtkwave-extension-evcd			*.evcd:50
+application/vnd.gtkwave-fst	x-gtkwave-extension-fst			*.fst:50
+application/vnd.gtkwave-ghw	x-gtkwave-extension-ghw			*.ghw:50
+application/vnd.gtkwave-gtkw	x-gtkwave-extension-gtkw			*.gtkw:50
+application/vnd.gtkwave-lx2	x-gtkwave-extension-lx2			*.lx2:50
+application/vnd.gtkwave-lxt	x-gtkwave-extension-lxt			*.lxt:50
+application/vnd.gtkwave-lxt2	x-gtkwave-extension-lxt2			*.lxt2:50
+application/vnd.gtkwave-vcd	x-gtkwave-extension-vcd			*.vcd:50
+application/vnd.gtkwave-vzt	x-gtkwave-extension-vzt			*.vzt:50
+application/vnd.hp-hpgl	shared-mime-info			*.hpgl:50
+application/vnd.hp-pcl	shared-mime-info			*.pcl:50
+application/vnd.iccprofile	shared-mime-info			*.icc:50 *.icm:50
+application/vnd.kde.fontspackage	kde5+kde6		application/zip	*.fonts.zip:50
+application/vnd.kde.kcfg	kde5+kde6		application/xml	*.kcfg:50
+application/vnd.kde.kcfgc	kde5+kde6		text/plain	*.kcfgc:50
+application/vnd.kde.kleopatra.keygroup	application-vnd-kde-kleopatra		text/plain	*.kgrp:50
+application/vnd.kde.kleopatra.pgp-encrypted-tar	application-vnd-kde-kleopatra		application/pgp-encrypted	*.tar.gpg:50 *.tar.pgp:50
+application/vnd.kde.kleopatra.pgp-signed-tar	application-vnd-kde-kleopatra		application/pgp-signature	*.tar.sig:50 *.tar.pgp:50
+application/vnd.kde.kleopatra.pkcs7-encrypted-tar	application-vnd-kde-kleopatra		application/pkcs7-mime	*.tar.p7m:50
+application/vnd.kde.kleopatra.pkcs7-signed-tar	application-vnd-kde-kleopatra		application/pkcs7-signature	*.tar.p7s:50
+application/vnd.kde.knotificationrc	kde5+kde6		text/plain	*.notifyrc:50
+application/vnd.kde.kphotoalbum-import	kde5+kde6			*.kim:50
+application/vnd.kde.kxmlguirc	kde5+kde6		application/xml	*.rc:50
+application/vnd.kde.okular-archive	kde5+kde6			*.okular:50
+application/vnd.lotus-1-2-3	shared-mime-info	application/x-lotus123 application/x-123 application/lotus123 application/wk1 zz-application/zz-winassoc-123		*.123:50 *.wk1:50 *.wk3:50 *.wk4:50 *.wks:50
+application/vnd.lotus-wordpro	shared-mime-info			*.lwp:50
+application/vnd.microsoft.portable-executable	shared-mime-info		application/x-msdownload	*.exe:40 *.dll:40 *.cpl:40 *.drv:40 *.scr:40 *.efi:50 *.ocx:50 *.sys:50 *.lib:50
+application/vnd.microsoft.windows.thumbnail-cache	shared-mime-info		application/x-ole-storage	ehthumbs.db:50 ehthumbs_vista.db:50 image.db:50 musicthumbs.db:50 thumbs.db:50 tvthumb.db:50 video.db:50
+application/vnd.mozilla.xul+xml	shared-mime-info		application/xml	*.xul:50
+application/vnd.ms-access	shared-mime-info	application/msaccess application/vnd.msaccess application/x-msaccess application/mdb application/x-mdb zz-application/zz-winassoc-mdb		*.mdb:60
+application/vnd.ms-asf	shared-mime-info	video/x-ms-wm video/x-ms-asf video/x-ms-asf-plugin		*.asf:50
+application/vnd.ms-cab-compressed	shared-mime-info	zz-application/zz-winassoc-cab		*.cab:50
+application/vnd.ms-excel	shared-mime-info+libreoffice	application/msexcel application/x-msexcel zz-application/zz-winassoc-xls	application/x-ole-storage	*.xls:50 *.xlc:50 *.xll:50 *.xlm:50 *.xlw:50 *.xla:50 *.xlt:50 *.xld:50
+application/vnd.ms-excel.addin.macroEnabled.12	shared-mime-info		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	*.xlam:50
+application/vnd.ms-excel.sheet.binary.macroEnabled.12	shared-mime-info+libreoffice		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	*.xlsb:50
+application/vnd.ms-excel.sheet.macroEnabled.12	shared-mime-info+libreoffice		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	*.xlsm:50
+application/vnd.ms-excel.template.macroEnabled.12	shared-mime-info+libreoffice		application/vnd.openxmlformats-officedocument.spreadsheetml.template	*.xltm:50
+application/vnd.ms-htmlhelp	shared-mime-info	application/x-chm		*.chm:50
+application/vnd.ms-officetheme	shared-mime-info		application/zip	*.thmx:50
+application/vnd.ms-powerpoint	shared-mime-info+libreoffice	application/powerpoint application/mspowerpoint application/x-mspowerpoint	application/x-ole-storage	*.ppz:50 *.ppt:50 *.pps:50 *.pot:50
+application/vnd.ms-powerpoint.addin.macroEnabled.12	shared-mime-info			*.ppam:50
+application/vnd.ms-powerpoint.presentation.macroEnabled.12	shared-mime-info+libreoffice		application/vnd.openxmlformats-officedocument.presentationml.presentation	*.pptm:50
+application/vnd.ms-powerpoint.slide.macroEnabled.12	shared-mime-info		application/vnd.openxmlformats-officedocument.presentationml.slide	*.sldm:50
+application/vnd.ms-powerpoint.slideshow.macroEnabled.12	shared-mime-info		application/vnd.openxmlformats-officedocument.presentationml.slideshow	*.ppsm:50
+application/vnd.ms-powerpoint.template.macroEnabled.12	shared-mime-info+libreoffice		application/vnd.openxmlformats-officedocument.presentationml.template	*.potm:50
+application/vnd.ms-publisher	shared-mime-info		application/x-ole-storage	*.pub:50
+application/vnd.ms-tnef	shared-mime-info	application/ms-tnef		*.tnef:50 *.tnf:50 winmail.dat:50
+application/vnd.ms-visio.drawing.macroEnabled.main+xml	shared-mime-info		application/zip	*.vsdm:50
+application/vnd.ms-visio.drawing.main+xml	shared-mime-info		application/zip	*.vsdx:50
+application/vnd.ms-visio.stencil.macroEnabled.main+xml	shared-mime-info		application/zip	*.vssm:50
+application/vnd.ms-visio.stencil.main+xml	shared-mime-info		application/zip	*.vssx:50
+application/vnd.ms-visio.template.macroEnabled.main+xml	shared-mime-info		application/zip	*.vstm:50
+application/vnd.ms-visio.template.main+xml	shared-mime-info		application/zip	*.vstx:50
+application/vnd.ms-word.document.macroEnabled.12	shared-mime-info+libreoffice		application/vnd.openxmlformats-officedocument.wordprocessingml.document	*.docm:50
+application/vnd.ms-word.template.macroEnabled.12	shared-mime-info+libreoffice		application/vnd.openxmlformats-officedocument.wordprocessingml.template	*.dotm:50
+application/vnd.ms-works	shared-mime-info		application/x-ole-storage	*.wcm:50 *.wdb:50 *.wks:50 *.wps:50 *.xlr:50
+application/vnd.ms-wpl	shared-mime-info			*.wpl:50
+application/vnd.ms-xpsdocument	shared-mime-info	application/xps	application/zip	*.xps:50
+application/vnd.nintendo.snes.rom	shared-mime-info	application/x-snes-rom		*.sfc:50 *.smc:50
+application/vnd.oasis.opendocument.chart	shared-mime-info		application/zip	*.odc:50
+application/vnd.oasis.opendocument.chart-template	shared-mime-info		application/zip	*.otc:50
+application/vnd.oasis.opendocument.database	shared-mime-info+libreoffice	application/vnd.sun.xml.base	application/zip	*.odb:50
+application/vnd.oasis.opendocument.formula	shared-mime-info+libreoffice		application/zip	*.odf:50
+application/vnd.oasis.opendocument.formula-template	shared-mime-info		application/zip	*.otf:50
+application/vnd.oasis.opendocument.graphics	shared-mime-info+libreoffice		application/zip	*.odg:50
+application/vnd.oasis.opendocument.graphics-flat-xml	shared-mime-info+libreoffice		application/xml	*.fodg:50
+application/vnd.oasis.opendocument.graphics-template	shared-mime-info+libreoffice		application/zip	*.otg:50
+application/vnd.oasis.opendocument.image	shared-mime-info		application/zip	*.odi:50
+application/vnd.oasis.opendocument.presentation	shared-mime-info+libreoffice		application/zip	*.odp:50
+application/vnd.oasis.opendocument.presentation-flat-xml	shared-mime-info+libreoffice		application/xml	*.fodp:50
+application/vnd.oasis.opendocument.presentation-template	shared-mime-info+libreoffice		application/zip	*.otp:50
+application/vnd.oasis.opendocument.spreadsheet	shared-mime-info+libreoffice		application/zip	*.ods:50
+application/vnd.oasis.opendocument.spreadsheet-flat-xml	shared-mime-info+libreoffice		application/xml	*.fods:50
+application/vnd.oasis.opendocument.spreadsheet-template	shared-mime-info+libreoffice		application/zip	*.ots:50
+application/vnd.oasis.opendocument.text	shared-mime-info+libreoffice		application/zip	*.odt:50
+application/vnd.oasis.opendocument.text-flat-xml	shared-mime-info+libreoffice		application/xml	*.fodt:50
+application/vnd.oasis.opendocument.text-master	shared-mime-info+libreoffice		application/zip	*.odm:50
+application/vnd.oasis.opendocument.text-master-template	libreoffice			*.otm:50
+application/vnd.oasis.opendocument.text-template	shared-mime-info+libreoffice		application/zip	*.ott:50
+application/vnd.oasis.opendocument.text-web	shared-mime-info+libreoffice		application/zip	*.oth:50
+application/vnd.openofficeorg.extension	shared-mime-info+libreoffice		application/zip	*.oxt:50
+application/vnd.openxmlformats-officedocument.presentationml.presentation	shared-mime-info+libreoffice		application/zip	*.pptx:50
+application/vnd.openxmlformats-officedocument.presentationml.slide	shared-mime-info		application/zip	*.sldx:50
+application/vnd.openxmlformats-officedocument.presentationml.slideshow	shared-mime-info		application/zip	*.ppsx:50
+application/vnd.openxmlformats-officedocument.presentationml.template	shared-mime-info+libreoffice		application/zip	*.potx:50
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	shared-mime-info+libreoffice		application/zip	*.xlsx:50
+application/vnd.openxmlformats-officedocument.spreadsheetml.template	shared-mime-info+libreoffice		application/zip	*.xltx:50
+application/vnd.openxmlformats-officedocument.wordprocessingml.document	shared-mime-info+libreoffice		application/zip	*.docx:50
+application/vnd.openxmlformats-officedocument.wordprocessingml.template	shared-mime-info+libreoffice		application/zip	*.dotx:50
+application/vnd.palm	shared-mime-info	application/x-palm-database		*.prc:50 *.pdb:40 *.pqa:50 *.oprc:50
+application/vnd.rar	shared-mime-info	application/x-rar application/x-rar-compressed		*.rar:50
+application/vnd.rn-realmedia	shared-mime-info	application/vnd.rn-realmedia-vbr		*.rm:50 *.rmj:50 *.rmm:50 *.rms:50 *.rmx:50 *.rmvb:50
+application/vnd.sigrok.session	vnd.sigrok.session			*.sr:50
+application/vnd.smaf	shared-mime-info	application/x-smaf		*.mmf:50 *.smaf:50
+application/vnd.snap	shared-mime-info		application/vnd.squashfs	*.snap:50
+application/vnd.sqlite3	shared-mime-info	application/x-sqlite3		*.sqlite3:50
+application/vnd.squashfs	shared-mime-info		application/vnd.efi.img	*.sqsh:50
+application/vnd.stardivision.calc	shared-mime-info			*.sdc:50
+application/vnd.stardivision.chart	shared-mime-info			*.sds:50
+application/vnd.stardivision.draw	shared-mime-info			*.sda:50
+application/vnd.stardivision.impress	shared-mime-info			*.sdd:50 *.sdp:50
+application/vnd.stardivision.mail	shared-mime-info			*.smd:50
+application/vnd.stardivision.math	shared-mime-info			*.smf:50
+application/vnd.stardivision.writer	shared-mime-info	application/vnd.stardivision.writer-global		*.sdw:50 *.vor:50 *.sgl:50
+application/vnd.sun.xml.calc	shared-mime-info+libreoffice		application/zip	*.sxc:50
+application/vnd.sun.xml.calc.template	shared-mime-info+libreoffice		application/zip	*.stc:50
+application/vnd.sun.xml.draw	shared-mime-info+libreoffice		application/zip	*.sxd:50
+application/vnd.sun.xml.draw.template	shared-mime-info+libreoffice		application/zip	*.std:50
+application/vnd.sun.xml.impress	shared-mime-info+libreoffice		application/zip	*.sxi:50
+application/vnd.sun.xml.impress.template	shared-mime-info+libreoffice		application/zip	*.sti:50
+application/vnd.sun.xml.math	shared-mime-info+libreoffice		application/zip	*.sxm:50
+application/vnd.sun.xml.writer	shared-mime-info+libreoffice		application/zip	*.sxw:50
+application/vnd.sun.xml.writer.global	shared-mime-info+libreoffice		application/zip	*.sxg:50
+application/vnd.sun.xml.writer.template	shared-mime-info+libreoffice		application/zip	*.stw:50
+application/vnd.symbian.install	shared-mime-info			*.sis:50
+application/vnd.tcpdump.pcap	shared-mime-info+org.wireshark.Wireshark	application/x-pcap application/pcap		*.pcap:50 *.cap:50 *.dmp:50 *.pcap.gz:50 *.pcap.zst:50 *.pcap.lz4:50
+application/vnd.visio	shared-mime-info		application/x-ole-storage	*.vsd:50 *.vst:50 *.vsw:50 *.vss:50
+application/vnd.wordperfect	shared-mime-info	application/x-wordperfect application/wordperfect		*.wp:50 *.wp4:50 *.wp5:50 *.wp6:50 *.wpd:50 *.wpp:50
+application/wasm	shared-mime-info			*.wasm:50
+application/winhlp	shared-mime-info	zz-application/zz-winassoc-hlp		*.hlp:50
+application/x-5view	org.wireshark.Wireshark			*.5vw:50 *.5vw.gz:50 *.5vw.zst:50 *.5vw.lz4:50
+application/x-7z-compressed	shared-mime-info			*.7z:50 *.7z.001:50
+application/x-abiword	shared-mime-info		application/xml	*.abw:50 *.abw.CRASHED:50 *.abw.gz:50 *.zabw:50
+application/x-ace	shared-mime-info			*.ace:50
+application/x-adobe-mif	qgis+shared-mime-info	application/x-mif		*.mif:51 *.mif:50
+application/x-alz	shared-mime-info			*.alz:50
+application/x-amf	prusa-slicer			*.amf:50
+application/x-amiga-disk-format	shared-mime-info			*.adf:50
+application/x-amipro	shared-mime-info			*.sam:50
+application/x-aportisdoc	shared-mime-info		application/vnd.palm	*.pdb:30 *.pdc:50
+application/x-apple-diskimage	shared-mime-info			*.dmg:50
+application/x-apple-packetlogger	org.wireshark.Wireshark			*.pklg:50 *.pklg.gz:50 *.pklg.zst:50 *.pklg.lz4:50
+application/x-apple-systemprofiler+xml	shared-mime-info		application/xml	*.spx:40
+application/x-appleworks-document	shared-mime-info			*.cwk:50
+application/x-applix-spreadsheet	shared-mime-info			*.as:50
+application/x-applix-word	shared-mime-info			*.aw:50
+application/x-arc	shared-mime-info			
+application/x-archive	shared-mime-info			*.a:50 *.ar:50
+application/x-arj	shared-mime-info			*.arj:50
+application/x-asar	shared-mime-info			*.asar:50
+application/x-asc	meshlab			*.asc:50
+application/x-asp	shared-mime-info		text/plain	*.asp:50
+application/x-atari-2600-rom	shared-mime-info			*.a26:50
+application/x-atari-7800-rom	shared-mime-info			*.a78:50
+application/x-atari-lynx-rom	shared-mime-info			*.lnx:50
+application/x-audacity-project	audacity		text/xml	*.aup:50
+application/x-audacity-project+sqlite3	audacity		application/vdn.sqlite3	*.aup3:50
+application/x-awk	shared-mime-info		application/x-executable text/plain	*.awk:50
+application/x-bat	shared-mime-info	application/bat	text/plain	*.bat:50
+application/x-bcpio	shared-mime-info			*.bcpio:50
+application/x-bittorrent	shared-mime-info			*.torrent:50
+application/x-blender	shared-mime-info			*.blend:50 *.BLEND:50 *.blender:50
+application/x-bps-patch	shared-mime-info			*.bps:50
+application/x-bre	meshlab			*.brw:50
+application/x-bsdiff	shared-mime-info			*.bsdiff:50
+application/x-bzdvi	shared-mime-info		application/x-bzip2	*.dvi.bz2:50
+application/x-bzip1	shared-mime-info			*.bz:50
+application/x-bzip1-compressed-tar	shared-mime-info		application/x-bzip1	*.tar.bz:50 *.tbz:50
+application/x-bzip2	shared-mime-info	application/bzip2 application/x-bzip		*.bz2:50
+application/x-bzip2-compressed-tar	shared-mime-info	application/x-bzip-compressed-tar	application/x-bzip2	*.tar.bz2:50 *.tbz2:50 *.tb2:50
+application/x-bzip3	shared-mime-info			*.bz3:50
+application/x-bzip3-compressed-tar	shared-mime-info		application/x-bzip3	*.tar.bz3:50 *.tbz3:50
+application/x-bzpdf	shared-mime-info		application/x-bzip2	*.pdf.bz2:50
+application/x-bzpostscript	shared-mime-info		application/x-bzip2	*.ps.bz2:50
+application/x-cabri	kde5+kde6			*.fig:50
+application/x-cantor	cantor		application/zip	*.cws:50
+application/x-cb7	shared-mime-info		application/x-7z-compressed	*.cb7:50
+application/x-cbt	shared-mime-info		application/x-tar	*.cbt:50
+application/x-ccmx	shared-mime-info		text/plain	*.ccmx:50
+application/x-cda	kde5+kde6			*.cda:50
+application/x-cdrdao-toc	shared-mime-info		text/plain	*.toc:50
+application/x-cisco-vpn-settings	shared-mime-info		text/plain	*.pcf:50
+application/x-class-file	shared-mime-info			
+application/x-compress	shared-mime-info			*.Z:50
+application/x-compressed-iso	shared-mime-info			*.cso:50
+application/x-compressed-tar	shared-mime-info		application/gzip	*.tar.gz:50 *.tgz:50
+application/x-core	shared-mime-info			core:50
+application/x-cpio	shared-mime-info			*.cpio:50
+application/x-cpio-compressed	shared-mime-info		application/gzip	*.cpio.gz:50
+application/x-csh	shared-mime-info		application/x-shellscript text/plain	*.csh:50
+application/x-cue	shared-mime-info		text/plain	*.cue:50
+application/x-cyclone-ptx	meshlab			*.ptx:50
+application/x-dar	shared-mime-info			*.dar:50
+application/x-designer	shared-mime-info		application/xml	*.ui:50
+application/x-desktop	shared-mime-info	application/x-gnome-app-info	text/plain	*.desktop:50 *.kdelnk:50
+application/x-dia-diagram	shared-mime-info		application/xml	*.dia:50
+application/x-dia-shape	shared-mime-info		application/xml	*.shape:50
+application/x-discjuggler-cd-image	shared-mime-info			*.cdi:50
+application/x-docbook+xml	shared-mime-info	application/docbook+xml application/vnd.oasis.docbook+xml	application/xml	*.dbk:50 *.docbook:50
+application/x-doom-wad	shared-mime-info			*.wad:80
+application/x-dosexec	shared-mime-info		application/x-msdownload	*.exe:30
+application/x-dreamcast-rom	shared-mime-info			*.iso:50
+application/x-drgeo	kde5+kde6			*.fgeo:50
+application/x-dvi	shared-mime-info			*.dvi:50
+application/x-e-theme	shared-mime-info			*.etheme:50
+application/x-egon	shared-mime-info			*.egon:50
+application/x-ems	org.wireshark.Wireshark			*.ems:50
+application/x-endace-erf	org.wireshark.Wireshark			*.erf:50 *.erf.gz:50 *.erf.zst:50 *.erf.lz4:50
+application/x-eris-link+cbor	shared-mime-info		application/cbor	*.eris:50
+application/x-esri-crs	qgis			*.prj:50
+application/x-esri-shape	qgis			*.shp:50 *.shx:50
+application/x-etherpeek	org.wireshark.Wireshark			*.apc:50 *.pkt:50 *.tpc:50 *.wpz:50 *.apc.gz:50 *.pkt.gz:50 *.tpc.gz:50 *.wpz.gz:50 *.apc.zst:50 *.pkt.zst:50 *.tpc.zst:50 *.wpz.zst:50 *.apc.lz4:50 *.pkt.lz4:50 *.tpc.lz4:50 *.wpz.lz4:50
+application/x-excellon	shared-mime-info+kicad-gerbers		text/plain	*.drl:50
+application/x-executable	shared-mime-info			
+application/x-expe-ascii	meshlab			*.apts:50
+application/x-expe-binary	meshlab			*.pts:50
+application/x-fds-disk	shared-mime-info			*.fds:50
+application/x-fictionbook+xml	shared-mime-info	application/x-fictionbook	application/xml	*.fb2:50
+application/x-fishscript	shared-mime-info	text/x-fish	application/x-executable text/plain	*.fish:50
+application/x-fluid	shared-mime-info		text/plain	*.fl:50
+application/x-font-afm	shared-mime-info			*.afm:50
+application/x-font-bdf	shared-mime-info			*.bdf:50
+application/x-font-dos	shared-mime-info			
+application/x-font-framemaker	shared-mime-info			
+application/x-font-libgrx	shared-mime-info			
+application/x-font-linux-psf	shared-mime-info			*.psf:50
+application/x-font-pcf	shared-mime-info			*.pcf:50 *.pcf.Z:50 *.pcf.gz:50
+application/x-font-snf	kde5+kde6			*.snf:50 *.snf.Z:50 *.snf.gz:50
+application/x-font-speedo	shared-mime-info			*.spd:50
+application/x-font-sunos-news	shared-mime-info			
+application/x-font-tex	shared-mime-info			
+application/x-font-tex-tfm	shared-mime-info			
+application/x-font-ttx	shared-mime-info		application/xml	*.ttx:50
+application/x-font-type1	shared-mime-info		application/postscript	*.pfa:50 *.pfb:50 *.gsf:50
+application/x-font-vfont	shared-mime-info			
+application/x-fritzing-fz	fritzing			*.fz:50
+application/x-fritzing-fzb	fritzing			*.fzb:50
+application/x-fritzing-fzbz	fritzing			*.fzbz:50
+application/x-fritzing-fzm	fritzing			*.fzm:50
+application/x-fritzing-fzp	fritzing			*.fzp:50
+application/x-fritzing-fzpz	fritzing			*.fzpz:50
+application/x-fritzing-fzz	fritzing			*.fzz:50
+application/x-gameboy-color-rom	shared-mime-info			*.gbc:50 *.cgb:50
+application/x-gameboy-rom	shared-mime-info			*.gb:50 *.sgb:50
+application/x-gamecube-rom	shared-mime-info	application/x-gamecube-iso-image		*.iso:50
+application/x-gamegear-rom	shared-mime-info			*.gg:50
+application/x-gba-rom	shared-mime-info			*.gba:50 *.agb:50
+application/x-gd-rom-cue	shared-mime-info		text/plain	*.gdi:50
+application/x-gdbm	shared-mime-info			
+application/x-gdscript	shared-mime-info		text/plain	*.gd:50
+application/x-genesis-32x-rom	shared-mime-info			*.32x:50 *.mdx:50
+application/x-genesis-rom	shared-mime-info			*.gen:50 *.smd:50 *.sgd:50
+application/x-gerber-job	shared-mime-info+kicad-gerbers		application/json text/plain	*.gbrjob:50
+application/x-gettext-translation	shared-mime-info			*.gmo:50 *.mo:50
+application/x-glade	shared-mime-info		application/xml	*.glade:50
+application/x-gnucash	shared-mime-info			*.gnucash:50 *.gnc:50 *.xac:50
+application/x-gnumeric	shared-mime-info			*.gnumeric:50
+application/x-gnuplot	shared-mime-info		text/plain	*.gp:50 *.gplt:50 *.gnuplot:50
+application/x-go-sgf	shared-mime-info		text/plain	*.sgf:50
+application/x-godot-project	shared-mime-info		text/plain	project.godot:50
+application/x-godot-resource	shared-mime-info			*.res:50 *.tres:50
+application/x-godot-scene	shared-mime-info			*.scn:50 *.tscn:50 *.escn:50
+application/x-godot-shader	shared-mime-info		text/plain	*.gdshader:50
+application/x-graphite	shared-mime-info			*.gra:50
+application/x-gtk-builder	shared-mime-info		application/xml	*.ui:50
+application/x-gtktalog	shared-mime-info			
+application/x-gts	meshlab			*.gts:50
+application/x-gz-font-linux-psf	shared-mime-info		application/gzip	*.psf.gz:50
+application/x-gzdvi	shared-mime-info		application/gzip	*.dvi.gz:50
+application/x-gzpdf	shared-mime-info		application/gzip	*.pdf.gz:50
+application/x-gzpostscript	shared-mime-info		application/gzip	*.ps.gz:50
+application/x-hdf	shared-mime-info			*.hdf:50 *.hdf4:50 *.h4:50 *.hdf5:50 *.h5:50
+application/x-hfe-floppy-image	shared-mime-info	application/x-hfe-file		*.hfe:50
+application/x-hwp	shared-mime-info	application/vnd.haansoft-hwp		*.hwp:50
+application/x-hwt	shared-mime-info	application/vnd.haansoft-hwt		*.hwt:50
+application/x-ica	shared-mime-info		text/plain	*.ica:50
+application/x-icq	kde5+kde6			*.uin:50 *.icq:50
+application/x-iff	shared-mime-info			
+application/x-ipod-firmware	shared-mime-info			
+application/x-ips-patch	shared-mime-info			*.ips:50
+application/x-iptrace	org.wireshark.Wireshark			
+application/x-ipynb+json	shared-mime-info		application/json	*.ipynb:50
+application/x-iso9660-appimage	shared-mime-info		application/x-executable application/vnd.efi.iso	*.appimage:50
+application/x-it87	shared-mime-info		text/plain	*.it87:50
+application/x-ixia-vwr	org.wireshark.Wireshark			*.vwr:50 *.vwr.gz:50 *.vwr.zst:50 *.vwr.lz4:50
+application/x-java	shared-mime-info	application/java application/java-byte-code application/java-vm application/x-java-class application/x-java-vm		*.class:50
+application/x-java-applet	kde5+kde6			
+application/x-java-jce-keystore	shared-mime-info			*.jceks:50
+application/x-java-jnlp-file	shared-mime-info		application/xml	*.jnlp:50
+application/x-java-keystore	shared-mime-info			*.jks:50 *.ks:50 cacerts:50
+application/x-java-pack200	shared-mime-info			*.pack:50
+application/x-jbuilder-project	shared-mime-info			*.jpr:50 *.jpx:50
+application/x-karbon	shared-mime-info			*.karbon:50
+application/x-kcachegrind	kde5+kde6			cachegrind.out*:50 callgrind.out*:50
+application/x-kchart	shared-mime-info			*.chrt:50
+application/x-kcsrc	kde5+kde6			*.kcsrc:50
+application/x-kdenlive	org.kde.kdenlive		video/mlt-playlist	*.kdenlive:50
+application/x-kdenlivetitle	org.kde.kdenlive		application/xml	*.kdenlivetitle:50
+application/x-kexi-connectiondata	shared-mime-info			*.kexic:50
+application/x-kexiproject-shortcut	shared-mime-info			*.kexis:50
+application/x-kexiproject-sqlite2	shared-mime-info		application/x-sqlite2	*.kexi:50
+application/x-kexiproject-sqlite3	shared-mime-info	application/x-vnd.kde.kexi application/x-kexiproject-sqlite	application/vnd.sqlite3	*.kexi:50
+application/x-kformula	shared-mime-info			*.kfo:50
+application/x-kgeo	kde5+kde6			*.kgeo:50
+application/x-kgetlist	kde5+kde6		application/xml	*.kgt:50
+application/x-khtml-adaptor	kde5			
+application/x-kicad-footprint	kicad-kicad		text/plain	*.kicad_mod:50
+application/x-kicad-pcb	kicad-kicad		text/plain	*.kicad_pcb:50
+application/x-kicad-project	kicad-kicad		text/plain	*.pro:40 *.kicad_pro:50
+application/x-kicad-schematic	kicad-kicad		text/plain	*.sch:40 *.kicad_sch:50
+application/x-kicad-symbol	kicad-kicad		text/plain	*.kicad_sym:50
+application/x-kicad-worksheet	kicad-kicad		text/plain	*.kicad_wks:50
+application/x-kig	kde5+kde6			*.kig:50 *.kigz:50
+application/x-killustrator	shared-mime-info			*.kil:50
+application/x-kindle-application	calibre-mimetypes		application/x-java-archive	*.azw2:50
+application/x-kivio	shared-mime-info			*.flw:50
+application/x-kmplot	kde5+kde6			*.fkt:50
+application/x-kns	kde5+kde6		application/zip	*.kns:50
+application/x-kolf	kde5+kde6			*.kolfgame:50
+application/x-kommander	kde5+kde6		text/plain	*.kmdr:50
+application/x-kontour	shared-mime-info			*.kon:50
+application/x-kopete-emoticons	kde5+kde6			*.kopete-emoticons:50
+application/x-kourse	kde5+kde6			*.kolf:50 *.course:50 *.kourse:50
+application/x-kpovmodeler	shared-mime-info			*.kpm:50
+application/x-kpresenter	shared-mime-info			*.kpr:50 *.kpt:50
+application/x-krita	shared-mime-info			*.kra:50 *.krz:50
+application/x-kseg	kde5+kde6			*.seg:50
+application/x-kspread	shared-mime-info			*.ksp:50
+application/x-kspread-crypt	shared-mime-info			
+application/x-ksysguard	kde5+kde6			*.sgrd:50
+application/x-ksysv-package	shared-mime-info			
+application/x-ktheme	kde5+kde6		application/zip	*.kth:50
+application/x-kudesigner	kde5			*.kut:50
+application/x-kugar	shared-mime-info			*.kud:50
+application/x-kvtml	kde5+kde6		application/xml	*.kvtml:50
+application/x-kwallet	kde5+kde6			*.kwl:50
+application/x-kword	shared-mime-info			*.kwd:50 *.kwt:50
+application/x-kword-crypt	shared-mime-info			
+application/x-kwordquiz	kde5+kde6			*.wql:50
+application/x-labplot	labplot		application/gzip	*.lml:50
+application/x-lanalyzer	org.wireshark.Wireshark			*.tr1:50 *.tr1.gz:50 *.tr1.zst:50 *.tr1.lz4:50
+application/x-lha	shared-mime-info	application/x-lzh-compressed		*.lha:50 *.lzh:50
+application/x-lhz	shared-mime-info			*.lhz:50
+application/x-lmdb	shared-mime-info			*.mdb:50 *.lmdb:50
+application/x-lrzip	shared-mime-info			*.lrz:50
+application/x-lrzip-compressed-tar	shared-mime-info		application/x-lrzip	*.tar.lrz:50 *.tlrz:50
+application/x-lyx	shared-mime-info	text/x-lyx	text/plain	*.lyx:50
+application/x-lz4	shared-mime-info			*.lz4:50
+application/x-lz4-compressed-tar	shared-mime-info		application/x-lz4	*.tar.lz4:50
+application/x-lzip	shared-mime-info			*.lz:50
+application/x-lzip-compressed-tar	shared-mime-info		application/x-lzip	*.tar.lz:50
+application/x-lzma	shared-mime-info			*.lzma:50
+application/x-lzma-compressed-tar	shared-mime-info		application/x-lzma	*.tar.lzma:50 *.tlz:50
+application/x-lzop	shared-mime-info			*.lzo:50
+application/x-lzpdf	shared-mime-info		application/x-lzip	*.pdf.lz:50
+application/x-m4	shared-mime-info		text/plain	*.m4:50
+application/x-macbinary	shared-mime-info			
+application/x-magicpoint	shared-mime-info		text/plain	*.mgp:50
+application/x-mame-chd	shared-mime-info			*.chd:50
+application/x-mapinfo-mif	qgis			*.mif:60
+application/x-markaby	shared-mime-info		application/x-ruby	*.mab:50
+application/x-matroska	shared-mime-info			
+application/x-micropross-mplog	org.wireshark.Wireshark			*.mplog:50 *.mplog.gz:50 *.mplog.zst:50 *.mplog.lz4:50
+application/x-mimearchive	shared-mime-info		multipart/related	*.mhtml:50 *.mht:50
+application/x-mobipocket-ebook	calibre-mimetypes+shared-mime-info		application/x-palm-database application/vnd.palm	*.azw:50 *.mobi:50 *.prc:50
+application/x-mobipocket-subscription	calibre-mimetypes	application/x-mobipocket-subscription-magazine	application/x-mobipocket-ebook	*.pobi:50
+application/x-modrinth-modpack+zip	shared-mime-info		application/zip	*.mrpack:50
+application/x-mozilla-bookmarks	shared-mime-info	application/x-netscape-bookmarks	text/html	
+application/x-ms-ne-executable	shared-mime-info		application/x-msdownload	*.exe:20 *.dll:20 *.cpl:20 *.drv:20 *.scr:20
+application/x-ms-pdb	shared-mime-info			*.pdb:50
+application/x-ms-shortcut	shared-mime-info+kde5+kde6	application/x-win-lnk		*.lnk:50
+application/x-ms-wim	shared-mime-info			*.wim:50 *.swm:50
+application/x-msdownload	shared-mime-info	application/x-ms-dos-executable	application/x-executable	*.exe:50 *.dll:50 *.cpl:50 *.drv:50 *.scr:50
+application/x-msi	shared-mime-info		application/x-ole-storage	*.msi:50
+application/x-mswinurl	shared-mime-info		text/plain	*.url:50
+application/x-mswrite	shared-mime-info			*.wri:50
+application/x-msx-rom	shared-mime-info			*.msx:50
+application/x-n64-rom	shared-mime-info			*.n64:50 *.z64:50 *.v64:50
+application/x-nautilus-link	shared-mime-info		text/plain	
+application/x-navi-animation	shared-mime-info			*.ani:50
+application/x-neo-geo-pocket-color-rom	shared-mime-info			*.ngc:50
+application/x-neo-geo-pocket-rom	shared-mime-info			*.ngp:50
+application/x-nes-rom	shared-mime-info			*.nes:50 *.nez:50 *.unf:50 *.unif:50
+application/x-netcdf	shared-mime-info			*.cdf:50 *.nc:50
+application/x-netinstobserver	org.wireshark.Wireshark			*.bfr:50 *.bfr.gz:50 *.bfr.zst:50 *.bfr.lz4:50
+application/x-netshow-channel	shared-mime-info		application/vnd.ms-asf	*.nsc:50
+application/x-nettl	org.wireshark.Wireshark			*.trc0:50 *.trc1:50 *.trc0.gz:50 *.trc1.gz:50 *.trc0.zst:50 *.trc1.zst:50 *.trc0.lz4:50 *.trc1.lz4:50
+application/x-nintendo-3ds-executable	shared-mime-info			*.3dsx:50
+application/x-nintendo-3ds-rom	shared-mime-info			*.3ds:50 *.cci:50
+application/x-nintendo-ds-rom	shared-mime-info			*.nds:50
+application/x-nuscript	shared-mime-info	text/x-nu	application/x-executable text/plain	*.nu:50
+application/x-nzb	shared-mime-info		application/xml	*.nzb:50
+application/x-object	shared-mime-info			*.o:50 *.mod:40
+application/x-ole-storage	shared-mime-info			
+application/x-oleo	shared-mime-info			*.oleo:50
+application/x-openscad	openscad			*.scad:50
+application/x-openvpn-profile	shared-mime-info		text/plain	*.openvpn:50 *.ovpn:50
+application/x-openzim	shared-mime-info			*.zim:50
+application/x-pagemaker	shared-mime-info		application/x-ole-storage	*.p65:50 *.pm:50 *.pm6:50 *.pmd:50
+application/x-pak	shared-mime-info			*.pak:50
+application/x-par2	shared-mime-info			*.PAR2:50 *.par2:50
+application/x-partial-download	shared-mime-info			*.wkdownload:50 *.crdownload:50 *.part:50
+application/x-pc-engine-rom	shared-mime-info			*.pce:50
+application/x-pcapng	org.wireshark.Wireshark			*.pcapng:50 *.ntar:50 *.pcapng.gz:50 *.ntar.gz:50 *.pcapng.zst:50 *.ntar.zst:50 *.pcapng.lz4:50 *.ntar.lz4:50
+application/x-pef-executable	shared-mime-info			
+application/x-pem-file	gcr-crypto-types		text/plain	*.pem:50
+application/x-pem-key	gcr-crypto-types		application/x-pem-file	
+application/x-perf-data	shared-mime-info			perf.data:50
+application/x-perl	shared-mime-info	text/x-perl	application/x-executable text/plain	*.pl:50 *.PL:50 *.pm:50 *.al:50 *.perl:50 *.pod:50 *.t:10
+application/x-php	shared-mime-info		text/plain	*.php:50 *.php3:50 *.php4:50 *.php5:50 *.phps:50
+application/x-pkcs12	gcr-crypto-types+shared-mime-info	application/pkcs12		*.p12:75 *.pfx:55 *.p12:50 *.pfx:50
+application/x-planperfect	shared-mime-info			*.pln:50
+application/x-plasma	kde5+kde6		application/zip	*.plasmoid:50
+application/x-pocket-word	shared-mime-info			*.psw:50
+application/x-powershell	shared-mime-info		text/plain	*.ps1:50
+application/x-profile	shared-mime-info		text/plain	gmon.out:50
+application/x-pw	shared-mime-info			*.pw:50
+application/x-pyspread-bz-spreadsheet	shared-mime-info		application/x-bzip2	*.pys:50
+application/x-pyspread-spreadsheet	shared-mime-info			*.pysu:50
+application/x-python-bytecode	shared-mime-info			*.pyc:50 *.pyo:50
+application/x-qed-disk	shared-mime-info			*.qed:50
+application/x-qemu-disk	shared-mime-info			*.qcow2:50 *.qcow:50
+application/x-qet-element	qelectrotech		text/xml	*.elmt:50
+application/x-qet-project	qelectrotech		text/xml	*.qet:50
+application/x-qet-titleblock	qelectrotech		text/xml	*.titleblock:50
+application/x-qgis-composer-template	qgis		application/xml	*.qpt:50
+application/x-qgis-layer-definition	qgis		application/xml	*.qlr:50
+application/x-qgis-layer-settings	qgis		application/xml	*.qml:50
+application/x-qgis-project	qgis	application/x-qgis	application/xml	*.qgs:50
+application/x-qgis-project-container	qgis	application/x-qgis	application/zip	*.qgz:50
+application/x-qpress	shared-mime-info			*.qp:50
+application/x-qtiplot	shared-mime-info		text/plain	*.qti:50 *.qti.gz:50
+application/x-quanta	kde5+kde6		text/plain	*.quanta:50
+application/x-quattropro	shared-mime-info			*.wb1:50 *.wb2:50 *.wb3:50
+application/x-quicktime-media-link	shared-mime-info	application/x-quicktimeplayer	video/quicktime	*.qtl:50
+application/x-qw	shared-mime-info			*.qif:50
+application/x-radcom	org.wireshark.Wireshark			
+application/x-raster-aig	qgis			*.aig:50
+application/x-raster-ecw	qgis			*.ecw:50
+application/x-raster-mrsid	qgis			*.sid:50
+application/x-raw-disk-image-xz-compressed	shared-mime-info		application/x-xz	*.raw-disk-image.xz:50 *.img.xz:50
+application/x-raw-floppy-disk-image	shared-mime-info	application/x-fd-file	application/vnd.efi.img	*.fd:50 *.qd:50
+application/x-riff	shared-mime-info			
+application/x-rpm	shared-mime-info	application/x-redhat-package-manager		*.rpm:50
+application/x-rtpdump	org.wireshark.Wireshark			*.rtp:50 *.rtp.gz:50 *.rtp.zst:50 *.rtp.lz4:50
+application/x-ruby	shared-mime-info		application/x-executable text/plain	*.rb:50
+application/x-sami	shared-mime-info		text/plain	*.smi:50 *.sami:50
+application/x-saturn-rom	shared-mime-info			*.iso:50
+application/x-sc	shared-mime-info			
+application/x-scap	org.wireshark.Stratoshark			*.scap:50 *.scap.gz:50
+application/x-scilab-bin	scilab		application/octet-stream	*.bin:50
+application/x-scilab-cos	scilab		application/x-scilab-bin	*.cos:50
+application/x-scilab-cosf	scilab		application/x-scilab-sce	*.cosf:50
+application/x-scilab-dem	scilab		application/sce	*.dem:50
+application/x-scilab-sce	scilab		text/plain	*.sce:50
+application/x-scilab-sci	scilab		text/plain	*.sci:50
+application/x-scilab-sod	scilab		application/x-hdf5	*.sod:50
+application/x-scilab-tst	scilab		application/sce	*.tst:50
+application/x-scilab-xcos	scilab		text/xml	*.xcos:50
+application/x-scilab-zcos	scilab		application/zip	*.zcos:50
+application/x-sega-cd-rom	shared-mime-info			*.iso:50
+application/x-sega-pico-rom	shared-mime-info			*.iso:50
+application/x-sg1000-rom	shared-mime-info			*.sg:50
+application/x-shar	shared-mime-info			*.shar:50
+application/x-shared-library-la	shared-mime-info		text/plain	*.la:50
+application/x-sharedlib	shared-mime-info			*.so:50 *.so.[0-9]*:60
+application/x-shellscript	shared-mime-info	text/x-sh	application/x-executable text/plain	*.sh:50
+application/x-shorten	shared-mime-info	audio/x-shorten		*.shn:50
+application/x-siag	shared-mime-info			*.siag:50
+application/x-slp	shared-mime-info			
+application/x-smb-server	kde5+kde6		inode/directory	
+application/x-smb-workgroup	kde5+kde6		inode/directory	
+application/x-sms-rom	shared-mime-info			*.sms:50
+application/x-snoop	org.wireshark.Wireshark			*.snoop:50 *.snoop.gz:50 *.snoop.zst:50 *.snoop.lz4:50
+application/x-solvespace	solvespace-slvs+solvespace			*.slvs:50
+application/x-sony-bbeb	calibre-mimetypes			*.lrf:50
+application/x-source-rpm	shared-mime-info		application/x-rpm	*.src.rpm:50 *.spm:50
+application/x-spkac	gcr-crypto-types			*.spkac:50
+application/x-spkac+base64	gcr-crypto-types		text/plain	
+application/x-spss-por	shared-mime-info			*.por:50
+application/x-spss-sav	shared-mime-info	application/x-spss-savefile		*.sav:50 *.zsav:50
+application/x-spss-sps	org.gnu.pspp			*.sps:50
+application/x-spss-spv	org.gnu.pspp			*.spv:50
+application/x-sqlite2	shared-mime-info			*.sqlite2:50
+application/x-stuffit	shared-mime-info	application/stuffit application/x-sit		*.sit:50
+application/x-stuffitx	shared-mime-info	application/x-sitx		*.sitx:50
+application/x-subrip	shared-mime-info	application/x-srt	text/plain	*.srt:50
+application/x-superkaramba	kde5+kde6		application/zip	*.skz:50
+application/x-sv4cpio	shared-mime-info			*.sv4cpio:50
+application/x-sv4crc	shared-mime-info			*.sv4crc:50
+application/x-t602	shared-mime-info			*.602:50
+application/x-tar	shared-mime-info	application/x-gtar		*.tar:50 *.gtar:50 *.gem:50
+application/x-tarz	shared-mime-info		application/x-compress	*.tar.Z:50 *.taz:50
+application/x-tektronix-rf5	org.wireshark.Wireshark			*.rf5:50 *.rf5.gz:50 *.rf5.zst:50 *.rf5.lz4:50
+application/x-tex-gf	shared-mime-info			*.gf:50
+application/x-tex-pk	shared-mime-info			*.pk:50
+application/x-tgif	shared-mime-info			*.obj:50
+application/x-theme	shared-mime-info		application/x-desktop	*.theme:50
+application/x-thomson-cartridge-memo7	shared-mime-info			*.m7:50
+application/x-thomson-cassette	shared-mime-info			*.k7:50
+application/x-thomson-sap-image	shared-mime-info	application/x-sap-file		*.sap:50
+application/x-tiled-tmx	shared-mime-info		application/xml	*.tmx:50
+application/x-tiled-tsx	shared-mime-info		application/xml	*.tsx:50
+application/x-topaz-ebook	calibre-mimetypes			*.tpz:50 *.azw1:50
+application/x-toutdoux	shared-mime-info			
+application/x-trash	shared-mime-info			*~:50 *%:50 *.bak:50 *.old:50 *.sik:50
+application/x-tri	meshlab			*.tri:50
+application/x-troff-man	shared-mime-info		text/plain	*.man:50 *.[1-9]:50
+application/x-troff-man-compressed	shared-mime-info			
+application/x-tuberling	kde5+kde6			*.tuberling:50
+application/x-turtle	kde5+kde6		text/plain	
+application/x-tzo	shared-mime-info		application/x-lzop	*.tar.lzo:50 *.tzo:50
+application/x-ufraw	shared-mime-info		application/xml	*.ufraw:50
+application/x-uml	kde5+kde6			*.xmi:50 *.xmi.tgz:50 *.xmi.tar.bz2:50
+application/x-ustar	shared-mime-info			*.ustar:50
+application/x-vdi-disk	shared-mime-info	application/x-virtualbox-vdi		*.vdi:50
+application/x-vhd-disk	shared-mime-info	application/x-virtualbox-vhd		*.vhd:50 *.vpc:50
+application/x-vhdx-disk	shared-mime-info	application/x-virtualbox-vhdx		*.vhdx:50
+application/x-virtual-boy-rom	shared-mime-info			*.vb:50
+application/x-visualnetworks	org.wireshark.Wireshark			
+application/x-vmdk-disk	shared-mime-info	application/x-virtualbox-vmdk		*.vmdk:50
+application/x-vmi	meshlab			*.vmi:50
+application/x-vnd.kde.contactgroup	x-vnd.kde.contactgroup		text/xml	
+application/x-vnd.kde.kplato	kde5+kde6			*.kplato:50
+application/x-vnd.kde.kplato.work	kde5+kde6			*.kplatowork:50
+application/x-vnd.kde.kugar.mixed	kde5+kde6			*.kug:50
+application/x-vnd.kde.okteta.structure	okteta		application/xml	*.osd:50
+application/x-vnd.kde.plan	kde5+kde6			*.plan:50
+application/x-vnd.kde.plan.work	kde5+kde6			*.planwork:50
+application/x-wais-source	shared-mime-info		text/plain	*.src:50
+application/x-webarchive	kde5+kde6		application/x-compressed-tar	*.war:50
+application/x-wii-rom	shared-mime-info	application/x-wii-iso-image application/x-wbfs application/x-wia		*.iso:50
+application/x-wii-wad	shared-mime-info			*.wad:50
+application/x-windows-themepack	shared-mime-info		application/vnd.ms-cab-compressed	*.themepack:50
+application/x-wonderswan-color-rom	shared-mime-info			*.wsc:50
+application/x-wonderswan-rom	shared-mime-info			*.ws:50
+application/x-wpg	shared-mime-info			*.wpg:50
+application/x-wwf	shared-mime-info	application/wwf	application/pdf	*.wwf:50
+application/x-xar	shared-mime-info			*.xar:50 *.pkg:50
+application/x-xbel	shared-mime-info		application/xml	*.xbel:50
+application/x-xpinstall	shared-mime-info		application/zip	*.xpi:50
+application/x-xyz	meshlab			*.xyz:50
+application/x-xz	shared-mime-info			*.xz:50
+application/x-xz-compressed-tar	shared-mime-info		application/x-xz	*.tar.xz:50 *.txz:50
+application/x-xzpdf	shared-mime-info		application/x-xz	*.pdf.xz:50
+application/x-zerosize	shared-mime-info			
+application/x-zip-compressed-fb2	shared-mime-info		application/zip	*.fb2.zip:50
+application/x-zoo	shared-mime-info			*.zoo:50
+application/x-zpaq	shared-mime-info			*.zpaq:50
+application/x-zstd-compressed-tar	shared-mime-info		application/zstd	*.tar.zst:50 *.tzst:50
+application/x.systemd-catalog	io.systemd			
+application/x.systemd-confext	io.systemd		application/vnd.efi.img	*.confext.raw:50
+application/x.systemd-credential	io.systemd			
+application/x.systemd-home	io.systemd		application/vnd.efi.img	*.home:50
+application/x.systemd-hwdb	io.systemd			
+application/x.systemd-journal	io.systemd			
+application/x.systemd-sysext	io.systemd		application/vnd.efi.img	*.sysext.raw:50
+application/xhtml+xml	shared-mime-info		application/xml	*.xhtml:50 *.xht:50 *.html:50 *.htm:50
+application/xliff+xml	shared-mime-info	application/x-xliff	application/xml	*.xlf:50 *.xliff:50
+application/xml	shared-mime-info	text/xml	text/plain	*.xml:50 *.xbl:50 *.xsd:50 *.rng:50
+application/xml-dtd	shared-mime-info	text/x-dtd	text/plain	*.dtd:50
+application/xml-external-parsed-entity	shared-mime-info	text/xml-external-parsed-entity	application/xml	*.ent:50
+application/xsd	kde5+kde6		application/xml	*.xsd:50
+application/xslt+xml	shared-mime-info		application/xml	*.xsl:50 *.xslt:50
+application/xspf+xml	shared-mime-info	application/x-xspf+xml	application/xml	*.xspf:50
+application/yaml	shared-mime-info	application/x-yaml text/yaml text/x-yaml	text/plain	*.yaml:50 *.yml:50
+application/zip	shared-mime-info	application/x-zip-compressed application/x-zip		*.zip:50 *.zipx:50
+application/zlib	shared-mime-info			*.zz:50
+application/zstd	shared-mime-info			*.zst:50
+audio/AMR	shared-mime-info	audio/amr-encrypted		*.amr:50
+audio/AMR-WB	shared-mime-info	audio/amr-wb-encrypted		*.awb:50
+audio/aac	shared-mime-info	audio/x-aac		*.aac:50 *.adts:50 *.ass:10
+audio/ac3	shared-mime-info			*.ac3:50
+audio/annodex	shared-mime-info	audio/x-annodex	application/annodex	*.axa:50
+audio/basic	shared-mime-info			*.au:50 *.snd:50
+audio/flac	shared-mime-info	audio/x-flac		*.flac:50
+audio/midi	shared-mime-info	audio/x-midi		*.mid:50 *.midi:50 *.kar:50
+audio/mobile-xmf	shared-mime-info	audio/vnd.nokia.mobile-xmf		*.mxmf:50
+audio/mp2	shared-mime-info	audio/x-mp2		*.mp2:50
+audio/mp4	shared-mime-info	audio/x-m4a audio/m4a		*.m4a:50 *.f4a:50
+audio/mpeg	shared-mime-info	audio/x-mp3 audio/x-mpg audio/x-mpeg audio/mp3		*.mp3:50 *.mpga:50
+audio/ogg	shared-mime-info	audio/x-ogg	application/ogg	*.oga:50 *.ogg:50 *.opus:50
+audio/prs.sid	shared-mime-info			*.sid:50 *.psid:50
+audio/usac	shared-mime-info			*.loas:50 *.xhe:50
+audio/vnd.audible.aax	shared-mime-info			*.aax:50
+audio/vnd.audible.aaxc	shared-mime-info			*.aaxc:50
+audio/vnd.dts	shared-mime-info	audio/x-dts		*.dts:50
+audio/vnd.dts.hd	shared-mime-info	audio/x-dtshd	audio/vnd.dts	*.dtshd:50
+audio/vnd.rn-realaudio	shared-mime-info	audio/x-pn-realaudio audio/vnd.m-realaudio		*.ra:50 *.rax:50
+audio/vnd.wave	shared-mime-info	audio/wav audio/x-wav	application/x-riff	*.wav:50
+audio/webm	shared-mime-info		video/webm	
+audio/x-adpcm	shared-mime-info			
+audio/x-aifc	shared-mime-info	audio/x-aiffc	application/x-iff	*.aifc:50 *.aiffc:50
+audio/x-aiff	shared-mime-info		application/x-iff	*.aiff:50 *.aif:50
+audio/x-amzxml	shared-mime-info			*.amz:50
+audio/x-ape	shared-mime-info			*.ape:50
+audio/x-dff	shared-mime-info	audio/dff		*.dff:50
+audio/x-dsf	shared-mime-info	audio/dsf audio/x-dsd audio/dsd		*.dsf:50
+audio/x-flac+ogg	shared-mime-info	audio/x-oggflac	audio/ogg	*.oga:50 *.ogg:50
+audio/x-gsm	shared-mime-info			*.gsm:50
+audio/x-iriver-pla	shared-mime-info			*.pla:50
+audio/x-it	shared-mime-info			*.it:50
+audio/x-m4b	shared-mime-info		audio/mp4	*.m4b:50 *.f4b:50
+audio/x-m4r	shared-mime-info		video/mp4	*.m4r:50
+audio/x-matroska	shared-mime-info		application/x-matroska	*.mka:50
+audio/x-minipsf	shared-mime-info		audio/x-psf	*.minipsf:50
+audio/x-mo3	shared-mime-info			*.mo3:50
+audio/x-mod	shared-mime-info			*.mod:50 *.ult:50 *.uni:50 *.m15:50 *.mtm:50 *.669:50 *.med:50
+audio/x-mpegurl	shared-mime-info	audio/mpegurl application/m3u audio/x-mp3-playlist audio/m3u audio/x-m3u	text/plain	*.m3u:50 *.m3u8:50 *.vlc:50
+audio/x-ms-asx	shared-mime-info	video/x-ms-wvx video/x-ms-wax video/x-ms-wmx application/x-ms-asx		*.asx:50 *.wax:50 *.wvx:50 *.wmx:50
+audio/x-ms-wma	shared-mime-info	audio/wma	application/vnd.ms-asf	*.wma:50
+audio/x-musepack	shared-mime-info			*.mpc:50 *.mpp:50 *.mp+:50
+audio/x-opus+ogg	shared-mime-info		audio/ogg	*.opus:50
+audio/x-pn-audibleaudio	shared-mime-info	audio/vnd.audible		*.aa:50
+audio/x-pn-realaudio-plugin	kde5			
+audio/x-psf	shared-mime-info			*.psf:50
+audio/x-psflib	shared-mime-info		audio/x-psf	*.psflib:50
+audio/x-riff	shared-mime-info			
+audio/x-s3m	shared-mime-info			*.s3m:50
+audio/x-scpls	shared-mime-info	application/pls audio/scpls		*.pls:50
+audio/x-speex	shared-mime-info			*.spx:50
+audio/x-speex+ogg	shared-mime-info		audio/ogg	*.oga:50 *.ogg:50 *.spx:50
+audio/x-stm	shared-mime-info			*.stm:50
+audio/x-tak	shared-mime-info			*.tak:50
+audio/x-tta	shared-mime-info	audio/tta		*.tta:50
+audio/x-voc	shared-mime-info			*.voc:50
+audio/x-vorbis+ogg	shared-mime-info	audio/vorbis audio/x-vorbis	audio/ogg	*.oga:50 *.ogg:50
+audio/x-wavpack	shared-mime-info			*.wv:50 *.wvp:50
+audio/x-wavpack-correction	shared-mime-info			*.wvc:50
+audio/x-xi	shared-mime-info			*.xi:50
+audio/x-xm	shared-mime-info			*.xm:50
+audio/x-xmf	shared-mime-info	audio/xmf		*.xmf:50
+chemical/x-alchemy	chemical-mime-data		text/plain	*.alc:50
+chemical/x-cache	chemical-mime-data		text/plain	*.cac:50 *.cache:50
+chemical/x-cactvs-ascii	chemical-mime-data		text/plain	*.cascii:50
+chemical/x-cactvs-binary	chemical-mime-data			*.cbin:50
+chemical/x-cactvs-table	chemical-mime-data			*.ctab:50
+chemical/x-cdx	chemical-mime-data			*.cdx:50
+chemical/x-cdxml	chemical-mime-data		application/xml	*.cdxml:50
+chemical/x-chem3d	chemical-mime-data		text/plain	*.c3d:50
+chemical/x-cif	chemical-mime-data		text/plain	*.cif:50
+chemical/x-cml	chemical-mime-data	chemical/cml	text/xml	*.cml:50
+chemical/x-daylight-smiles	chemical-mime-data		text/plain	*.smi:50 *.smiles:50
+chemical/x-dmol	chemical-mime-data		text/plain	*.dmol:50 *.outmol:50
+chemical/x-gamess-input	chemical-mime-data		text/plain	*.gamin:50 *.inp:50
+chemical/x-gamess-output	chemical-mime-data		text/plain	*.gam:50 *.gamout:50
+chemical/x-gaussian-input	chemical-mime-data		text/plain	*.gau:50 *.gjc:50 *.gjf:50
+chemical/x-gaussian-log	chemical-mime-data	chemical/x-gaussian chemical/x-gaussian-output chemical/x-gaussian92-output chemical/x-gaussian94-output chemical/x-gaussian98-output chemical/x-gaussian03-output	text/plain	*.g92:50 *.g94:50 *.g98:50 *.g03:50 *.gal:50
+chemical/x-genbank	chemical-mime-data	chemical/seq-na-genbank	text/plain	*.gb:50 *.gen:50
+chemical/x-gulp	chemical-mime-data		text/plain	*.got:50 *.out:50
+chemical/x-hin	chemical-mime-data		text/plain	*.hin:50
+chemical/x-inchi	chemical-mime-data		text/plain	*.inchi:50
+chemical/x-inchi-xml	chemical-mime-data		application/xml	*.inchix:50
+chemical/x-jcamp-dx	chemical-mime-data		text/plain	*.dx:50 *.jdx:50
+chemical/x-macromodel-input	chemical-mime-data		text/plain	*.mmd:50 *.mmod:50
+chemical/x-mdl-molfile	chemical-mime-data		text/plain	*.mdl:50 *.mol:50
+chemical/x-mdl-rdfile	chemical-mime-data		text/plain	*.rd:50
+chemical/x-mdl-rxnfile	chemical-mime-data		text/plain	*.rxn:50
+chemical/x-mdl-sdfile	chemical-mime-data		text/plain	*.sd:50 *.sdf:50
+chemical/x-mdl-tgf	chemical-mime-data		text/plain	*.tgf:50
+chemical/x-mmcif	chemical-mime-data		text/plain	*.mcif:50
+chemical/x-mol2	chemical-mime-data		text/plain	*.ml2:50 *.mol2:50 *.sy2:50
+chemical/x-mopac-graph	chemical-mime-data	chemical/x-mopac	text/plain	*.gpt:50
+chemical/x-mopac-input	chemical-mime-data		text/plain	*.dat:50 *.mop:50 *.mopcrt:50 *.mpc:50 *.zmt:50
+chemical/x-mopac-out	chemical-mime-data		text/plain	*.moo:50 *.out:50
+chemical/x-msi-car	chemical-mime-data		text/plain	*.arc:50 *.car:50
+chemical/x-msi-hessian	chemical-mime-data		text/plain	*.hessian:50 *.hessianx:50 *.xhessian:50
+chemical/x-msi-mdf	chemical-mime-data		text/plain	*.mdf:50
+chemical/x-msi-msi	chemical-mime-data		text/plain	*.msi:50
+chemical/x-ncbi-asn1	chemical-mime-data	chemical/x-ncbi-asn1-ascii	text/plain	*.asn:50
+chemical/x-ncbi-asn1-binary	chemical-mime-data			*.asn:50 *.val:50
+chemical/x-ncbi-asn1-xml	chemical-mime-data		application/xml	*.pc:50
+chemical/x-pdb	chemical-mime-data+shared-mime-info	chemical/pdb	text/plain	*.pdb:50 *.brk:50
+chemical/x-shelx	chemical-mime-data		text/plain	*.ins:50 *.res:50
+chemical/x-vmd	chemical-mime-data		text/plain	*.vmd:50
+chemical/x-xyz	chemical-mime-data	chemical/xyz	text/plain	*.xyz:50
+font/collection	shared-mime-info			*.ttc:50
+font/otf	shared-mime-info	application/x-font-otf	font/ttf	*.otf:50
+font/ttf	shared-mime-info	application/x-font-ttf		*.ttf:50
+font/woff	shared-mime-info	application/font-woff		*.woff:50
+font/woff2	shared-mime-info			*.woff2:50
+image/apng	shared-mime-info	image/vnd.mozilla.apng	image/png	*.apng:50 *.png:40
+image/astc	shared-mime-info			*.astc:50
+image/avif	shared-mime-info	image/avif-sequence		*.avif:50 *.avifs:50
+image/bmp	shared-mime-info	image/x-bmp image/x-MS-bmp		*.bmp:50 *.dib:50
+image/cgm	shared-mime-info			*.cgm:50
+image/dpx	shared-mime-info			
+image/emf	shared-mime-info	image/x-emf application/x-emf application/emf		*.emf:50
+image/g3fax	shared-mime-info	image/fax-g3		*.g3:50
+image/gif	shared-mime-info			*.gif:50
+image/heif	shared-mime-info	image/heic image/heic-sequence image/heif-sequence		*.heic:50 *.heif:50 *.hif:50
+image/ief	shared-mime-info			*.ief:50
+image/jp2	shared-mime-info+qgis	image/jpeg2000 image/jpeg2000-image image/x-jpeg2000-image		*.jp2:50 *.jpg2:50 *.j2k:50
+image/jpeg	shared-mime-info+qgis	image/pjpeg		*.jpg:50 *.jpeg:50 *.jpe:50 *.jfif:50
+image/jpm	shared-mime-info			*.jpm:50 *.jpgm:50
+image/jpx	shared-mime-info			*.jpf:50 *.jpx:50
+image/jxl	shared-mime-info			*.jxl:50
+image/jxr	shared-mime-info	image/vnd.ms-photo		*.jxr:50 *.hdp:50 *.wdp:50
+image/ktx	shared-mime-info			*.ktx:50
+image/ktx2	shared-mime-info			*.ktx2:50
+image/openraster	shared-mime-info		application/zip	*.ora:50
+image/png	shared-mime-info			*.png:50
+image/qoi	shared-mime-info			*.qoi:50
+image/rle	shared-mime-info			*.rle:50
+image/svg+xml	shared-mime-info		application/xml	*.svg:50
+image/svg+xml-compressed	shared-mime-info		application/gzip	*.svgz:50 *.svg.gz:50
+image/tiff	shared-mime-info+qgis			*.tif:50 *.tiff:50
+image/vnd.adobe.photoshop	shared-mime-info	image/psd image/x-psd image/photoshop image/x-photoshop application/photoshop application/x-photoshop		*.psd:50
+image/vnd.djvu	shared-mime-info	image/x-djvu image/x.djvu		*.djvu:50 *.djv:50
+image/vnd.djvu+multipage	shared-mime-info		image/vnd.djvu	*.djvu:50 *.djv:50
+image/vnd.dwg	shared-mime-info			*.dwg:50
+image/vnd.dxf	shared-mime-info+librecad			*.dxf:50
+image/vnd.microsoft.icon	shared-mime-info	application/ico image/ico image/icon image/x-ico image/x-icon text/ico		*.ico:50
+image/vnd.ms-modi	shared-mime-info			*.mdi:50
+image/vnd.rn-realpix	shared-mime-info			*.rp:50
+image/vnd.wap.wbmp	shared-mime-info			*.wbmp:50
+image/vnd.zbrush.pcx	shared-mime-info	image/x-pcx		*.pcx:50
+image/webp	shared-mime-info			*.webp:50
+image/wmf	shared-mime-info	image/x-wmf image/x-win-metafile application/x-wmf application/wmf application/x-msmetafile		*.wmf:50
+image/x-3ds	shared-mime-info			*.3ds:50
+image/x-adobe-dng	shared-mime-info		image/x-dcraw image/tiff	*.dng:50
+image/x-applix-graphics	shared-mime-info			*.ag:50
+image/x-bzeps	shared-mime-info		application/x-bzip2	*.eps.bz2:50 *.epsi.bz2:50 *.epsf.bz2:50
+image/x-canon-cr2	shared-mime-info		image/x-dcraw image/tiff	*.cr2:50
+image/x-canon-cr3	shared-mime-info		image/x-dcraw	*.cr3:50
+image/x-canon-crw	shared-mime-info		image/x-dcraw	*.crw:50
+image/x-cmu-raster	shared-mime-info			*.ras:50
+image/x-compressed-xcf	shared-mime-info			*.xcf.gz:50 *.xcf.bz2:50
+image/x-dcraw	shared-mime-info			
+image/x-dds	shared-mime-info			*.dds:50
+image/x-dib	shared-mime-info			
+image/x-eps	shared-mime-info		application/postscript	*.eps:50 *.epsi:50 *.epsf:50
+image/x-exr	shared-mime-info			*.exr:50
+image/x-fpx	shared-mime-info			
+image/x-fuji-raf	shared-mime-info		image/x-dcraw	*.raf:50
+image/x-gimp-gbr	shared-mime-info			*.gbr:50
+image/x-gimp-gih	shared-mime-info			*.gih:50
+image/x-gimp-pat	shared-mime-info			*.pat:50
+image/x-gzeps	shared-mime-info		application/gzip	*.eps.gz:50 *.epsi.gz:50 *.epsf.gz:50
+image/x-hdr	kde5+kde6			*.hdr:50 *.pic:50
+image/x-icns	shared-mime-info			*.icns:50
+image/x-ilbm	shared-mime-info	image/x-iff	application/x-iff	*.iff:50 *.ilbm:50 *.lbm:50
+image/x-jng	shared-mime-info			*.jng:50
+image/x-jp2-codestream	shared-mime-info			*.j2c:50 *.j2k:50 *.jpc:50
+image/x-kde-raw	kde5+kde6		image/x-dcraw	*.bay:50 *.bmq:50 *.cs1:50 *.cs2:50 *.erf:50 *.fff:50 *.hrd:50 *.mdc:50 *.mos:50 *.pnx:50 *.rdc:50
+image/x-kodak-dcr	shared-mime-info		image/x-dcraw image/tiff	*.dcr:50
+image/x-kodak-k25	shared-mime-info		image/x-dcraw image/tiff	*.k25:50
+image/x-kodak-kdc	shared-mime-info		image/x-dcraw image/tiff	*.kdc:50
+image/x-lwo	shared-mime-info			*.lwo:50 *.lwob:50
+image/x-lws	shared-mime-info			*.lws:50
+image/x-macpaint	shared-mime-info			*.pntg:50
+image/x-minolta-mrw	shared-mime-info		image/x-dcraw	*.mrw:50
+image/x-msod	shared-mime-info			*.msod:50
+image/x-niff	shared-mime-info			
+image/x-nikon-nef	shared-mime-info		image/x-dcraw image/tiff	*.nef:50
+image/x-nikon-nrw	shared-mime-info		image/x-dcraw image/tiff	*.nrw:50
+image/x-olympus-orf	shared-mime-info		image/x-dcraw	*.orf:50
+image/x-panasonic-rw	shared-mime-info	image/x-panasonic-raw	image/x-dcraw	*.raw:50
+image/x-panasonic-rw2	shared-mime-info	image/x-panasonic-raw2	image/x-dcraw	*.rw2:50
+image/x-pentax-pef	shared-mime-info		image/x-dcraw image/tiff	*.pef:50
+image/x-photo-cd	shared-mime-info			*.pcd:50
+image/x-pic	kde5+kde6			*.pic:50
+image/x-pict	shared-mime-info			*.pct:50 *.pict:50 *.pict1:50 *.pict2:50
+image/x-portable-anymap	shared-mime-info			*.pnm:50
+image/x-portable-bitmap	shared-mime-info		image/x-portable-anymap	*.pbm:50
+image/x-portable-graymap	shared-mime-info		image/x-portable-anymap	*.pgm:50
+image/x-portable-pixmap	shared-mime-info		image/x-portable-anymap	*.ppm:50
+image/x-quicktime	shared-mime-info			*.qtif:50 *.qif:50
+image/x-rgb	shared-mime-info			*.rgb:50
+image/x-sgi	shared-mime-info			*.sgi:50
+image/x-sigma-x3f	shared-mime-info		image/x-dcraw	*.x3f:50
+image/x-skencil	shared-mime-info			*.sk:50 *.sk1:50
+image/x-sony-arw	shared-mime-info		image/x-dcraw image/tiff	*.arw:50
+image/x-sony-sr2	shared-mime-info		image/x-dcraw image/tiff	*.sr2:50
+image/x-sony-srf	shared-mime-info		image/x-dcraw image/tiff	*.srf:50
+image/x-sun-raster	shared-mime-info			*.sun:50
+image/x-tga	shared-mime-info	application/tga application/x-targa application/x-tga image/targa image/tga image/x-icb image/x-targa		*.tga:50 *.icb:50 *.tpic:50 *.vda:50 *.vst:50
+image/x-tiff-multipage	shared-mime-info		image/tiff	
+image/x-win-bitmap	shared-mime-info			*.cur:50
+image/x-xbitmap	shared-mime-info			*.xbm:50
+image/x-xcf	shared-mime-info			*.xcf:50
+image/x-xcursor	shared-mime-info			
+image/x-xfig	shared-mime-info			*.fig:50
+image/x-xpixmap	shared-mime-info	image/x-xpm		*.xpm:50
+image/x-xwindowdump	shared-mime-info			*.xwd:50
+inode/blockdevice	shared-mime-info			
+inode/chardevice	shared-mime-info			
+inode/directory	shared-mime-info	x-directory/normal		
+inode/fifo	shared-mime-info			
+inode/mount-point	shared-mime-info		inode/directory	
+inode/socket	shared-mime-info			
+inode/symlink	shared-mime-info			
+inode/vnd.kde.kio.smb.printer	org.kde.kio.smb			
+message/delivery-status	shared-mime-info		text/plain	
+message/disposition-notification	shared-mime-info		text/plain	
+message/external-body	shared-mime-info			
+message/news	shared-mime-info		text/plain	
+message/partial	shared-mime-info		text/plain	
+message/rfc822	shared-mime-info+kleopatra-mime		text/plain	*.eml:50
+message/x-gnu-rmail	shared-mime-info			RMAIL:50
+model/3mf	shared-mime-info+prusa-slicer	application/vnd.ms-3mfdocument	application/zip	*.3mf:50
+model/gltf+json	shared-mime-info		application/json	*.gltf:50
+model/gltf-binary	shared-mime-info			*.glb:50
+model/idtf	meshlab			*.idtf:50
+model/iges	shared-mime-info		text/plain	*.igs:50 *.iges:50
+model/mtl	shared-mime-info		text/plain	*.mtl:50
+model/obj	shared-mime-info		text/plain	*.obj:50
+model/openctm	meshlab			*.ctm:50
+model/stl	shared-mime-info	model/x.stl-ascii model/x.stl-binary		*.stl:50
+model/u3d	meshlab			*.u3d:50
+model/vnd.collada+xml	meshlab			*.dae:50
+model/vrml	shared-mime-info+meshlab		text/plain	*.vrm:50 *.vrml:50 *.wrl:50
+model/x-geomview-off	meshlab+prusa-slicer			*.off:50
+model/x-ply	meshlab			*.ply:50
+model/x-quad-object	meshlab			*.qobj:50
+model/x-wavefront-obj	meshlab+prusa-slicer			*.obj:50
+model/x3d+vrml	meshlab			*.x3dv:50
+model/x3d+xml	meshlab			*.x3d:50
+multipart/alternative	shared-mime-info			
+multipart/appledouble	shared-mime-info			
+multipart/digest	shared-mime-info			
+multipart/encrypted	shared-mime-info			
+multipart/mixed	shared-mime-info			
+multipart/related	shared-mime-info			
+multipart/report	shared-mime-info			
+multipart/signed	shared-mime-info			
+multipart/x-mixed-replace	shared-mime-info			
+text/cache-manifest	shared-mime-info		text/plain	*.manifest:50
+text/calendar	shared-mime-info	text/x-vcalendar application/ics	text/plain	*.vcs:50 *.ics:50
+text/css	shared-mime-info		text/plain	*.css:50
+text/csv	shared-mime-info	text/x-comma-separated-values text/x-csv	text/plain	*.csv:50
+text/csv-schema	shared-mime-info		text/plain	*.csvs:50
+text/enriched	shared-mime-info		text/plain	
+text/gretl.script	gretl			*.inp:50
+text/html	shared-mime-info		text/plain	*.html:80 *.htm:80
+text/htmlh	shared-mime-info		text/plain	
+text/javascript	shared-mime-info	application/x-javascript application/javascript text/jscript	application/x-executable text/plain	*.js:50 *.jsm:50 *.mjs:50
+text/jscript.encode	shared-mime-info		application/x-executable	*.jse:50
+text/julia	shared-mime-info		text/plain	*.jl:50
+text/lrs	calibre-mimetypes			*.lrs:50
+text/markdown	shared-mime-info	text/x-markdown	text/plain	*.md:50 *.mkd:50 *.markdown:50
+text/org	shared-mime-info		text/plain	*.org:50
+text/plain	shared-mime-info			*.txt:50 *.asc:50 *,v:50
+text/rfc822-headers	shared-mime-info		text/plain	
+text/richtext	shared-mime-info		text/plain	*.rtx:50
+text/rust	shared-mime-info		text/plain	*.rs:50
+text/sgml	shared-mime-info		text/plain	*.sgml:50 *.sgm:50
+text/spreadsheet	shared-mime-info		text/plain	*.sylk:50 *.slk:50
+text/tab-separated-values	shared-mime-info		text/plain	*.tsv:50
+text/tcl	shared-mime-info	text/x-tcl	text/plain	*.tcl:50 *.tk:50
+text/troff	shared-mime-info	application/x-troff text/x-troff	text/plain	*.tr:50 *.roff:50 *.t:10
+text/turtle	shared-mime-info		text/plain	*.ttl:50
+text/vbscript	shared-mime-info	text/vbs	text/plain	*.vbs:50
+text/vbscript.encode	shared-mime-info		application/x-executable text/plain	*.vbe:50
+text/vcard	shared-mime-info	text/directory text/x-vcard	text/plain	*.vcard:50 *.vcf:50 *.vct:50 *.gcrd:50
+text/vnd.abc	kde5+kde6		text/plain	*.abc:50
+text/vnd.familysearch.gedcom	shared-mime-info	application/x-gedcom text/gedcom	text/plain	*.ged:50 *.gedcom:50
+text/vnd.graphviz	shared-mime-info		text/plain	*.gv:50 *.dot:50
+text/vnd.kde.kcrash-report	kde5+kde6		text/plain	*.kcrash:50 *.kcrash.txt:50
+text/vnd.rn-realtext	shared-mime-info		text/plain	*.rt:50
+text/vnd.senx.warpscript	shared-mime-info		text/plain	*.mc2:50
+text/vnd.sun.j2me.app-descriptor	shared-mime-info		text/plain	*.jad:50
+text/vnd.trolltech.linguist	shared-mime-info	application/x-linguist text/vnd.qt.linguist	application/xml	*.ts:50
+text/vnd.wap.wml	shared-mime-info		application/xml	*.wml:50
+text/vnd.wap.wmlscript	shared-mime-info		text/plain	*.wmls:50
+text/vtt	shared-mime-info		text/plain	*.vtt:50
+text/x-adasrc	shared-mime-info		text/plain	*.adb:50 *.ads:50
+text/x-arduino	arduino		text/x-c++src	*.ino:50
+text/x-ascii85	okteta		text/plain	*.ascii85:50
+text/x-authors	shared-mime-info		text/plain	AUTHORS:50
+text/x-base32	okteta		text/plain	*.base32:50
+text/x-basic	shared-mime-info		text/plain	*.bas:50
+text/x-bibtex	shared-mime-info+jabref		text/plain	*.bib:50
+text/x-blueprint	shared-mime-info		text/plain	*.blp:50
+text/x-c++hdr	shared-mime-info		text/x-chdr	*.hh:50 *.hp:50 *.hpp:50 *.h++:50 *.hxx:50
+text/x-c++src	shared-mime-info		text/x-csrc	*.cpp:50 *.cxx:50 *.cc:50 *.C:50 *.c++:50
+text/x-changelog	shared-mime-info		text/plain	ChangeLog:50
+text/x-chdr	shared-mime-info		text/x-csrc	*.h:50
+text/x-cmake	shared-mime-info		text/plain	*.cmake:50 CMakeLists.txt:50
+text/x-cobol	shared-mime-info		text/plain	*.cbl:50 *.cob:50
+text/x-common-lisp	shared-mime-info		text/plain	*.asd:50 *.fasl:50 *.lisp:50 *.ros:50
+text/x-component	shared-mime-info		application/xml	*.htc:50
+text/x-copying	shared-mime-info		text/plain	COPYING:50
+text/x-credits	shared-mime-info		text/plain	CREDITS:50
+text/x-crystal	shared-mime-info	text/crystal	text/plain	*.cr:50
+text/x-csharp	shared-mime-info		text/x-csrc	*.cs:50
+text/x-csrc	shared-mime-info	text/x-c	text/plain	*.c:50
+text/x-dbus-service	shared-mime-info		text/plain	*.service:50
+text/x-dcl	shared-mime-info		text/plain	*.dcl:50
+text/x-devicetree-binary	shared-mime-info			*.dtb:50
+text/x-devicetree-source	shared-mime-info		text/plain	*.dts:50 *.dtsi:50
+text/x-dsl	shared-mime-info		text/plain	*.dsl:50
+text/x-dsrc	shared-mime-info		text/x-csrc	*.d:50 *.di:50
+text/x-eiffel	shared-mime-info		text/plain	*.e:50 *.eif:50
+text/x-elixir	shared-mime-info		text/plain	*.ex:50 *.exs:50
+text/x-emacs-lisp	shared-mime-info		text/plain	*.el:50
+text/x-erlang	shared-mime-info		text/plain	*.erl:50
+text/x-fortran	shared-mime-info		text/plain	*.f:50 *.f90:50 *.f95:50 *.for:50
+text/x-gcode-gx	shared-mime-info			*.gx:50
+text/x-genie	shared-mime-info		text/plain	*.gs:50
+text/x-gettext-translation	shared-mime-info	text/x-po application/x-gettext	text/plain	*.po:50
+text/x-gettext-translation-template	shared-mime-info	text/x-pot	text/plain	*.pot:50
+text/x-gherkin	shared-mime-info		text/plain	*.feature:50
+text/x-go	shared-mime-info		text/plain	*.go:50
+text/x-google-video-pointer	shared-mime-info	text/google-video-pointer	text/plain	*.gvp:50
+text/x-gradle	shared-mime-info		text/x-groovy	*.gradle:50
+text/x-groovy	shared-mime-info		text/x-csrc	*.groovy:50 *.gvy:50 *.gy:50 *.gsh:50
+text/x-haskell	shared-mime-info		text/plain	*.hs:50
+text/x-hex	kde5+kde6		text/plain	*.hex:50
+text/x-iMelody	shared-mime-info	audio/x-iMelody audio/iMelody	text/plain	*.imy:50 *.ime:50
+text/x-idl	shared-mime-info		text/plain	*.idl:50
+text/x-ihex	okteta		text/plain	*.hex:50 *.ihex:50
+text/x-install	shared-mime-info		text/plain	INSTALL:50
+text/x-iptables	shared-mime-info		text/plain	*.iptables:50
+text/x-java	shared-mime-info		text/x-csrc	*.java:50
+text/x-kaitai-struct	shared-mime-info		application/yaml	*.ksy:50
+text/x-katefilelist	kde5+kde6		text/plain	*.katefl:50
+text/x-kotlin	shared-mime-info		text/plain	*.kt:50
+text/x-ldif	shared-mime-info		text/plain	*.ldif:50
+text/x-lilypond	shared-mime-info		text/plain	*.ly:50
+text/x-literate-haskell	shared-mime-info		text/plain	*.lhs:50
+text/x-log	shared-mime-info		text/plain	*.log:50
+text/x-lua	shared-mime-info		application/x-executable text/plain	*.lua:50
+text/x-makefile	shared-mime-info		text/plain	makefile:50 GNUmakefile:50 *.mk:50 *.mak:50 Makefile.*:10
+text/x-matlab	shared-mime-info	text/x-octave	text/plain	*.m:50
+text/x-maven+xml	shared-mime-info		application/xml	pom.xml:50 settings.xml:50
+text/x-meson	shared-mime-info		text/plain	meson.build:50 meson_options.txt:50
+text/x-microdvd	shared-mime-info		text/plain	*.sub:50
+text/x-moc	shared-mime-info		text/plain	*.moc:50
+text/x-modelica	shared-mime-info		text/plain	*.mo:50
+text/x-mof	shared-mime-info		text/x-csrc	*.mof:50
+text/x-mpl2	shared-mime-info		text/plain	*.mpl:50
+text/x-mpsub	shared-mime-info		text/plain	*.sub:50
+text/x-mrml	shared-mime-info		application/xml	*.mrml:50 *.mrl:50
+text/x-ms-regedit	shared-mime-info		text/plain	*.reg:50
+text/x-mup	shared-mime-info		text/plain	*.mup:50 *.not:50
+text/x-nfo	shared-mime-info		text/x-readme	*.nfo:50
+text/x-nim	shared-mime-info		text/plain	*.nim:50
+text/x-nimscript	shared-mime-info		text/x-nim	*.nims:50 *.nimble:50
+text/x-objc++src	shared-mime-info		text/x-c++src text/x-objcsrc	*.mm:50
+text/x-objcsrc	shared-mime-info		text/x-csrc	*.m:50
+text/x-ocaml	shared-mime-info		text/plain	*.ml:50 *.mli:50
+text/x-ocl	shared-mime-info		text/plain	*.ocl:50
+text/x-ooc	shared-mime-info		text/x-csrc	*.ooc:50
+text/x-opencl-src	shared-mime-info		text/x-csrc	*.cl:50
+text/x-opml+xml	shared-mime-info	text/x-opml	application/xml	*.opml:50
+text/x-pascal	shared-mime-info		text/plain	*.p:50 *.pas:50
+text/x-patch	shared-mime-info	text/x-diff	text/plain	*.diff:50 *.patch:50
+text/x-python	shared-mime-info		application/x-executable text/plain	*.py:60 *.pyx:60 *.wsgi:60
+text/x-python3	shared-mime-info		text/x-python	*.py:50 *.py3:60 *.py3x:60 *.pyi:60
+text/x-qml	shared-mime-info		text/plain	*.qml:50 *.qmltypes:50 *.qmlproject:50
+text/x-readme	shared-mime-info		text/plain	README*:10
+text/x-reject	shared-mime-info	application/x-reject	text/plain	*.rej:50
+text/x-rpm-spec	shared-mime-info		text/plain	*.spec:50
+text/x-rst	shared-mime-info		text/plain	*.rst:50
+text/x-sagemath	shared-mime-info		text/x-python	*.sage:60
+text/x-sass	shared-mime-info		text/plain	*.sass:50
+text/x-scala	shared-mime-info		text/plain	*.scala:50 *.sc:50
+text/x-scheme	shared-mime-info		text/plain	*.scm:50 *.ss:50
+text/x-scons	shared-mime-info		text/x-python	SConstruct:50 SConscript:50 SConscript.*:50
+text/x-scss	shared-mime-info		text/plain	*.scss:50
+text/x-setext	shared-mime-info		text/plain	*.etx:50
+text/x-srecord	okteta		text/plain	*.srec:50 *.s19:50 *.s28:50 *.s37:50
+text/x-ssa	shared-mime-info		text/plain	*.ssa:50 *.ass:50
+text/x-subviewer	shared-mime-info		text/plain	*.sub:50
+text/x-svhdr	shared-mime-info		text/x-verilog	*.svh:50
+text/x-svsrc	shared-mime-info		text/x-verilog	*.sv:50
+text/x-systemd-unit	shared-mime-info		text/plain	*.automount:50 *.device:50 *.mount:50 *.path:50 *.scope:50 *.service:50 *.slice:50 *.socket:50 *.swap:50 *.target:50 *.timer:50
+text/x-tex	shared-mime-info	application/x-tex	text/plain	*.tex:50 *.ltx:50 *.sty:50 *.cls:50 *.dtx:50 *.ins:50 *.latex:50
+text/x-texinfo	shared-mime-info		text/plain	*.texi:50 *.texinfo:50
+text/x-todo-txt	shared-mime-info		text/plain	todo.txt:10
+text/x-troff-me	shared-mime-info		text/plain	*.me:50
+text/x-troff-mm	shared-mime-info		text/troff	*.mm:50
+text/x-troff-ms	shared-mime-info		text/plain	*.ms:50
+text/x-twig	shared-mime-info		text/plain	*.twig:50
+text/x-txt2tags	shared-mime-info		text/plain	*.t2t:50
+text/x-typst	shared-mime-info		text/plain	*.typ:50
+text/x-uil	shared-mime-info		text/plain	*.uil:50
+text/x-uri	shared-mime-info		text/plain	
+text/x-uuencode	shared-mime-info+okteta	zz-application/zz-winassoc-uu	text/plain	*.uue:50 *.uu:50 *.enc:50
+text/x-vala	shared-mime-info		text/x-csrc	*.vala:50 *.vapi:50
+text/x-vb	shared-mime-info		text/plain	*.vb:50
+text/x-verilog	shared-mime-info		text/plain	*.v:50
+text/x-vhdl	shared-mime-info		text/plain	*.vhd:50 *.vhdl:50
+text/x-wxmathml	x-wxmathml		application/zip	*.wxmx:50
+text/x-wxmaxima-batch	x-wxmaxima-batch			*.wxm:50
+text/x-xmi	shared-mime-info		application/xml	*.xmi:50
+text/x-xslfo	shared-mime-info		application/xml	*.fo:50 *.xslfo:50
+text/x-xxencode	okteta		text/plain	*.xxe:50
+text/x.gcode	shared-mime-info		text/plain	*.gcode:50
+text/xmcd	shared-mime-info		text/plain	
+video/3gpp	shared-mime-info	video/3gp audio/3gpp video/3gpp-encrypted audio/3gpp-encrypted audio/x-rn-3gpp-amr audio/x-rn-3gpp-amr-encrypted audio/x-rn-3gpp-amr-wb audio/x-rn-3gpp-amr-wb-encrypted	video/mp4	*.3gp:50 *.3gpp:50 *.3ga:50
+video/3gpp2	shared-mime-info	audio/3gpp2		*.3g2:50 *.3gp2:50 *.3gpp2:50
+video/annodex	shared-mime-info	video/x-annodex	application/annodex	*.axv:50
+video/dv	shared-mime-info			*.dv:50
+video/isivideo	shared-mime-info			
+video/mj2	shared-mime-info			*.mj2:50 *.mjp2:50
+video/mlt-playlist	westley		application/xml	*.mlt:50 *.westley:50
+video/mp2t	shared-mime-info			*.m2t:50 *.m2ts:50 *.ts:50 *.mts:50 *.cpi:50 *.clpi:50 *.mpl:50 *.mpls:50 *.bdm:50 *.bdmv:50
+video/mp4	shared-mime-info	video/mp4v-es video/x-m4v		*.mp4:50 *.m4v:50 *.f4v:50 *.lrv:50
+video/mpeg	shared-mime-info	video/x-mpeg video/mpeg-system video/x-mpeg-system video/x-mpeg2		*.mpeg:50 *.mpg:50 *.mp2:50 *.mpe:50 *.vob:50 [0-9][0-9][0-9].vdr:50
+video/ogg	shared-mime-info	video/x-ogg	application/ogg	*.ogv:50 *.ogg:50
+video/quicktime	shared-mime-info			*.qt:50 *.mov:50 *.moov:50 *.qtvr:50
+video/vnd.avi	shared-mime-info	video/x-avi video/avi video/divx video/msvideo video/vnd.divx video/x-msvideo		*.avi:50 *.avf:50 *.divx:50
+video/vnd.mpegurl	shared-mime-info	video/x-mpegurl	text/plain	*.m1u:50 *.m4u:50 *.mxu:50
+video/vnd.radgamettools.bink	shared-mime-info			*.bik:50 *.bk2:50
+video/vnd.radgamettools.smacker	shared-mime-info			*.smk:50
+video/vnd.rn-realvideo	shared-mime-info	video/x-real-video		*.rv:50 *.rvx:50
+video/vnd.vivo	shared-mime-info	video/vivo		*.viv:50 *.vivo:50
+video/vnd.youtube.yt	shared-mime-info	application/vnd.youtube.yt	application/zip	*.yt:50
+video/wavelet	shared-mime-info			
+video/webm	shared-mime-info			*.webm:50
+video/x-anim	shared-mime-info			*.anim[1-9j]:50
+video/x-flic	shared-mime-info	video/fli video/x-fli		*.fli:50 *.flc:50
+video/x-flv	shared-mime-info	application/x-flash-video flv-application/octet-stream video/flv		*.flv:50
+video/x-javafx	shared-mime-info		video/x-flv	*.fxm:50
+video/x-matroska	shared-mime-info		application/x-matroska	*.mkv:50
+video/x-matroska-3d	shared-mime-info		application/x-matroska	*.mk3d:50
+video/x-mjpeg	shared-mime-info		image/jpeg	*.mjpeg:50 *.mjpg:50
+video/x-mng	shared-mime-info			*.mng:50
+video/x-ms-wmp	kde5+kde6	video/mediaplayer application/x-mplayer2	video/x-ms-wmv	*.wmp:50
+video/x-ms-wmv	shared-mime-info		application/vnd.ms-asf	*.wmv:50
+video/x-nsv	shared-mime-info			*.nsv:50
+video/x-ogm+ogg	shared-mime-info	video/x-ogm	video/ogg	*.ogm:50
+video/x-sgi-movie	shared-mime-info			*.movie:50
+video/x-theora+ogg	shared-mime-info	video/x-theora	video/ogg	*.ogg:50
+x-content/audio-cdda	shared-mime-info			
+x-content/audio-dvd	shared-mime-info			
+x-content/audio-player	shared-mime-info			
+x-content/blank-bd	shared-mime-info			
+x-content/blank-cd	shared-mime-info			
+x-content/blank-dvd	shared-mime-info			
+x-content/blank-hddvd	shared-mime-info			
+x-content/ebook-reader	shared-mime-info			
+x-content/image-dcf	shared-mime-info			
+x-content/image-picturecd	shared-mime-info			
+x-content/ostree-repository	shared-mime-info			
+x-content/software	shared-mime-info			
+x-content/unix-software	shared-mime-info		x-content/software	
+x-content/video-bluray	shared-mime-info			
+x-content/video-dvd	shared-mime-info			
+x-content/video-hddvd	shared-mime-info			
+x-content/video-svcd	shared-mime-info			
+x-content/video-vcd	shared-mime-info			
+x-content/win32-software	shared-mime-info		x-content/software	
+x-epoc/x-sisx-app	shared-mime-info			*.sisx:50

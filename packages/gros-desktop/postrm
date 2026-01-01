@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+# devolve o gancho do PackageKit que o preinst tirou do caminho
+GANCHO=/etc/apt/apt.conf.d/20packagekit
+
+case "$1" in
+    remove|abort-install|disappear)
+        dpkg-divert --package gros-desktop --remove --rename --divert "$GANCHO.disabled" "$GANCHO" >/dev/null
+        ;;
+esac
+
+exit 0

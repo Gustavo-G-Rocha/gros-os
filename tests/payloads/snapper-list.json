@@ -1,0 +1,11 @@
+{
+  "root": [
+    {"subvolume": "/", "number": 0, "default": false, "active": false, "type": "single", "pre-number": null, "date": "", "user": "root", "used-space": null, "cleanup": "", "description": "current", "userdata": null},
+    {"subvolume": "/", "number": 1, "default": false, "active": false, "type": "single", "pre-number": null, "date": "2026-11-16 08:00:00", "user": "root", "used-space": null, "cleanup": "number", "description": "GROS recém-instalado", "userdata": null},
+    {"subvolume": "/", "number": 12, "default": false, "active": false, "type": "pre", "pre-number": null, "date": "2026-11-20 10:22:30", "user": "root", "used-space": null, "cleanup": "number", "description": "apt", "userdata": null},
+    {"subvolume": "/", "number": 13, "default": false, "active": false, "type": "post", "pre-number": 12, "date": "2026-11-20 10:22:34", "user": "root", "used-space": null, "cleanup": "number", "description": "", "userdata": null},
+    {"subvolume": "/", "number": 20, "default": false, "active": false, "type": "single", "pre-number": null, "date": "2026-11-22 23:41:05", "user": "root", "used-space": null, "cleanup": "number", "description": "antes: Bash sudo apt install -y htop", "userdata": {"origem": "gros-agent"}},
+    {"subvolume": "/", "number": 21, "default": false, "active": false, "type": "pre", "pre-number": null, "date": "2026-11-23 03:01:00", "user": "root", "used-space": null, "cleanup": "number", "description": "gros: atualização semanal", "userdata": {"origem": "gros-rotina"}},
+    {"subvolume": "/", "number": 22, "default": false, "active": false, "type": "post", "pre-number": 21, "date": "2026-11-23 03:09:00", "user": "root", "used-space": null, "cleanup": "number", "description": "gros: atualização semanal", "userdata": {"origem": "gros-rotina"}}
+  ]
+}

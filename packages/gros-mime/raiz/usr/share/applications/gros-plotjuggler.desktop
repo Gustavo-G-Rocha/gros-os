@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=PlotJuggler
+GenericName=Gráficos de séries temporais (ROS)
+Comment=Abre gravações do ROS 2 (MCAP e .db3) e tabelas CSV em gráficos
+Exec=/usr/lib/gros/mime/acao plotjuggler %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=applications-science
+Terminal=false
+Categories=Science;Robotics;
+MimeType=application/x-mcap;application/x-rosbag2-sqlite3;
+Keywords=ros;bag;mcap;gráfico;plot;telemetria;

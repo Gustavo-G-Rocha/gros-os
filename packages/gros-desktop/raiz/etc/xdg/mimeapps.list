@@ -1,0 +1,373 @@
+# GROS — aplicativo padrão por tipo de arquivo (plano mestre 8.3). Vale para a edição Full; na Lite, o que
+# não estiver instalado é pulado e o Plasma usa o próximo da lista ou a associação do próprio aplicativo.
+#
+# Os nomes dos tipos são os do shared-mime-info 2.4 do Ubuntu 26.04 (ex.: image/heif, não image/heic;
+# video/vnd.avi; audio/vnd.wave; application/vnd.efi.iso) e os do gros-mime (gros-ros.xml, gros-arquivos.xml).
+# Cada .desktop daqui está em mime/aplicativos.ini com o pacote ou Flatpak de origem. Conferência:
+#   tools/checar-mime.py estatico             (CI, sem instalar nada)
+#   /usr/lib/gros/mime/checar-mime sistema    (dentro do GROS instalado)
+# O padrão vale mesmo quando o .desktop não lista o tipo (o kservice trata "Default Applications" como associação).
+
+[Default Applications]
+# ---------------------------------------------------------------- documentos e escritório
+application/pdf=org.kde.okular.desktop
+application/postscript=org.kde.okular.desktop
+application/vnd.oasis.opendocument.text=libreoffice-writer.desktop
+application/vnd.oasis.opendocument.text-template=libreoffice-writer.desktop
+application/msword=libreoffice-writer.desktop
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=libreoffice-writer.desktop
+application/rtf=libreoffice-writer.desktop
+application/vnd.oasis.opendocument.spreadsheet=libreoffice-calc.desktop
+application/vnd.ms-excel=libreoffice-calc.desktop
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=libreoffice-calc.desktop
+text/csv=libreoffice-calc.desktop
+text/tab-separated-values=libreoffice-calc.desktop
+application/vnd.oasis.opendocument.presentation=libreoffice-impress.desktop
+application/vnd.ms-powerpoint=libreoffice-impress.desktop
+application/vnd.openxmlformats-officedocument.presentationml.presentation=libreoffice-impress.desktop
+application/vnd.oasis.opendocument.graphics=libreoffice-draw.desktop
+application/vnd.visio=libreoffice-draw.desktop
+application/vnd.ms-visio.drawing.main+xml=libreoffice-draw.desktop
+application/vnd.ms-publisher=libreoffice-draw.desktop
+application/vnd.jgraph.mxfile=com.jgraph.drawio.desktop.desktop
+application/epub+zip=org.kde.okular.desktop
+application/x-mobipocket-ebook=calibre-ebook-viewer.desktop
+application/vnd.amazon.mobi8-ebook=calibre-ebook-viewer.desktop
+application/x-fictionbook+xml=calibre-ebook-viewer.desktop
+image/vnd.djvu=org.kde.okular.desktop
+image/vnd.djvu+multipage=org.kde.okular.desktop
+application/vnd.ms-xpsdocument=org.kde.okular.desktop
+application/oxps=org.kde.okular.desktop
+application/vnd.comicbook+zip=org.kde.okular.desktop
+application/vnd.comicbook-rar=org.kde.okular.desktop
+# o Okular do 26.04 não traz mais o leitor de CHM
+application/vnd.ms-htmlhelp=xchm.desktop
+text/markdown=org.kde.kate.desktop
+text/x-tex=texstudio.desktop
+text/x-bibtex=texstudio.desktop
+text/x-typst=org.kde.kate.desktop
+text/plain=org.kde.kate.desktop
+# texto sem extensão conhecida que começa com "x " (um script R, por exemplo) o 26.04 chama de lista todo.txt
+text/x-todo-txt=org.kde.kate.desktop
+text/x-log=org.kde.kate.desktop
+application/json=org.kde.kate.desktop
+application/xml=org.kde.kate.desktop
+application/yaml=org.kde.kate.desktop
+application/toml=org.kde.kate.desktop
+# código-fonte explícito no Kate: o RStudio e o Octave se oferecem para vários destes tipos
+text/x-csrc=org.kde.kate.desktop
+text/x-chdr=org.kde.kate.desktop
+text/x-c++src=org.kde.kate.desktop
+text/x-c++hdr=org.kde.kate.desktop
+text/x-java=org.kde.kate.desktop
+text/javascript=org.kde.kate.desktop
+text/css=org.kde.kate.desktop
+text/html=org.kde.kate.desktop
+application/x-shellscript=org.kde.kate.desktop
+text/rust=org.kde.kate.desktop
+text/x-go=org.kde.kate.desktop
+text/x-csharp=org.kde.kate.desktop
+application/x-ruby=org.kde.kate.desktop
+application/x-php=org.kde.kate.desktop
+application/x-perl=org.kde.kate.desktop
+text/x-lua=org.kde.kate.desktop
+text/x-kotlin=org.kde.kate.desktop
+text/julia=org.kde.kate.desktop
+text/x-cmake=org.kde.kate.desktop
+text/tcl=org.kde.kate.desktop
+text/x-fortran=org.kde.kate.desktop
+text/x-pascal=org.kde.kate.desktop
+text/x-matlab=org.kde.kate.desktop
+text/x-objcsrc=org.kde.kate.desktop
+text/x-python3=org.kde.kate.desktop
+text/x-python=org.kde.kate.desktop
+message/rfc822=org.mozilla.thunderbird.desktop
+application/mbox=gros-abrir-email.desktop
+# MBOX, MSG e PST: o Thunderbird abriria mensagem nova com o arquivo anexado; a ação do GROS converte para .eml
+application/vnd.ms-outlook=gros-abrir-email.desktop
+application/x-outlook-pst=gros-abrir-email.desktop
+text/calendar=org.mozilla.thunderbird.desktop
+text/vcard=org.mozilla.thunderbird.desktop
+font/ttf=org.kde.kfontview.desktop
+font/otf=org.kde.kfontview.desktop
+font/woff=org.kde.kfontview.desktop
+font/woff2=org.kde.kfontview.desktop
+font/collection=org.kde.kfontview.desktop
+# certificados têm dois nomes: o do shared-mime-info e o do pacote gcr (vem com o gnome-keyring), que troca o tipo
+application/x-x509-ca-cert=kleopatra_import.desktop
+application/pkix-cert=kleopatra_import.desktop
+application/pkix-cert+pem=kleopatra_import.desktop
+application/x-pem-file=kleopatra_import.desktop
+application/pkcs12=kleopatra_import.desktop
+application/x-pkcs12=kleopatra_import.desktop
+application/pgp-keys=kleopatra_import.desktop
+application/pgp-encrypted=org.kde.kleopatra.desktop
+application/pgp-signature=org.kde.kleopatra.desktop
+# MS Project e ProjectLibre: programa externo do GROS (externos/projectlibre, ADR 0016)
+application/vnd.ms-project=projectlibre.desktop
+application/x-projectlibre=projectlibre.desktop
+# ---------------------------------------------------------------- imagem
+image/jpeg=org.kde.gwenview.desktop
+image/png=org.kde.gwenview.desktop
+image/gif=org.kde.gwenview.desktop
+image/bmp=org.kde.gwenview.desktop
+image/tiff=org.kde.gwenview.desktop
+image/webp=org.kde.gwenview.desktop
+image/avif=org.kde.gwenview.desktop
+image/heif=org.kde.gwenview.desktop
+image/jxl=org.kde.gwenview.desktop
+image/vnd.microsoft.icon=org.kde.gwenview.desktop
+image/x-tga=org.kde.gwenview.desktop
+image/svg+xml=org.kde.gwenview.desktop
+image/x-portable-graymap=org.kde.gwenview.desktop
+image/x-portable-pixmap=org.kde.gwenview.desktop
+image/x-portable-bitmap=org.kde.gwenview.desktop
+image/x-canon-cr2=org.kde.gwenview.desktop
+image/x-canon-cr3=org.kde.gwenview.desktop
+image/x-nikon-nef=org.kde.gwenview.desktop
+image/x-sony-arw=org.kde.gwenview.desktop
+image/x-adobe-dng=org.kde.gwenview.desktop
+image/x-fuji-raf=org.kde.gwenview.desktop
+image/x-exr=org.kde.gwenview.desktop
+image/x-hdr=org.kde.gwenview.desktop
+image/x-dds=org.kde.gwenview.desktop
+image/vnd.adobe.photoshop=org.kde.krita.desktop
+image/x-xcf=org.kde.krita.desktop
+application/x-krita=org.kde.krita.desktop
+image/openraster=org.kde.krita.desktop
+application/illustrator=org.inkscape.Inkscape.desktop
+image/x-eps=org.inkscape.Inkscape.desktop
+application/vnd.corel-draw=org.inkscape.Inkscape.desktop
+image/wmf=org.inkscape.Inkscape.desktop
+image/emf=org.inkscape.Inkscape.desktop
+# ---------------------------------------------------------------- áudio e vídeo
+video/mp4=org.kde.haruna.desktop
+video/x-matroska=org.kde.haruna.desktop
+video/vnd.avi=org.kde.haruna.desktop
+video/quicktime=org.kde.haruna.desktop
+video/webm=org.kde.haruna.desktop
+video/x-ms-wmv=org.kde.haruna.desktop
+video/x-flv=org.kde.haruna.desktop
+video/mpeg=org.kde.haruna.desktop
+video/mp2t=org.kde.haruna.desktop
+video/3gpp=org.kde.haruna.desktop
+video/ogg=org.kde.haruna.desktop
+video/x-theora+ogg=org.kde.haruna.desktop
+audio/mpeg=org.kde.elisa.desktop
+audio/flac=org.kde.elisa.desktop
+audio/ogg=org.kde.elisa.desktop
+audio/x-vorbis+ogg=org.kde.elisa.desktop
+audio/x-opus+ogg=org.kde.elisa.desktop
+audio/vnd.wave=org.kde.elisa.desktop
+audio/aac=org.kde.elisa.desktop
+audio/mp4=org.kde.elisa.desktop
+audio/x-ms-wma=org.kde.elisa.desktop
+audio/x-aiff=org.kde.elisa.desktop
+audio/x-ape=org.kde.elisa.desktop
+audio/midi=vlc.desktop
+application/x-subrip=org.kde.haruna.desktop
+text/vtt=org.kde.haruna.desktop
+text/x-ssa=org.kde.haruna.desktop
+audio/x-mpegurl=org.kde.haruna.desktop
+application/vnd.apple.mpegurl=org.kde.haruna.desktop
+# ---------------------------------------------------------------- compactados, instaladores e imagens de disco
+application/zip=org.kde.ark.desktop
+application/x-7z-compressed=org.kde.ark.desktop
+application/vnd.rar=org.kde.ark.desktop
+application/x-tar=org.kde.ark.desktop
+application/gzip=org.kde.ark.desktop
+application/x-compressed-tar=org.kde.ark.desktop
+application/x-bzip2=org.kde.ark.desktop
+application/x-bzip2-compressed-tar=org.kde.ark.desktop
+application/x-xz=org.kde.ark.desktop
+application/x-xz-compressed-tar=org.kde.ark.desktop
+application/zstd=org.kde.ark.desktop
+application/x-zstd-compressed-tar=org.kde.ark.desktop
+application/x-lz4=org.kde.ark.desktop
+application/x-lz4-compressed-tar=org.kde.ark.desktop
+application/vnd.ms-cab-compressed=org.kde.ark.desktop
+application/x-arj=org.kde.ark.desktop
+application/x-lha=org.kde.ark.desktop
+application/x-rpm=org.kde.ark.desktop
+application/x-apple-diskimage=gros-extrair.desktop
+application/vnd.android.package-archive=org.kde.ark.desktop
+application/vnd.debian.binary-package=org.kde.ark.desktop
+application/vnd.efi.iso=gros-montar-imagem.desktop
+application/vnd.efi.img=gros-montar-imagem.desktop
+application/x-msdownload=com.usebottles.bottles.desktop
+application/x-msi=com.usebottles.bottles.desktop
+application/java-archive=gros-executar-java.desktop
+application/vnd.appimage=it.mijorus.gearlever.desktop
+# disco de VM: o virt-manager recusa arquivo; a ação do GROS liga no QEMU sem gravar nada no original
+application/x-qemu-disk=gros-ligar-disco.desktop
+application/x-vdi-disk=gros-ligar-disco.desktop
+application/x-vmdk-disk=gros-ligar-disco.desktop
+application/x-vhd-disk=gros-ligar-disco.desktop
+application/x-vhdx-disk=gros-ligar-disco.desktop
+application/ovf=gros-ligar-disco.desktop
+application/x-bittorrent=org.kde.ktorrent.desktop
+x-scheme-handler/magnet=org.kde.ktorrent.desktop
+# ---------------------------------------------------------------- CAD, 3D e fabricação
+image/vnd.dxf=librecad.desktop
+image/vnd.dwg=librecad.desktop
+model/step=org.freecad.FreeCAD.desktop
+model/iges=org.freecad.FreeCAD.desktop
+application/vnd.brep=org.freecad.FreeCAD.desktop
+application/x-extension-fcstd=org.freecad.FreeCAD.desktop
+application/x-ifc=org.freecad.FreeCAD.desktop
+model/stl=f3d.desktop
+application/sla=f3d.desktop
+model/obj=f3d.desktop
+model/x-wavefront-obj=f3d.desktop
+model/3mf=f3d.desktop
+model/x-ply=f3d.desktop
+model/x-geomview-off=f3d.desktop
+application/x-amf=PrusaSlicer.desktop
+model/gltf+json=f3d.desktop
+model/gltf-binary=f3d.desktop
+model/vnd.collada+xml=f3d.desktop
+application/vnd.fbx=f3d.desktop
+application/x-blender=blender.desktop
+application/x-openscad=openscad.desktop
+text/x.gcode=PrusaGcodeviewer.desktop
+# CAD fechado: nenhum programa livre lê; a ação explica e sugere pedir STEP
+application/x-gros-cad-fechado=gros-pedir-step.desktop
+# ---------------------------------------------------------------- eletrônica e firmware
+application/x-kicad-project=org.kicad.kicad.desktop
+application/x-kicad-schematic=org.kicad.eeschema.desktop
+application/x-kicad-pcb=org.kicad.pcbnew.desktop
+application/vnd.gerber=org.kicad.gerbview.desktop
+application/x-excellon=org.kicad.gerbview.desktop
+application/x-gerber-job=org.kicad.gerbview.desktop
+# Eagle, Altium e LTspice: o editor de placa do KiCad reconhece o arquivo; o de esquema só importa pelo menu
+application/x-eagle-board=org.kicad.pcbnew.desktop
+application/x-altium-pcb=org.kicad.pcbnew.desktop
+application/x-eagle-schematic=gros-kicad-importar.desktop
+application/x-altium-schematic=gros-kicad-importar.desktop
+application/x-ltspice-schematic=gros-kicad-importar.desktop
+application/x-fritzing-fzz=org.fritzing.Fritzing.desktop
+application/x-fritzing-fz=org.fritzing.Fritzing.desktop
+application/vnd.gtkwave-vcd=gtkwave.desktop
+application/vnd.gtkwave-fst=gtkwave.desktop
+application/vnd.gtkwave-ghw=gtkwave.desktop
+application/vnd.gtkwave-gtkw=gtkwave.desktop
+text/x-verilog=org.kde.kate.desktop
+text/x-vhdl=org.kde.kate.desktop
+text/x-svsrc=org.kde.kate.desktop
+# netlist SPICE nunca simula com dois cliques: ela pode mandar o ngspice rodar comando
+text/x-spice=org.kde.kate.desktop
+application/x-simulide=net.launchpad.code.simulide.desktop
+application/x-logisim-circuit=logisim.desktop
+application/vnd.sigrok.session=org.sigrok.PulseView.desktop
+text/x-ihex=org.kde.okteta.desktop
+text/x-srecord=org.kde.okteta.desktop
+text/x-hex=org.kde.okteta.desktop
+application/x-gros-firmware=org.kde.okteta.desktop
+# só texto: a ação abre a pasta do projeto no VS Code, que pergunta se você confia nela
+text/x-platformio-ini=gros-platformio.desktop
+# programas externos do GROS (ADR 0016): Arduino IDE 2 e Digital
+text/x-arduino=arduino-ide.desktop
+text/x-digital=hneemann-digital.desktop
+# ---------------------------------------------------------------- GIS e levantamento
+application/geo+json=org.qgis.qgis.desktop
+application/vnd.google-earth.kml+xml=org.qgis.qgis.desktop
+application/vnd.google-earth.kmz=org.qgis.qgis.desktop
+application/gpx+xml=org.qgis.qgis.desktop
+application/gml+xml=org.qgis.qgis.desktop
+application/x-esri-shape=org.qgis.qgis.desktop
+application/geopackage+sqlite3=org.qgis.qgis.desktop
+application/x-qgis-project=org.qgis.qgis.desktop
+application/x-mbtiles=org.qgis.qgis.desktop
+application/x-usgs-dem=org.qgis.qgis.desktop
+application/x-srtm-hgt=org.qgis.qgis.desktop
+application/x-esri-crs=org.kde.kate.desktop
+application/vnd.las=org.cloudcompare.CloudCompare.desktop
+application/vnd.laszip=org.cloudcompare.CloudCompare.desktop
+application/x-e57=org.cloudcompare.CloudCompare.desktop
+# ---------------------------------------------------------------- dados e ciência
+application/vnd.sqlite3=sqlitebrowser.desktop
+application/vnd.dbf=libreoffice-calc.desktop
+application/sql=io.dbeaver.DBeaverCommunity.desktop
+application/x-spss-sav=org.gnu.pspp.desktop
+application/x-spss-por=org.gnu.pspp.desktop
+application/x-stata-dta=org.jaspstats.JASP.desktop
+application/x-sas-data=org.jaspstats.JASP.desktop
+application/x-sas-xport=org.jaspstats.JASP.desktop
+application/x-hdf=gros-abrir-hdf.desktop
+application/x-netcdf=org.qgis.qgis.desktop
+application/x-matlab-data=gros-abrir-mat.desktop
+application/vnd.apache.parquet=gros-abrir-tabela.desktop
+application/vnd.apache.arrow.file=gros-abrir-tabela.desktop
+text/x-r-source=gros-rstudio.desktop
+text/x-r-markdown=gros-rstudio.desktop
+text/x-quarto-markdown=gros-rstudio.desktop
+application/x-r-data=gros-rstudio.desktop
+application/x-labplot=org.kde.labplot.desktop
+application/x-origin-project=org.kde.labplot.desktop
+application/x-ipynb+json=jupyterlab.desktop
+# ---------------------------------------------------------------- ROS e robótica (gros-ros.xml)
+# Dois cliques não executam nada: launch e SDF (um mundo pode carregar plugin .so) abrem no Kate; rodar é
+# pelo botão direito do Dolphin. .bag: "Informações do bag" (bag do ROS 1 é lacuna do ADR 0019 e a
+# ação explica).
+application/x-ros-bag=gros-bag-info.desktop
+application/x-rosbag2-sqlite3=gros-plotjuggler.desktop
+application/x-mcap=gros-plotjuggler.desktop
+application/x-urdf+xml=gros-abrir-robo.desktop
+application/x-xacro+xml=gros-abrir-robo.desktop
+application/x-sdf+xml=org.kde.kate.desktop
+application/x-rviz=gros-abrir-rviz.desktop
+application/x-pcd=org.cloudcompare.CloudCompare.desktop
+text/x-ros2-launch-python=org.kde.kate.desktop
+application/x-ros2-launch+xml=org.kde.kate.desktop
+application/x-ros2-launch+yaml=org.kde.kate.desktop
+# ---------------------------------------------------------------- pastas
+inode/directory=org.kde.dolphin.desktop
+
+[Added Associations]
+# segunda opção no "Abrir com" (plano 8.3, coluna "Também")
+application/pdf=org.kde.okular.desktop;com.github.jeromerobert.pdfarranger.desktop;
+application/epub+zip=org.kde.okular.desktop;calibre-ebook-viewer.desktop;
+text/markdown=org.kde.kate.desktop;org.kde.okular.desktop;org.kde.ghostwriter.desktop;
+text/x-bibtex=texstudio.desktop;jabref.desktop;
+text/x-arduino=arduino-ide.desktop;org.kde.kate.desktop;
+image/svg+xml=org.kde.gwenview.desktop;org.inkscape.Inkscape.desktop;
+image/vnd.adobe.photoshop=org.kde.krita.desktop;gimp.desktop;
+image/x-xcf=org.kde.krita.desktop;gimp.desktop;
+image/x-exr=org.kde.gwenview.desktop;org.kde.krita.desktop;
+image/x-hdr=org.kde.gwenview.desktop;org.kde.krita.desktop;
+video/mp4=org.kde.haruna.desktop;vlc.desktop;
+video/x-matroska=org.kde.haruna.desktop;vlc.desktop;
+video/vnd.avi=org.kde.haruna.desktop;vlc.desktop;
+video/webm=org.kde.haruna.desktop;vlc.desktop;
+audio/mpeg=org.kde.elisa.desktop;org.kde.haruna.desktop;
+audio/flac=org.kde.elisa.desktop;org.kde.haruna.desktop;
+application/x-subrip=org.kde.haruna.desktop;org.kde.kate.desktop;
+application/vnd.efi.iso=gros-montar-imagem.desktop;org.kde.ark.desktop;org.kde.isoimagewriter.desktop;
+application/vnd.efi.img=gros-montar-imagem.desktop;org.kde.isoimagewriter.desktop;org.kde.ark.desktop;
+application/x-apple-diskimage=gros-extrair.desktop;org.kde.ark.desktop;
+application/java-archive=gros-executar-java.desktop;org.kde.ark.desktop;
+application/ovf=gros-ligar-disco.desktop;org.kde.ark.desktop;virt-manager.desktop;
+application/mbox=gros-abrir-email.desktop;org.kde.kate.desktop;
+model/stl=f3d.desktop;meshlab.desktop;com.orcaslicer.OrcaSlicer.desktop;
+model/3mf=f3d.desktop;com.orcaslicer.OrcaSlicer.desktop;
+model/x-ply=f3d.desktop;meshlab.desktop;org.cloudcompare.CloudCompare.desktop;
+model/step=org.freecad.FreeCAD.desktop;f3d.desktop;
+model/gltf-binary=f3d.desktop;blender.desktop;
+model/vnd.collada+xml=f3d.desktop;blender.desktop;
+text/x.gcode=PrusaGcodeviewer.desktop;com.orcaslicer.OrcaSlicer.desktop;
+image/tiff=org.kde.gwenview.desktop;org.qgis.qgis.desktop;
+application/x-netcdf=org.qgis.qgis.desktop;f3d.desktop;
+application/x-amf=PrusaSlicer.desktop;meshlab.desktop;
+application/vnd.fbx=f3d.desktop;blender.desktop;
+application/vnd.brep=org.freecad.FreeCAD.desktop;f3d.desktop;
+text/x-r-source=gros-rstudio.desktop;org.kde.kate.desktop;
+text/x-platformio-ini=gros-platformio.desktop;org.kde.kate.desktop;
+application/x-pcd=org.cloudcompare.CloudCompare.desktop;
+application/vnd.las=org.cloudcompare.CloudCompare.desktop;
+application/x-ros-bag=gros-bag-info.desktop;
+application/x-rosbag2-sqlite3=gros-plotjuggler.desktop;gros-bag-info.desktop;
+application/x-mcap=gros-plotjuggler.desktop;gros-bag-info.desktop;
+application/x-urdf+xml=gros-abrir-robo.desktop;org.kde.kate.desktop;
+application/x-xacro+xml=gros-abrir-robo.desktop;org.kde.kate.desktop;
+application/x-sdf+xml=org.kde.kate.desktop;gros-abrir-mundo.desktop;
+application/x-rviz=gros-abrir-rviz.desktop;org.kde.kate.desktop;

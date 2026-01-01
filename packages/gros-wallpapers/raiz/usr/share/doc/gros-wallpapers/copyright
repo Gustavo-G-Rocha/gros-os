@@ -1,0 +1,12 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: gros-os
+Source: repositório gros-os
+
+Files: usr/share/wallpapers/*
+Copyright: 2026 Gustavo Rocha
+License: CC-BY-SA-4.0
+Comment: Imagens feitas com ferramenta de IA generativa e escolhidas pelo autor do GROS.
+
+License: CC-BY-SA-4.0
+ Atribuição-CompartilhaIgual 4.0 Internacional. O texto completo está em
+ https://creativecommons.org/licenses/by-sa/4.0/legalcode.pt
