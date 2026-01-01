@@ -1,0 +1,22 @@
+Package: gros-theme
+Architecture: all
+Section: kde
+Priority: optional
+Depends: python3 (>= 3.10)
+Replaces: kubuntu-settings-desktop, desktop-base, ubuntustudio-default-settings
+Recommends: fonts-inter, fonts-jetbrains-mono,
+ plymouth, plymouth-theme-spinner, plymouth-label,
+ qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates,
+ qml6-module-qtqml-workerscript, qt6-svg-plugins
+Suggests: gros-desktop
+Description: identidade visual do GROS — cores, marca, boot, login e temas globais
+ Identidade visual do GROS (GR OS), toda gerada a partir dos tokens de cor
+ do distro.conf, com o contraste (WCAG) conferido na geração:
+ .
+  * esquemas de cor do Plasma e do Konsole (GROS Escuro e GROS Claro);
+  * temas do Kate, do VS Code e do Firefox, e as cores do RViz e do Gazebo;
+  * marca, ícone do lançador e papel de parede claro/escuro;
+  * tela de boot (Plymouth) e menu do GRUB com a marca do GROS;
+  * tela de login do SDDM, clara ou escura;
+  * temas globais org.gros.escuro e org.gros.claro: painel inferior,
+    splash simples e troca automática dia/noite.

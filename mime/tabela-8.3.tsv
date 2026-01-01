@@ -1,0 +1,275 @@
+# Tabela-verdade da seção 8.3 do plano mestre: um tipo de arquivo por linha (ADR 0019). Colunas separadas por TAB:
+#   extensao · tipo (nome no Ubuntu 26.04) · plano (programa que o plano pede) · gros (programa que abre) · desktop (o
+#   padrão no mimeapps.list; "-" = nenhum) · motivo (por que difere do plano) · excecao ("sem programa: ..." = ainda não
+#   abre; "sem amostra: ..." = tem programa, mas falta arquivo de teste no corpus)
+# tests/test_tabela_8_3.py confere cada linha contra o mimeapps.list, os tipos e o corpus. Exceção é do Gustavo aceitar.
+pdf	application/pdf	Okular	Okular	org.kde.okular.desktop		
+doc	application/msword	LibreOffice Writer	LibreOffice Writer	libreoffice-writer.desktop		
+docx	application/vnd.openxmlformats-officedocument.wordprocessingml.document	LibreOffice Writer	LibreOffice Writer	libreoffice-writer.desktop		
+odt	application/vnd.oasis.opendocument.text	LibreOffice Writer	LibreOffice Writer	libreoffice-writer.desktop		
+rtf	application/rtf	LibreOffice Writer	LibreOffice Writer	libreoffice-writer.desktop		
+xls	application/vnd.ms-excel	LibreOffice Calc	LibreOffice Calc	libreoffice-calc.desktop		
+xlsx	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	LibreOffice Calc	LibreOffice Calc	libreoffice-calc.desktop		
+ods	application/vnd.oasis.opendocument.spreadsheet	LibreOffice Calc	LibreOffice Calc	libreoffice-calc.desktop		
+csv	text/csv	LibreOffice Calc	LibreOffice Calc	libreoffice-calc.desktop		
+tsv	text/tab-separated-values	LibreOffice Calc	LibreOffice Calc	libreoffice-calc.desktop		
+ppt	application/vnd.ms-powerpoint	LibreOffice Impress	LibreOffice Impress	libreoffice-impress.desktop		
+pptx	application/vnd.openxmlformats-officedocument.presentationml.presentation	LibreOffice Impress	LibreOffice Impress	libreoffice-impress.desktop		
+odp	application/vnd.oasis.opendocument.presentation	LibreOffice Impress	LibreOffice Impress	libreoffice-impress.desktop		
+vsd	application/vnd.visio	LibreOffice Draw	LibreOffice Draw	libreoffice-draw.desktop		
+vsdx	application/vnd.ms-visio.drawing.main+xml	LibreOffice Draw	LibreOffice Draw	libreoffice-draw.desktop		
+pub	application/vnd.ms-publisher	LibreOffice Draw	LibreOffice Draw	libreoffice-draw.desktop		
+odg	application/vnd.oasis.opendocument.graphics	LibreOffice Draw	LibreOffice Draw	libreoffice-draw.desktop		
+drawio	application/vnd.jgraph.mxfile	draw.io	draw.io	com.jgraph.drawio.desktop.desktop		
+mpp	application/vnd.ms-project	ProjectLibre	ProjectLibre	projectlibre.desktop		
+pod	application/x-projectlibre	ProjectLibre	ProjectLibre	projectlibre.desktop		sem amostra: precisa de um arquivo salvo pelo ProjectLibre
+epub	application/epub+zip	Okular	Okular	org.kde.okular.desktop		
+mobi	application/x-mobipocket-ebook	Calibre	Calibre	calibre-ebook-viewer.desktop		
+azw3	application/vnd.amazon.mobi8-ebook	Calibre	Calibre	calibre-ebook-viewer.desktop		
+fb2	application/x-fictionbook+xml	Calibre	Calibre	calibre-ebook-viewer.desktop		
+djvu	image/vnd.djvu	Okular	Okular	org.kde.okular.desktop		
+xps	application/vnd.ms-xpsdocument	Okular	Okular	org.kde.okular.desktop		
+chm	application/vnd.ms-htmlhelp	Okular	xCHM	xchm.desktop	o Okular do 26.04 não traz mais o leitor de CHM	
+cbz	application/vnd.comicbook+zip	Okular	Okular	org.kde.okular.desktop		
+cbr	application/vnd.comicbook-rar	Okular	Okular	org.kde.okular.desktop		
+md	text/markdown	Kate (com pré-visualização)	Kate	org.kde.kate.desktop	a prévia do Kate não liga sozinha: o Okular mostra o texto formatado, em "Abrir com"	
+tex	text/x-tex	TeXstudio	TeXstudio	texstudio.desktop		
+bib	text/x-bibtex	TeXstudio	TeXstudio	texstudio.desktop		
+typ	text/x-typst	Typst	Kate	org.kde.kate.desktop	o Typst é de linha de comando; o arquivo é texto	
+txt	text/plain	Kate	Kate	org.kde.kate.desktop		
+log	text/x-log	Kate	Kate	org.kde.kate.desktop		
+json	application/json	Kate	Kate	org.kde.kate.desktop		
+xml	application/xml	Kate	Kate	org.kde.kate.desktop		
+yaml	application/yaml	Kate	Kate	org.kde.kate.desktop		
+toml	application/toml	Kate	Kate	org.kde.kate.desktop		
+ini	text/plain	Kate	Kate	org.kde.kate.desktop		
+eml	message/rfc822	Thunderbird	Thunderbird	org.mozilla.thunderbird.desktop		
+mbox	application/mbox	Thunderbird	conversão para EML → Thunderbird	gros-abrir-email.desktop	o Thunderbird anexaria o arquivo numa mensagem nova; a ação converte e abre as mensagens	
+msg	application/vnd.ms-outlook	Thunderbird	conversão para EML → Thunderbird	gros-abrir-email.desktop	o Thunderbird não lê MSG; a ação converte para EML e abre nele	
+pst	application/x-outlook-pst	Thunderbird	conversão para EML → Thunderbird	gros-abrir-email.desktop	o Thunderbird não lê PST; a ação converte com o libpst	
+ics	text/calendar	Thunderbird	Thunderbird	org.mozilla.thunderbird.desktop		
+vcf	text/vcard	Thunderbird	Thunderbird	org.mozilla.thunderbird.desktop		
+ttf	font/ttf	KFontView	KFontView	org.kde.kfontview.desktop		
+otf	font/otf	KFontView	KFontView	org.kde.kfontview.desktop		
+woff	font/woff	KFontView	KFontView	org.kde.kfontview.desktop		
+pem	application/x-pem-file	Kleopatra	Kleopatra	kleopatra_import.desktop		
+crt	application/pkix-cert	Kleopatra	Kleopatra	kleopatra_import.desktop		
+p12	application/x-pkcs12	Kleopatra	Kleopatra	kleopatra_import.desktop		
+gpg	application/pgp-keys	Kleopatra	Kleopatra	kleopatra_import.desktop		
+asc	application/pgp-keys	Kleopatra	Kleopatra	kleopatra_import.desktop		
+jpg	image/jpeg	Gwenview	Gwenview	org.kde.gwenview.desktop		
+png	image/png	Gwenview	Gwenview	org.kde.gwenview.desktop		
+gif	image/gif	Gwenview	Gwenview	org.kde.gwenview.desktop		
+bmp	image/bmp	Gwenview	Gwenview	org.kde.gwenview.desktop		
+tiff	image/tiff	Gwenview	Gwenview	org.kde.gwenview.desktop		
+webp	image/webp	Gwenview	Gwenview	org.kde.gwenview.desktop		
+avif	image/avif	Gwenview	Gwenview	org.kde.gwenview.desktop		
+heic	image/heif	Gwenview	Gwenview	org.kde.gwenview.desktop		
+heif	image/heif	Gwenview	Gwenview	org.kde.gwenview.desktop		
+jxl	image/jxl	Gwenview	Gwenview	org.kde.gwenview.desktop		
+ico	image/vnd.microsoft.icon	Gwenview	Gwenview	org.kde.gwenview.desktop		
+tga	image/x-tga	Gwenview	Gwenview	org.kde.gwenview.desktop		
+svg	image/svg+xml	Gwenview	Gwenview	org.kde.gwenview.desktop		
+psd	image/vnd.adobe.photoshop	Krita	Krita	org.kde.krita.desktop		
+xcf	image/x-xcf	Krita	Krita	org.kde.krita.desktop		
+kra	application/x-krita	Krita	Krita	org.kde.krita.desktop		
+ora	image/openraster	Krita	Krita	org.kde.krita.desktop		
+ai	application/illustrator	Inkscape	Inkscape	org.inkscape.Inkscape.desktop		
+eps	image/x-eps	Inkscape	Inkscape	org.inkscape.Inkscape.desktop		
+wmf	image/wmf	Inkscape	Inkscape	org.inkscape.Inkscape.desktop		
+emf	image/emf	Inkscape	Inkscape	org.inkscape.Inkscape.desktop		
+cdr	application/vnd.corel-draw	Inkscape	Inkscape	org.inkscape.Inkscape.desktop		
+dng	image/x-adobe-dng	Gwenview	Gwenview	org.kde.gwenview.desktop		
+cr2	image/x-canon-cr2	Gwenview	Gwenview	org.kde.gwenview.desktop		
+cr3	image/x-canon-cr3	Gwenview	Gwenview	org.kde.gwenview.desktop		
+nef	image/x-nikon-nef	Gwenview	Gwenview	org.kde.gwenview.desktop		
+arw	image/x-sony-arw	Gwenview	Gwenview	org.kde.gwenview.desktop		
+raf	image/x-fuji-raf	Gwenview	Gwenview	org.kde.gwenview.desktop		
+exr	image/x-exr	Gwenview	Gwenview	org.kde.gwenview.desktop		
+hdr	image/x-hdr	Gwenview	Gwenview	org.kde.gwenview.desktop		
+dds	image/x-dds	Gwenview	Gwenview	org.kde.gwenview.desktop		
+mp4	video/mp4	Haruna	Haruna	org.kde.haruna.desktop		
+mkv	video/x-matroska	Haruna	Haruna	org.kde.haruna.desktop		
+avi	video/vnd.avi	Haruna	Haruna	org.kde.haruna.desktop		
+mov	video/quicktime	Haruna	Haruna	org.kde.haruna.desktop		
+webm	video/webm	Haruna	Haruna	org.kde.haruna.desktop		
+wmv	video/x-ms-wmv	Haruna	Haruna	org.kde.haruna.desktop		
+flv	video/x-flv	Haruna	Haruna	org.kde.haruna.desktop		
+mpg	video/mpeg	Haruna	Haruna	org.kde.haruna.desktop		
+3gp	video/3gpp	Haruna	Haruna	org.kde.haruna.desktop		
+m4v	video/mp4	Haruna	Haruna	org.kde.haruna.desktop		
+ogv	video/ogg	Haruna	Haruna	org.kde.haruna.desktop		
+ts	video/mp2t	Haruna	Haruna	org.kde.haruna.desktop		
+mp3	audio/mpeg	Elisa	Elisa	org.kde.elisa.desktop		
+flac	audio/flac	Elisa	Elisa	org.kde.elisa.desktop		
+opus	audio/x-opus+ogg	Elisa	Elisa	org.kde.elisa.desktop		
+wav	audio/vnd.wave	Elisa	Elisa	org.kde.elisa.desktop		
+aac	audio/aac	Elisa	Elisa	org.kde.elisa.desktop		
+m4a	audio/mp4	Elisa	Elisa	org.kde.elisa.desktop		
+wma	audio/x-ms-wma	Elisa	Elisa	org.kde.elisa.desktop		
+aiff	audio/x-aiff	Elisa	Elisa	org.kde.elisa.desktop		
+ogg	audio/x-vorbis+ogg	Elisa	Elisa	org.kde.elisa.desktop		
+ape	audio/x-ape	Elisa	Elisa	org.kde.elisa.desktop		
+mid	audio/midi	player com FluidSynth	VLC (FluidSynth)	vlc.desktop	o Haruna e o Elisa não tocam MIDI	
+srt	application/x-subrip	Haruna	Haruna	org.kde.haruna.desktop		
+ass	text/x-ssa	Haruna	Haruna	org.kde.haruna.desktop		
+vtt	text/vtt	Haruna	Haruna	org.kde.haruna.desktop		
+m3u	audio/x-mpegurl	Haruna	Haruna	org.kde.haruna.desktop		
+m3u8	application/vnd.apple.mpegurl	Haruna	Haruna	org.kde.haruna.desktop		
+zip	application/zip	Ark	Ark	org.kde.ark.desktop		
+7z	application/x-7z-compressed	Ark	Ark	org.kde.ark.desktop		
+rar	application/vnd.rar	Ark	Ark	org.kde.ark.desktop		
+tar	application/x-tar	Ark	Ark	org.kde.ark.desktop		
+gz	application/gzip	Ark	Ark	org.kde.ark.desktop		
+bz2	application/x-bzip2	Ark	Ark	org.kde.ark.desktop		
+xz	application/x-xz	Ark	Ark	org.kde.ark.desktop		
+zst	application/zstd	Ark	Ark	org.kde.ark.desktop		
+lz4	application/x-lz4	Ark	Ark	org.kde.ark.desktop		
+cab	application/vnd.ms-cab-compressed	Ark	Ark	org.kde.ark.desktop		
+arj	application/x-arj	Ark	Ark	org.kde.ark.desktop		
+lzh	application/x-lha	Ark	Ark	org.kde.ark.desktop		
+iso	application/vnd.efi.iso	Dolphin (montar)	montar → Dolphin	gros-montar-imagem.desktop	o Dolphin sozinho não monta; a ação monta só para leitura e abre a pasta nele	
+img	application/vnd.efi.img	Dolphin (montar)	montar → Dolphin	gros-montar-imagem.desktop	o Dolphin sozinho não monta; a ação monta só para leitura e abre a pasta nele	
+deb	application/vnd.debian.binary-package	Discover / apt	Ark	org.kde.ark.desktop	dois cliques mostram o conteúdo; "Instalar com o apt" fica no botão direito, com nome, versão e confirmação	
+rpm	application/x-rpm	Ark	Ark	org.kde.ark.desktop		
+AppImage	application/vnd.appimage	integração de AppImage	Gear Lever	it.mijorus.gearlever.desktop	o plano não diz o programa: o Gear Lever cria o atalho e atualiza	
+dmg	application/x-apple-diskimage	7zip	7zip → Dolphin	gros-extrair.desktop		
+exe	application/x-msdownload	Bottles	Bottles	com.usebottles.bottles.desktop		
+msi	application/x-msi	Bottles	Bottles	com.usebottles.bottles.desktop		
+apk	application/vnd.android.package-archive	inspeção	Ark	org.kde.ark.desktop	dois cliques mostram o conteúdo; "Inspecionar aplicativo Android" fica no botão direito	
+jar	application/java-archive	Java	Java (pergunta antes)	gros-executar-java.desktop	o lançador do OpenJDK recusa arquivo sem permissão de execução; a ação pergunta e roda num terminal	
+vdi	application/x-vdi-disk	virt-manager / QEMU	QEMU (sem gravar)	gros-ligar-disco.desktop	o virt-manager recusa arquivo; o QEMU liga o disco sem gravar nada nele	
+vmdk	application/x-vmdk-disk	virt-manager / QEMU	QEMU (sem gravar)	gros-ligar-disco.desktop	o virt-manager recusa arquivo; o QEMU liga o disco sem gravar nada nele	
+qcow2	application/x-qemu-disk	virt-manager / QEMU	QEMU (sem gravar)	gros-ligar-disco.desktop	o virt-manager recusa arquivo; o QEMU liga o disco sem gravar nada nele	
+vhdx	application/x-vhdx-disk	virt-manager / QEMU	QEMU (sem gravar)	gros-ligar-disco.desktop	o virt-manager recusa arquivo; o QEMU liga o disco sem gravar nada nele	
+ova	application/ovf	virt-manager / QEMU	QEMU (sem gravar)	gros-ligar-disco.desktop	o virt-manager recusa arquivo; o QEMU liga o disco sem gravar nada nele	
+vhd	application/x-vhd-disk	virt-manager / QEMU	QEMU (sem gravar)	gros-ligar-disco.desktop	o virt-manager recusa arquivo; o QEMU liga o disco sem gravar nada nele	
+torrent	application/x-bittorrent	KTorrent	KTorrent	org.kde.ktorrent.desktop		
+dxf	image/vnd.dxf	LibreCAD	LibreCAD	librecad.desktop		
+dwg	image/vnd.dwg	LibreDWG → LibreCAD	LibreCAD	librecad.desktop	o LibreCAD do 26.04 lê DWG sozinho; não precisa do LibreDWG	
+step	model/step	FreeCAD	FreeCAD	org.freecad.FreeCAD.desktop		
+stp	model/step	FreeCAD	FreeCAD	org.freecad.FreeCAD.desktop		
+igs	model/iges	FreeCAD	FreeCAD	org.freecad.FreeCAD.desktop		
+iges	model/iges	FreeCAD	FreeCAD	org.freecad.FreeCAD.desktop		
+brep	application/vnd.brep	FreeCAD	FreeCAD	org.freecad.FreeCAD.desktop		
+brp	application/vnd.brep	FreeCAD	FreeCAD	org.freecad.FreeCAD.desktop		
+FCStd	application/x-extension-fcstd	FreeCAD	FreeCAD	org.freecad.FreeCAD.desktop		
+stl	model/stl	F3D	F3D	f3d.desktop		
+3mf	model/3mf	F3D	F3D	f3d.desktop		
+ply	model/x-ply	F3D	F3D	f3d.desktop		
+off	model/x-geomview-off	F3D	F3D	f3d.desktop		
+obj	model/obj	F3D	F3D	f3d.desktop		
+amf	application/x-amf	F3D	PrusaSlicer	PrusaSlicer.desktop	o F3D não lê AMF	
+gltf	model/gltf+json	F3D	F3D	f3d.desktop		
+glb	model/gltf-binary	F3D	F3D	f3d.desktop		
+fbx	application/vnd.fbx	F3D	F3D	f3d.desktop		
+dae	model/vnd.collada+xml	F3D	F3D	f3d.desktop		
+usd	application/x-usd	F3D	F3D (do Flathub)	io.github.f3d_app.f3d.desktop	o F3D do archive vem sem a biblioteca de USD; o do Flathub tem	
+usda	model/vnd.usda	F3D	F3D (do Flathub)	io.github.f3d_app.f3d.desktop	o F3D do archive vem sem a biblioteca de USD; o do Flathub tem	
+usdc	application/x-usd	F3D	F3D (do Flathub)	io.github.f3d_app.f3d.desktop	o F3D do archive vem sem a biblioteca de USD; o do Flathub tem	
+usdz	model/vnd.usdz+zip	F3D	F3D (do Flathub)	io.github.f3d_app.f3d.desktop	o F3D do archive vem sem a biblioteca de USD; o do Flathub tem	
+blend	application/x-blender	F3D	Blender	blender.desktop	o F3D não lê o arquivo do Blender	
+scad	application/x-openscad	OpenSCAD	OpenSCAD	openscad.desktop		
+gcode	text/x.gcode	OrcaSlicer	visualizador de G-code do PrusaSlicer	PrusaGcodeviewer.desktop	o Flatpak do OrcaSlicer não declara G-code; fica em "Abrir com"	
+ifc	application/x-ifc	FreeCAD	FreeCAD	org.freecad.FreeCAD.desktop		
+sldprt	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+sldasm	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+slddrw	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+ipt	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+iam	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+catpart	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+catproduct	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+skp	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+f3d	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+f3z	application/x-gros-cad-fechado	sem leitor livre confiável	aviso: peça em STEP	gros-pedir-step.desktop		sem programa: formato fechado; dois cliques explicam e sugerem pedir STEP
+kicad_sch	application/x-kicad-schematic	KiCad	KiCad	org.kicad.eeschema.desktop		
+kicad_pcb	application/x-kicad-pcb	KiCad	KiCad	org.kicad.pcbnew.desktop		
+kicad_pro	application/x-kicad-project	KiCad	KiCad	org.kicad.kicad.desktop		
+gbr	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gtl	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gbl	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gts	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gbs	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gto	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gbo	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gtp	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gbp	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gko	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+gm1	application/vnd.gerber	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+drl	application/x-excellon	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+xln	application/x-excellon	GerbView (KiCad)	GerbView (KiCad)	org.kicad.gerbview.desktop		
+sch	application/x-eagle-schematic	importadores do KiCad	KiCad (importar pelo menu)	gros-kicad-importar.desktop	o editor de esquema do KiCad só importa pelo menu; a ação mostra como e abre o programa	
+brd	application/x-eagle-board	importadores do KiCad	KiCad	org.kicad.pcbnew.desktop		
+SchDoc	application/x-altium-schematic	importadores do KiCad	KiCad (importar pelo menu)	gros-kicad-importar.desktop	o editor de esquema do KiCad só importa pelo menu; a ação mostra como e abre o programa	
+PcbDoc	application/x-altium-pcb	importadores do KiCad	KiCad	org.kicad.pcbnew.desktop		
+asc	application/x-ltspice-schematic	importadores do KiCad	KiCad (importar pelo menu)	gros-kicad-importar.desktop	o editor de esquema do KiCad só importa pelo menu; a ação mostra como e abre o programa	
+fzz	application/x-fritzing-fzz	Fritzing	Fritzing	org.fritzing.Fritzing.desktop		
+cir	text/x-spice	ngspice / Qucs-S	Kate	org.kde.kate.desktop	simular com dois cliques deixaria o netlist mandar o ngspice rodar comando	
+sp	text/x-spice	ngspice / Qucs-S	Kate	org.kde.kate.desktop	simular com dois cliques deixaria o netlist mandar o ngspice rodar comando	
+sim1	application/x-simulide	SimulIDE	SimulIDE	net.launchpad.code.simulide.desktop		
+simu	application/x-simulide	SimulIDE	SimulIDE	net.launchpad.code.simulide.desktop		
+dig	text/x-digital	Digital	Digital	hneemann-digital.desktop		
+circ	application/x-logisim-circuit	Logisim-evolution	Logisim	logisim.desktop	o archive tem o Logisim original; o evolution só existe no Flathub	
+vcd	application/vnd.gtkwave-vcd	GTKWave	GTKWave	gtkwave.desktop		
+fst	application/vnd.gtkwave-fst	GTKWave	GTKWave	gtkwave.desktop		
+ghw	application/vnd.gtkwave-ghw	GTKWave	GTKWave	gtkwave.desktop		
+v	text/x-verilog	Kate	Kate	org.kde.kate.desktop		
+sv	text/x-svsrc	Kate	Kate	org.kde.kate.desktop		
+vhdl	text/x-vhdl	Kate	Kate	org.kde.kate.desktop		
+vhd	text/x-vhdl	Kate	Kate	org.kde.kate.desktop		
+sr	application/vnd.sigrok.session	PulseView	PulseView	org.sigrok.PulseView.desktop		
+hex	text/x-ihex	Okteta	Okteta	org.kde.okteta.desktop		
+bin	application/x-gros-firmware	Okteta	Okteta	org.kde.okteta.desktop		
+elf	application/x-gros-firmware	Okteta	Okteta	org.kde.okteta.desktop		
+uf2	application/x-gros-firmware	Okteta	Okteta	org.kde.okteta.desktop		
+eep	text/x-ihex	Okteta	Okteta	org.kde.okteta.desktop		
+ino	text/x-arduino	Arduino IDE	Arduino IDE	arduino-ide.desktop		
+platformio.ini	text/x-platformio-ini	VS Code	VS Code (pasta do projeto)	gros-platformio.desktop		
+shp	application/x-esri-shape	QGIS	QGIS	org.qgis.qgis.desktop		
+geojson	application/geo+json	QGIS	QGIS	org.qgis.qgis.desktop		
+kml	application/vnd.google-earth.kml+xml	QGIS	QGIS	org.qgis.qgis.desktop		
+kmz	application/vnd.google-earth.kmz	QGIS	QGIS	org.qgis.qgis.desktop		
+gpkg	application/geopackage+sqlite3	QGIS	QGIS	org.qgis.qgis.desktop		
+gpx	application/gpx+xml	QGIS	QGIS	org.qgis.qgis.desktop		
+gml	application/gml+xml	QGIS	QGIS	org.qgis.qgis.desktop		
+mbtiles	application/x-mbtiles	QGIS	QGIS	org.qgis.qgis.desktop		
+dem	application/x-usgs-dem	QGIS	QGIS	org.qgis.qgis.desktop		
+hgt	application/x-srtm-hgt	QGIS	QGIS	org.qgis.qgis.desktop		
+tif	image/tiff	QGIS	Gwenview	org.kde.gwenview.desktop	GeoTIFF tem o mesmo tipo de qualquer TIFF; o QGIS fica em "Abrir com"	
+las	application/vnd.las	CloudCompare	CloudCompare	org.cloudcompare.CloudCompare.desktop		
+e57	application/x-e57	CloudCompare	CloudCompare	org.cloudcompare.CloudCompare.desktop		
+pcd	application/x-pcd	CloudCompare	CloudCompare	org.cloudcompare.CloudCompare.desktop		
+laz	application/vnd.laszip	CloudCompare	CloudCompare	org.cloudcompare.CloudCompare.desktop		
+sqlite	application/vnd.sqlite3	DB Browser for SQLite	DB Browser for SQLite	sqlitebrowser.desktop		
+db	application/vnd.sqlite3	DB Browser for SQLite	DB Browser for SQLite	sqlitebrowser.desktop		
+sql	application/sql	DBeaver	DBeaver	io.dbeaver.DBeaverCommunity.desktop		
+parquet	application/vnd.apache.parquet	VisiData / DuckDB	VisiData	gros-abrir-tabela.desktop		
+feather	application/vnd.apache.arrow.file	VisiData / DuckDB	VisiData	gros-abrir-tabela.desktop		
+orc	application/vnd.apache.orc	VisiData / DuckDB	VisiData	gros-abrir-tabela.desktop	o VisiData do archive não lê ORC; a ação converte uma cópia com o PyArrow do gros-pydata	
+h5	application/x-hdf	visualizador HDF5	ViTables (só leitura)	gros-abrir-hdf.desktop	o plano não diz o programa: é o visualizador que o 26.04 tem	
+nc	application/x-netcdf	visualizador HDF5	QGIS	org.qgis.qgis.desktop	o ViTables não lê netCDF clássico; o QGIS lê pelo GDAL	
+mat	application/x-matlab-data	Octave	Octave (load)	gros-abrir-mat.desktop		
+sav	application/x-spss-sav	JASP / jamovi / PSPP	PSPP	org.gnu.pspp.desktop		
+por	application/x-spss-por	JASP / jamovi / PSPP	PSPP	org.gnu.pspp.desktop		
+dta	application/x-stata-dta	JASP / jamovi / PSPP	JASP	org.jaspstats.JASP.desktop		
+xpt	application/x-sas-xport	JASP / jamovi / PSPP	JASP	org.jaspstats.JASP.desktop		
+sas7bdat	application/x-sas-data	JASP / jamovi / PSPP	JASP	org.jaspstats.JASP.desktop		
+RData	application/x-r-data	RStudio	RStudio	gros-rstudio.desktop		
+rds	application/x-r-data	RStudio	RStudio	gros-rstudio.desktop		
+R	text/x-r-source	RStudio	RStudio	gros-rstudio.desktop		
+Rmd	text/x-r-markdown	RStudio	RStudio	gros-rstudio.desktop		
+qmd	text/x-quarto-markdown	RStudio	RStudio	gros-rstudio.desktop		
+ipynb	application/x-ipynb+json	JupyterLab	JupyterLab	jupyterlab.desktop		
+lml	application/x-labplot	LabPlot	LabPlot	org.kde.labplot.desktop		
+opj	application/x-origin-project	LabPlot	LabPlot	org.kde.labplot.desktop		
+ndjson	text/plain	Kate	Kate	org.kde.kate.desktop		
+mcap	application/x-mcap	PlotJuggler	PlotJuggler	gros-plotjuggler.desktop		
+db3	application/x-rosbag2-sqlite3	PlotJuggler	PlotJuggler	gros-plotjuggler.desktop		
+bag	application/x-ros-bag	PlotJuggler	Informações do bag	gros-bag-info.desktop	gravação do ROS 1; dois cliques explicam como converter	sem programa: nem o ROS 2 Lyrical nem o PlotJuggler leem
+urdf	application/x-urdf+xml	RViz	RViz	gros-abrir-robo.desktop		
+xacro	application/x-xacro+xml	RViz	RViz	gros-abrir-robo.desktop		
+sdf	application/x-sdf+xml	Gazebo	Kate	org.kde.kate.desktop	um mundo baixado pode carregar plugin nativo; o Gazebo fica no botão direito	
+world	application/x-sdf+xml	Gazebo	Kate	org.kde.kate.desktop	um mundo baixado pode carregar plugin nativo; o Gazebo fica no botão direito	
+pgm	image/x-portable-graymap	Gwenview	Gwenview	org.kde.gwenview.desktop		
+rviz	application/x-rviz	RViz	RViz	gros-abrir-rviz.desktop		
+launch.py	text/x-ros2-launch-python	Kate	Kate	org.kde.kate.desktop		

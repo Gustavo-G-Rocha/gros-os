@@ -1,0 +1,18 @@
+Package: gros-hw
+Architecture: all
+Section: admin
+Priority: optional
+Depends: gros-core (= ${versao})
+Recommends: pciutils, mesa-utils, mesa-utils-bin
+Suggests: gros-hw-nvidia
+Description: hardware do GROS — entradas extras do GRUB e diagnóstico de vídeo
+ Entradas a mais no menu do GRUB do sistema instalado, clonadas da entrada
+ padrão (mesmo kernel, raiz e subvolume):
+  - "simula PC B": mem=8G maxcpus=4 e drivers nvidia/nouveau bloqueados, para
+    o gros bench rodar no PC A com limites parecidos com os do notebook;
+  - "baixa latência": preempt=full (o kernel 7.0 da Ubuntu vem em "lazy");
+  - "driver livre": nouveau no lugar do driver da NVIDIA, só com o
+    gros-hw-nvidia instalado.
+ .
+ O comando "gros hw gpu" (no gros-core) mostra placa, driver e renderizador e
+ escolhe o motor de render do Gazebo (ogre2, ogre ou software). ADR 0014.

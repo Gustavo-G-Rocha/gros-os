@@ -1,0 +1,18 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: gros-os
+Source: repositório gros-os (ainda sem endereço público)
+
+Files: *
+Copyright: 2026 Gustavo Rocha
+License: GPL-3+
+ Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob os
+ termos da GNU General Public License, versão 3 ou posterior.
+ .
+ Em sistemas Debian, o texto completo está em /usr/share/common-licenses/GPL-3.
+
+Files: usr/lib/udev/rules.d/99-platformio-udev.rules
+Copyright: 2014-present PlatformIO <contact@platformio.org>
+License: Apache-2.0
+ Cópia sem mudanças do PlatformIO Core 6.2.0 (platformio/assets/system).
+ .
+ Em sistemas Debian, o texto completo está em /usr/share/common-licenses/Apache-2.0.
