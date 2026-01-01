@@ -1,0 +1,16 @@
+# GROS (plano 5.10; ADR 0012): rotina de USUÁRIO — mexe só em ~/ros_ws e nos logs do ROS, sem root.
+[Unit]
+Description=GROS — higiene do ROS (rotina)
+ConditionUser=!@system
+ConditionPathExists=!/etc/gros/agent.disabled
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+Environment=GROS_ROTINA=higiene-ros
+ExecCondition=/usr/lib/gros/rotinas/condicoes higiene-ros
+ExecStart=/usr/lib/gros/rotinas/higiene-ros
+ExecStartPost=-/usr/lib/gros/rotinas/mensageiro
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=30min

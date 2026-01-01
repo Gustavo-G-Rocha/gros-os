@@ -1,0 +1,4 @@
+// GROS (plano 7.1; ADR 0040): no lugar do 20packagekit, que acordava o PackageKit no fim de todo apt. Aqui o aviso só vai
+// se ele já estiver de pé (Discover aberto); parado, continua parado. O preinst do gros-desktop desvia o original.
+DPkg::Post-Invoke { "if pgrep -x packagekitd >/dev/null 2>&1; then gdbus call --system --dest org.freedesktop.PackageKit --object-path /org/freedesktop/PackageKit --timeout 4 --method org.freedesktop.PackageKit.StateHasChanged cache-update >/dev/null 2>&1; fi; true"; };
+APT::Update::Post-Invoke-Success { "if pgrep -x packagekitd >/dev/null 2>&1; then gdbus call --system --dest org.freedesktop.PackageKit --object-path /org/freedesktop/PackageKit --timeout 4 --method org.freedesktop.PackageKit.StateHasChanged cache-update >/dev/null 2>&1; fi; true"; };

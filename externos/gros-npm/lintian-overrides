@@ -1,0 +1,4 @@
+# gros-npm: arquivos oficiais, sem recompilar (ADR 0047).
+
+# Layout do GROS para programa de fornecedor em /opt (como o ROS em /opt/ros).
+gros-npm: dir-or-file-in-opt
