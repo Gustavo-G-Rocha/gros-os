@@ -1,0 +1,41 @@
+#!/bin/sh
+# GROS — a atualização automática pode rodar agora? (plano 7.1; ADR 0025)
+# ExecCondition do apt-daily.service ("listas") e do apt-daily-upgrade.service ("instalar"):
+# sai 0 = pode; 1 = agora não. O systemd registra "pulada", sem falha, e o timer tenta de novo em meia hora.
+# A tomada fica por conta do ConditionACPower= que as duas unidades já trazem do apt.
+PROC=/proc
+VAR=/var/lib
+
+nao() { echo "atualização automática: agora não ($1)"; exit 1; }
+hoje() { [ -e "$1" ] && [ "$(date -r "$1" +%F)" = "$(date +%F)" ]; }
+
+case "${1:-}" in
+    listas)   if hoje "$VAR/apt/periodic/update-stamp" && hoje "$VAR/apt/periodic/download-upgradeable-stamp"; then
+                  nao "listas já baixadas hoje"
+              fi ;;
+    # a segunda data: rodada que mexeu no sistema e falhou não se repete a cada meia hora, gastando um par por vez
+    instalar) if hoje "$VAR/apt/periodic/upgrade-stamp" || hoje "$VAR/gros/ultima-atualizacao"; then
+                  nao "já rodou hoje"
+              fi ;;
+    *) echo "uso: $0 listas|instalar" >&2; exit 255 ;;
+esac
+
+if grep -qw 'boot=casper' "$PROC/cmdline"; then nao "sessão ao vivo"; fi
+
+read -r ligada _ < "$PROC/uptime"
+if [ "${ligada%%.*}" -lt 600 ]; then nao "o sistema acabou de ligar"; fi
+
+# 1 = está em Modo ROS; qualquer outro código (gros quebrado ou ausente) não segura correção de segurança
+gros mode is-not ros >/dev/null 2>&1
+if [ $? = 1 ]; then nao "Modo ROS ligado"; fi
+
+# a rotina de domingo tira o "antes", atualiza e pode voltar tudo: nada pode ser instalado no meio dela
+case "$(systemctl show -p ActiveState --value gros-agent-atualizacao-semanal.service 2>/dev/null)" in
+    active|activating|deactivating|reloading) nao "a atualização semanal está rodando" ;;
+esac
+
+# ocupada = média de 5 min acima de um quarto das threads (e de 1,0)
+if awk -v n="$(nproc)" '{ limite = n / 4; if (limite < 1) limite = 1; exit !($2 > limite) }' "$PROC/loadavg"; then
+    nao "máquina ocupada: carga $(cut -d' ' -f2 "$PROC/loadavg")"
+fi
+exit 0

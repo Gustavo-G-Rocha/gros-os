@@ -1,0 +1,10 @@
+# GROS: hora em que o tema claro/escuro e a luz noturna trocam (ADR 0052). Horário fixo: sem localização e sem varredura de Wi-Fi.
+# A virada é por HORA + TransitionDuration menos 1 min de folga: 06:29 e 18:29. Quem lê: knighttimed e plasma-workspace/env/10-gros-tema.sh.
+# Pelo sol de novo: Configurações do Sistema > Ciclo dia-noite.
+[General]
+Source=Times
+
+[Times]
+SunriseStart=06:00:00
+SunsetStart=18:00:00
+TransitionDuration=1800

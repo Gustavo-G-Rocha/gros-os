@@ -1,0 +1,14 @@
+# GROS — APK (plano mestre 8.3): nome, versão e permissões, sem instalar nem executar.
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.android.package-archive;
+Actions=inspecionarApk;
+X-KDE-Priority=TopLevel
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+
+[Desktop Action inspecionarApk]
+Name=Inspecionar aplicativo Android
+Name[en]=Inspect Android app
+Icon=dialog-information
+Exec=/usr/lib/gros/mime/acao apk %f

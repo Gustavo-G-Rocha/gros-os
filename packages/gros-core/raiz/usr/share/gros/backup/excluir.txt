@@ -1,0 +1,89 @@
+# O que o `gros backup` deixa de fora, no disco e na nuvem: o que se baixa ou se compila de novo.
+#
+# Não edite aqui (a atualização troca este arquivo). Para acrescentar, crie ~/.config/gros/backup-excluir.txt
+# com o mesmo formato, uma regra por linha:
+#
+#   nome            arquivo ou pasta com esse nome, em qualquer lugar (* e ? valem dentro do nome)
+#   nome/           só pasta com esse nome
+#   .config/x/      com barra no começo ou no meio: caminho a partir da pasta pessoal
+#   build/ contendo CMakeCache.txt    a pasta, só quando tem esse arquivo dentro
+#   !regra          no arquivo do usuário: cancela uma regra desta lista (escreva a regra igual)
+
+# caches e lixeira
+.cache/
+.ccache/
+.thumbnails/
+.local/share/Trash/
+.Trash-*/
+.local/share/baloo/
+.var/app/*/cache/
+.config/*/Cache/
+.config/*/Code Cache/
+.config/*/GPUCache/
+.config/*/CachedData/
+.config/*/*/Cache/
+.config/*/*/Code Cache/
+.config/*/*/GPUCache/
+.config/*/*/Service Worker/CacheStorage/
+*/ contendo CACHEDIR.TAG
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# o estado do próprio gros backup: muda a cada cópia e faria uma versão nova por dia à toa
+.local/state/gros/backup/
+
+# builds (só a pasta que tem a marca de quem a gerou: uma pasta sua chamada "build" entra na cópia)
+build/ contendo COLCON_IGNORE
+install/ contendo COLCON_IGNORE
+log/ contendo COLCON_IGNORE
+build*/ contendo CMakeCache.txt
+cmake-build-*/ contendo CMakeCache.txt
+.pio/
+.gradle/
+.ros/log/
+
+# pacotes e ambientes que o gerenciador baixa de novo
+node_modules/
+*/ contendo pyvenv.cfg
+*/ contendo conda-meta
+.npm/
+.yarn/cache/
+.local/share/pnpm/
+.cargo/registry/
+.cargo/git/
+.rustup/toolchains/
+go/pkg/
+.m2/repository/
+.nuget/packages/
+.nvm/versions/
+.julia/packages/
+.julia/compiled/
+.julia/artifacts/
+.arduino15/packages/
+.arduino15/staging/
+.platformio/packages/
+.platformio/platforms/
+.espressif/
+.vscode/extensions/
+.local/share/flatpak/
+/snap/
+
+# gravações de sensores (rosbag2)
+rosbag2_*/
+*.mcap
+*.bag
+
+# máquinas virtuais, contêineres e jogos
+VirtualBox VMs/
+*.vdi
+*.vmdk
+*.vhd
+*.vhdx
+*.qcow2
+.local/share/containers/
+.local/share/docker/
+.docker/desktop/
+.local/share/Steam/
+.steam/

@@ -1,0 +1,8 @@
+#!/bin/sh
+# fumaça: o gros doctor não aponta FALHA (avisos não contam). Roda como root: saída numa variável, nada de
+# arquivo de nome previsível em /tmp (revisão do WP 07).
+[ -x /usr/bin/gros ] || exit 77
+saida="$(/usr/bin/gros doctor 2>&1)"
+r=$?
+[ $r -eq 0 ] || printf '%s\n' "$saida" | grep FALHA
+exit $r

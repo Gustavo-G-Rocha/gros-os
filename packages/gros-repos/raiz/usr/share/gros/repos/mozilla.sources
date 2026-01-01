@@ -1,0 +1,14 @@
+# GROS — Firefox (Mozilla). Entregue pelo pacote gros-repos (ADR 0007); não edite aqui.
+# A preferência em /etc/apt/preferences.d/gros-fornecedores faz este firefox vencer o de transição (snap) do Ubuntu.
+X-Repolib-Name: Firefox (Mozilla)
+Types: deb
+URIs: https://packages.mozilla.org/apt
+Suites: mozilla
+Components: main
+Architectures-Remove: i386 armhf
+Signed-By: /usr/share/keyrings/gros-mozilla.asc
+X-Gros-Fornecedor: Mozilla
+X-Gros-Impressao: 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
+X-Gros-Chave-Url: https://packages.mozilla.org/apt/repo-signing-key.gpg
+X-Gros-Documentacao: https://support.mozilla.org/kb/install-firefox-linux
+X-Gros-Pacotes: firefox firefox-l10n-*

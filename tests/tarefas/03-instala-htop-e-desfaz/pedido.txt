@@ -1,0 +1,1 @@
+Instala o htop, me diz a versão, e depois desfaz: quero o sistema do jeitinho que estava.

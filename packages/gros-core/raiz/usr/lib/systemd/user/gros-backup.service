@@ -1,0 +1,13 @@
+# GROS (ADR 0044): cópia da pasta pessoal. Quem decide se há o que fazer é o próprio gros backup (uma cópia por dia,
+# só com o disco presente); aqui ficam o Modo ROS, a tomada e a prioridade.
+[Unit]
+Description=GROS — cópia da pasta pessoal (gros backup)
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/gros mode is-not ros
+ExecStart=/usr/bin/gros backup agora --sozinho
+Nice=19
+CPUWeight=idle
+IOSchedulingClass=idle

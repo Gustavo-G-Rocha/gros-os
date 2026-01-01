@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Service
+Name=Claude (GROS)
+Comment=Type "claude: request" to ask Claude or to open it in the Operator terminal
+Comment[pt_BR]=Digite "claude: pedido" para perguntar ao Claude ou abrir o pedido no terminal do Operador
+Icon=utilities-terminal
+X-KDE-ServiceTypes=Plasma/Runner
+X-KDE-PluginInfo-Name=gros-claude
+X-KDE-PluginInfo-Version=0.1.0
+X-KDE-PluginInfo-License=GPL-3.0-or-later
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=org.gros.krunner.claude
+X-Plasma-DBusRunner-Path=/claude
+X-Plasma-Runner-Match-Regex=^\\s*[Cc][Ll][Aa][Uu][Dd][Ee]:
+X-Plasma-Runner-Syntaxes=claude: :q:
+X-Plasma-Runner-Syntax-Descriptions=Asks Claude
+X-Plasma-Runner-Syntax-Descriptions[pt_BR]=Pede algo ao Claude

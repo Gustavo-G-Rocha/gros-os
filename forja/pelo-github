@@ -1,0 +1,55 @@
+#!/bin/bash
+# Roda uma linha de comando numa máquina do GitHub, no commit desta pasta, e devolve a saída e o código dela. Quem leva
+# e traz é a ponte (forja/ponte.py, no Windows). O "make" e o "flock" da forja usam; serve também à mão:
+#
+#   pelo-github 'make fumaca'
+#
+# Sai 98 sem ter rodado nada quando não dá: ponte desligada, GROS_AQUI, pasta com mudança fora do commit, cota do mês
+# no fim. Quem chama decide o que fazer, e o make e o flock rodam aqui mesmo. O que passou fica respondido para a mesma
+# árvore de arquivos; GROS_TESTE_DE_NOVO=1 pede outra vez. O forja/preparar-vm.sh instala em /usr/local/bin.
+#
+# GROS_AQUI=1 é preferência: com a forja lotada, a sessão principal deixa um recado em <ponte>/liberada, e o pedido vai ao
+# GitHub mostrando o recado. GROS_AQUI=vm é precisão (processador sem AVX2, o que está em /srv/gros-lab): roda sempre aqui.
+set -u
+linha="${1:?uso: pelo-github 'linha de comando'}"
+ponte="${GROS_PONTE:-/srv/gros-lab/ponte}"
+viva() {                                                     # a ponte renovou este arquivo há menos de $1 segundos?
+    local agora visto
+    printf -v agora '%(%s)T' -1
+    visto="$(stat -c %Y "$ponte/viva" 2>/dev/null)" && [ $((agora - visto)) -lt "${GROS_PONTE_PRAZO:-$1}" ]
+}
+viva 60 || exit 98
+aqui=1
+case "${GROS_AQUI:-}" in
+    "") ;;
+    1) [ -s "$ponte/liberada" ] || exit 98; aqui=vm ;;
+    *) exit 98 ;;
+esac
+export GIT_OPTIONAL_LOCKS=0
+topo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$topo" ] && [ "$topo" -ef . ] && [ -z "$(git status --porcelain 2>/dev/null | head -1)" ] || exit 98
+arvore="$(git rev-parse 'HEAD^{tree}')"
+nome="$linha"
+case "$linha" in
+    "make teste"|"make lint") alvo="${linha#make }"; chave="$alvo-$arvore" ;;
+    *)  [ "$EUID" != 0 ] || linha="sudo bash -c $(printf %q "$linha")"       # aqui rodaria como root, e lá também
+        alvo="cmd:$(printf %s "$linha" | base64 -w0)"
+        chave="cmd-$arvore-$(printf %s "$linha" | sha256sum | cut -c1-8)" ;;
+esac
+[ -z "${GROS_TESTE_DE_NOVO:-}" ] || rm -f "$ponte/respostas/$chave.rc"
+marca="$ponte/pedidos/.$chave-$$"                            # fica até a resposta: é a hora do pedido e quem espera
+echo "$alvo $arvore $(git rev-parse HEAD) $topo" 2>/dev/null > "$marca" || exit 98
+trap 'rm -f "$marca"' EXIT
+cp -f "$marca" "$ponte/pedidos/.novo.$$" && mv -f "$ponte/pedidos/.novo.$$" "$ponte/pedidos/$chave"
+echo "($nome: pedido ao GitHub, que costuma levar uns 3 minutos; GROS_AQUI=$aqui roda nesta VM)"
+[ "$aqui" = 1 ] || cat "$ponte/liberada"
+while viva 300; do                                           # religar a ponte leva um ou dois minutos e não perde o pedido
+    resposta="$ponte/respostas/$chave"
+    # falha só vale se veio depois deste pedido
+    [ -e "$resposta.rc" ] || { resposta="$resposta-ruim"; [ "$resposta.rc" -nt "$marca" ] || { sleep 2; continue; }; }
+    read -r cod < "$resposta.rc"
+    cat "$resposta.log"
+    case "$cod" in 97|98) exit 98 ;; *) exit "$cod" ;; esac
+done
+echo "($nome: a ponte parou de responder)"
+exit 98
