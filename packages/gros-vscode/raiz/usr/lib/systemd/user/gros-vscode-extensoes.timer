@@ -1,0 +1,14 @@
+# GROS (ADR 0047): 3 minutos depois do login, para não disputar com a sessão subindo.
+# Já vem ligado em toda conta de pessoa (graphical-session.target.wants). A tela de login (sddm) e o root também têm systemd de
+# usuário e ficam de fora pelo ConditionUser. Para desligar na sua: systemctl --user mask gros-vscode-extensoes.timer
+[Unit]
+Description=GROS — extensões do VS Code, depois do login
+ConditionUser=!@system
+ConditionPathExists=/usr/bin/code
+ConditionKernelCommandLine=!boot=casper
+# o systemd do dono sobe no boot (ADR 0012, §5): quem marca o login é a área de trabalho
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Timer]
+OnActiveSec=3min

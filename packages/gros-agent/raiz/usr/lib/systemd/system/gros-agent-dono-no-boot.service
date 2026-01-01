@@ -1,0 +1,13 @@
+# GROS (ADR 0012, §5): liga uma vez, na primeira partida, o systemd do dono desde o boot. Na sessão ao vivo da ISO, não.
+[Unit]
+Description=GROS — rotinas do dono também na tela de login
+ConditionKernelCommandLine=!boot=casper
+ConditionPathExists=!/var/lib/gros/agent/dono-no-boot
+After=systemd-logind.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gros/rotinas/dono-no-boot ligar
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,37 @@
+#!/bin/sh
+# As rotinas do dono (higiene do ROS, medida do mês, explicação da IA) rodam com o PC na tela de login, sem ele ter entrado
+# (decisão 13B; ADR 0012, §5): o systemd dele sobe no boot ("linger"). Só o dele; as outras contas ficam como estão.
+#   dono-no-boot ligar      1ª partida depois de instalar (gros-agent-dono-no-boot.service) e postinst
+#   dono-no-boot desligar   remoção do pacote; só desfaz o que foi ligado aqui
+# Liga uma vez só: quem desligar com `sudo loginctl disable-linger NOME` não o vê voltar. DPKG_ROOT: outra raiz (teste).
+set -eu
+R="${DPKG_ROOT:-}"
+MARCA="$R/var/lib/gros/agent/dono-no-boot"
+PASTA="$R/var/lib/systemd/linger"
+. "$(dirname "$0")/_como-dono.sh"
+
+no_ar() { [ -z "$R" ] && [ -d /run/systemd/system ]; }
+case "${1:-}" in
+    ligar)
+        [ ! -e "$MARCA" ] || exit 0
+        quem="$(dono)"
+        [ -n "$quem" ] || { echo "dono-no-boot: este PC ainda não tem a conta do dono"; exit 0; }
+        if [ -e "$PASTA/$quem" ]; then como=ja-estava
+        elif no_ar; then loginctl enable-linger "$quem"; como=ligado
+        else mkdir -p "$PASTA"; : > "$PASTA/$quem"; como=ligado
+        fi
+        mkdir -p "$(dirname "$MARCA")"
+        echo "$como $quem" > "$MARCA"
+        echo "dono-no-boot: as rotinas de $quem rodam mesmo antes de ele entrar ($como)"
+        ;;
+    desligar)
+        [ -e "$MARCA" ] || exit 0
+        read -r como quem < "$MARCA"
+        if [ "$como" = ligado ] && [ -n "$quem" ]; then
+            if no_ar; then loginctl disable-linger "$quem" || true; fi
+            rm -f "$PASTA/$quem"
+        fi
+        rm -f "$MARCA"
+        ;;
+    *) echo "uso: dono-no-boot ligar|desligar" >&2; exit 2 ;;
+esac

@@ -1,0 +1,254 @@
+#!/usr/bin/python3 -I
+"""Rotina tendencia-bench (plano 5.10, 7.6) — roda como o USUÁRIO, 1×/mês (quando: _comum.condicoes).
+
+Plano B sem IA: roda `gros bench --saida <tmp>/bench.json` (o bench imprime texto para gente e grava o JSON
+só no arquivo), guarda os números em ~/.local/state/gros/bench/historico.jsonl, compara cada um com a mediana
+das últimas 5 rodadas e avisa do que mudou mais de 15% (e mais que o ruído que o próprio bench admite). Referência
+zero (swap, ciclos perdidos numa máquina saudável) conta assim que passa do ruído, como no comparar() do bench.
+
+Contrato com o `gros bench` (tools/gros/cli/bench.py, ADR 0009), lido do próprio bench.py e não copiado:
+  * argumentos: os de argv_bench() (o teste de contrato os passa pelo parser de verdade);
+  * saída: 0 ok · 1 o bench falhou · 2 uso · 3 subcomando ainda não existe · 4 sem ROS ou sem os perfis;
+  * JSON: {"formato": bench.FORMATO, "resultados": {...}} com os números aninhados. Quais números contam,
+    a direção de cada um ("menor" ou "maior" é melhor) e o ruído vêm de bench.METRICAS; o valor, de bench.valor().
+O bench.py mora no gros-core: /usr/lib/gros/cli/ ou, rodando do repositório, GROS_CLI_DIR e tools/gros/cli/.
+Sem ROS (Lite) ou sem o bench, a rotina só registra "info": não é problema.
+Se o mês já tem medida, sai sem medir de novo (o bench ocupa a máquina); `gros agent run tendencia-bench` mede sempre.
+Roda também na tela de login, sem ninguém ter entrado. Alguém chegou no meio: a medida para na hora e fica devendo. Cada
+número só é comparado com os de medidas na mesma situação (com ou sem a área de trabalho aberta).
+"""
+import importlib.util
+import json
+import os
+import signal
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import _comum as c  # noqa: E402
+
+ROTINA = "tendencia-bench"
+LIMIAR = 0.15
+TETO_S = 3600
+OLHA_S = 15               # de quanto em quanto tempo confere se alguém chegou
+SEM_BENCH = (3, 4)        # 3 = o gros não tem o subcomando; 4 = sem ROS ou sem os perfis (Lite)
+
+
+def pastas_cli():
+    """A mesma ordem de pastas que o gros usa para achar os subcomandos."""
+    repo = os.path.join(c.AQUI, "..", "..", "tools", "gros", "cli")
+    return [d for d in (c.T("GROS_CLI_DIR", ""), os.path.join(c.LIB, "cli"), repo) if d]
+
+
+def carregar_bench():
+    """O módulo bench.py do gros-core, ou None se ele não estiver instalado."""
+    for d in pastas_cli():
+        arq = os.path.join(d, "bench.py")
+        if os.path.isfile(arq):
+            spec = importlib.util.spec_from_file_location("gros_rotina_bench", arq)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    return None
+
+
+def argv_bench(saida):
+    return ["bench", "--saida", saida, "--nota", f"rotina {ROTINA}"]
+
+
+def historico_arq():
+    base = os.environ.get("GROS_BENCH_DIR") or os.path.join(
+        os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "gros", "bench")
+    os.makedirs(base, exist_ok=True)
+    return os.path.join(base, "historico.jsonl")
+
+
+def nome_metrica(caminho):
+    return caminho[len("resultados."):] if caminho.startswith("resultados.") else caminho
+
+
+def metricas(dados, bench):
+    """{nome: valor} das métricas fixas do bench (bench.METRICAS), lidas do JSON aninhado com bench.valor()."""
+    if not isinstance(dados, dict) or dados.get("formato") != bench.FORMATO:
+        raise ValueError(f"não é um JSON do gros bench (formato {bench.FORMATO})")
+    saida = {}
+    for caminho, _melhor, _ruido, _unidade in bench.METRICAS:
+        v = bench.valor(dados, caminho)
+        if v is not None:
+            saida[nome_metrica(caminho)] = float(v)
+    return saida
+
+
+def regras(bench):
+    """{nome: (melhor, ruído)}: "menor" ou "maior" é melhor, e o ruído absoluto abaixo do qual não se avisa."""
+    return {nome_metrica(caminho): (melhor, ruido) for caminho, melhor, ruido, _u in bench.METRICAS}
+
+
+def comparar(atual, anteriores, regra):
+    mudancas = []
+    for nome, valor in sorted(atual.items()):
+        serie = [a[nome] for a in anteriores[-5:] if isinstance(a.get(nome), (int, float))]
+        if not serie:
+            continue
+        ref = statistics.median(serie)
+        melhor, ruido = regra.get(nome, (None, 0))
+        if abs(valor - ref) <= ruido:
+            continue
+        if ref == 0:
+            # referência zero (swap, ciclos perdidos numa máquina saudável): passou do ruído, conta — como no
+            # comparar() do bench; não há porcentagem
+            if melhor is None:
+                continue
+            delta_pct = None
+        else:
+            delta = (valor - ref) / abs(ref)
+            if abs(delta) < LIMIAR:
+                continue
+            delta_pct = round(100 * delta, 1)
+        piorou = None if melhor is None else ((valor > ref) if melhor == "menor" else (valor < ref))
+        rotulo = "PIOROU" if piorou else ("melhorou" if piorou is False else "mudou")
+        mudancas.append({"metrica": nome, "agora": valor, "referencia": ref, "delta_pct": delta_pct, "rotulo": rotulo})
+    return mudancas
+
+
+def variacao(m, casas=0):
+    """+50% ou, com referência zero, 0→300."""
+    if m["delta_pct"] is None:
+        return f"{m['referencia']:g}→{m['agora']:g}"
+    return f"{m['delta_pct']:+.{casas}f}%"
+
+
+def ler_json(arq):
+    try:
+        with open(arq, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def problema(resumo, detalhe, dados=None):
+    rel = c.salvar_relatorio(ROTINA, f"{resumo}\n\n{detalhe}", dados)
+    c.registrar(ROTINA, "problema", resumo, rel, pedir_ia=c.quer_ia(ROTINA, True))
+    print(resumo)
+    return 0
+
+
+def medir(cmd):
+    """Roda o bench e devolve (CompletedProcess, quem chegou no meio). Interrompido, ele mesmo desliga a simulação."""
+    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as saida:
+        try:
+            p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=saida, stderr=subprocess.STDOUT, start_new_session=True)
+        except OSError as e:
+            return subprocess.CompletedProcess(cmd, 127, "", str(e)), None
+        chegou, fim = None, time.monotonic() + TETO_S
+        while p.poll() is None and chegou is None:
+            try:
+                p.wait(timeout=float(c.T("GROS_OLHA_S", OLHA_S)))
+            except subprocess.TimeoutExpired:
+                if c.ganchos.parado():
+                    chegou = "parada de emergência"
+                elif not c.AGORA:
+                    chegou = c.atrapalha_a_medida(durante=True)
+                if time.monotonic() > fim:
+                    break
+        for sinal, espera in ((signal.SIGINT, 90), (signal.SIGTERM, 10), (signal.SIGKILL, 10)):
+            if p.poll() is not None:
+                break
+            try:
+                os.killpg(p.pid, sinal)
+                p.wait(timeout=espera)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        saida.seek(0)
+        return subprocess.CompletedProcess(cmd, p.returncode, saida.read(), ""), chegou
+
+
+def situacao(dados):
+    """Com ou sem área de trabalho: os números de uma não se comparam com os da outra."""
+    return (dados.get("cenario") or {}).get("sessao")
+
+
+def ler_historico(arq, sessao):
+    anteriores = []
+    try:
+        with open(arq, encoding="utf-8") as f:
+            for linha in f:
+                try:
+                    d = json.loads(linha)
+                    m = d.get("metricas")
+                except (ValueError, AttributeError):
+                    continue
+                if isinstance(m, dict) and d.get("sessao") == sessao:
+                    anteriores.append(m)
+    except OSError:
+        pass
+    return anteriores
+
+
+def medido_neste_mes(arq):
+    mes = datetime.now().strftime("%Y-%m")
+    try:
+        with open(arq, encoding="utf-8") as f:
+            return any(f'"ts": "{mes}-' in linha for linha in f)
+    except OSError:
+        return False
+
+
+def rodar(args):
+    if not c.AGORA and medido_neste_mes(historico_arq()):
+        print("já há medida deste mês")
+        return 0
+    bench = carregar_bench()
+    if bench is None:
+        c.registrar(ROTINA, "info", "gros bench não está instalado neste sistema; nada a comparar")
+        print("gros bench não está instalado")
+        return 0
+    with tempfile.TemporaryDirectory(prefix="gros-tendencia-") as tmp:
+        saida = os.path.join(tmp, "bench.json")
+        r, chegou = medir(c.gros_cmd(*argv_bench(saida)))
+        dados = ler_json(saida)
+    if chegou:
+        c.registrar(ROTINA, "info", f"medida interrompida ({chegou}); tento de novo em {c.ESPERA_H} h")
+        print(f"medida interrompida ({chegou})")
+        return c.INCOMPLETA
+    texto_bench = (r.stdout + r.stderr)[-2000:]
+    if r.returncode in SEM_BENCH:
+        motivo = "o gros não tem o bench" if r.returncode == 3 else "sem ROS ou sem os perfis do Nav2"
+        c.registrar(ROTINA, "info", f"gros bench indisponível ({motivo}); nada a comparar")
+        print(f"gros bench indisponível ({motivo})")
+        return 0
+    if r.returncode != 0:          # 1 = o bench rodou e falhou (nenhuma meta, processo morreu); 2 = contrato quebrado
+        return problema(f"gros bench falhou (código {r.returncode})", texto_bench,
+                        {"bench": dados} if dados is not None else None)
+    try:
+        atual = metricas(dados, bench)
+    except ValueError as e:
+        return problema("gros bench rodou, mas o JSON não veio no formato esperado", f"{e}\n\n{texto_bench}")
+    if not atual:
+        return problema("gros bench rodou, mas não mediu nenhum número", texto_bench, {"bench": dados})
+    arq = historico_arq()
+    anteriores = ler_historico(arq, situacao(dados))
+    mudancas = comparar(atual, anteriores, regras(bench))
+    with open(arq, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "sessao": situacao(dados),
+                            "metricas": atual}, ensure_ascii=False) + "\n")
+    piorou = [m for m in mudancas if m["rotulo"] == "PIOROU"]
+    resumo = (f"{len(piorou)} métrica(s) piorou(aram) mais de {int(LIMIAR * 100)}%: "
+              + ", ".join(f"{m['metrica']} {variacao(m)}" for m in piorou)) if piorou else \
+        (f"{len(mudancas)} métrica(s) mudou(aram); nenhuma piora" if mudancas else
+         ("primeira medida guardada" if not anteriores else "estável"))
+    texto = (f"GROS — tendência do gros bench · {datetime.now():%d/%m/%Y %H:%M}\n\n{resumo}\n\n"
+             + "\n".join(f"  {m['rotulo']:<9} {m['metrica']}: {m['agora']:g} (referência {m['referencia']:g}, "
+                         f"{variacao(m, 1)})" for m in mudancas))
+    rel = c.salvar_relatorio(ROTINA, texto, {"atual": atual, "mudancas": mudancas, "bench": dados})
+    c.registrar(ROTINA, "aviso" if piorou else "ok", resumo, rel, pedir_ia=c.quer_ia(ROTINA, bool(piorou)))
+    print(texto)
+    return 0
+
+
+if __name__ == "__main__":
+    c.principal(ROTINA, rodar)

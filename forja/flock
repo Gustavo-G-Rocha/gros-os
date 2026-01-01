@@ -1,0 +1,128 @@
+#!/bin/bash
+# O "flock" da forja: igual ao do sistema, menos para /srv/gros-lab/pesado.lock, que tem mais de uma vaga.
+# O forja/preparar-vm.sh instala este arquivo em /usr/local/bin/flock, na frente do /usr/bin/flock, só na
+# forja. Assim "sudo flock /srv/gros-lab/pesado.lock make ..." continua sendo o jeito de pedir a vez, e
+# duas tarefas pesadas (chroot, ISO, compilação) andam juntas em vez de uma só.
+#
+#   vagas          número em /srv/gros-lab/pesado.vagas (padrão 2); a vaga 1 é o próprio pesado.lock
+#   a vez          por ordem de chegada; -n desiste na hora e -w N depois de N segundos (sai 1, ou o -E)
+#   dentro dela    quem já está numa vaga e pede de novo passa direto, em vez de esperar por si mesmo
+#   sem esperar    a tarefa roda pelo forja/sem-sync (fsync não espera o disco), menos se a linha dela fala de snapshot,
+#   o disco        btrfs ou backup, que testam o próprio disco, ou se vier GROS_COM_SYNC=1
+#   no GitHub      fumaça simples ("make fumaca", "tests/fumaca-agente.sh") nem entra na fila se a ponte com o GitHub
+#                  estiver ligada: roda lá e a resposta volta aqui. GROS_AQUI=1 roda nesta VM
+#   urgente        GROS_PESADO_URGENTE=1 pega a próxima vaga que abrir, sem fila: é da sessão principal, para a prova
+#                  de que os outros dependem (sudo env GROS_PESADO_URGENTE=1 flock ...)
+#
+# Formas aceitas para o pesado.lock: "flock [opções] ARQUIVO comando...", "... ARQUIVO -c 'linha'" e
+# "flock [opções] N" com o descritor N aberto nele. Qualquer outro arquivo vai direto para o flock do sistema.
+set -u
+real=/usr/bin/flock
+trava="${GROS_PESADO_TRAVA:-/srv/gros-lab/pesado.lock}"
+args=("$@")
+prazo="" falha=1 alvo="" i=0
+while [ $i -lt $# ]; do
+    a="${args[$i]}"
+    case "$a" in
+        -w|--timeout|--wait) i=$((i + 1)); prazo="${args[$i]:-}" ;;
+        --timeout=*|--wait=*) prazo="${a#*=}" ;;
+        -w*) prazo="${a#-w}" ;;
+        -E|--conflict-exit-code) i=$((i + 1)); falha="${args[$i]:-1}" ;;
+        --conflict-exit-code=*) falha="${a#*=}" ;;
+        -n|--nb|--nonblock) prazo=0 ;;
+        -u|--unlock|-s|--shared|-h|--help|-V|--version) exec "$real" "$@" ;;
+        -*) ;;
+        *) alvo="$a"; break ;;
+    esac
+    i=$((i + 1))
+done
+# Daqui até saber se é a trava pesada, só comandos internos do bash: quem espera numa fila passa por aqui a cada
+# poucos segundos, e cada processo que nasce nesta VM custa uns 5 ms de CPU.
+fd=""
+case "$alvo" in
+    "") exec "$real" "$@" ;;
+    *[!0-9]*) [ "$alvo" -ef "$trava" ] || [ "$alvo" = "$trava" ] || exec "$real" "$@" ;;
+    *) fd="$alvo"
+       # o vaga.sh dos ramos antigos pergunta "-n" por cada vaga a cada 2 s: em vez de responder "não" na hora,
+       # espera um pouco por ela
+       if [ "$prazo" = 0 ]; then
+           for v in "${GROS_VAGA:-/tmp/gros-vaga}".[0-9]*; do
+               [ "/proc/$$/fd/$fd" -ef "$v" ] && exec "$real" -w 15 "$fd"
+           done
+       fi
+       [ "/proc/$$/fd/$fd" -ef "$trava" ] || exec "$real" "$@" ;;
+esac
+comando=("${args[@]:$((i + 1))}")
+if [ "${comando[0]:-}" = -c ] || [ "${comando[0]:-}" = --command ]; then comando=("${SHELL:-/bin/sh}" -c "${comando[1]:-}"); fi
+vagas="$(cat "$(dirname "$trava")/pesado.vagas" 2>/dev/null)"
+case "$vagas" in ''|*[!0-9]*|0) vagas=2 ;; esac
+pasta="$(dirname "$trava")"
+arquivo=("" "$trava"); dono=("")                 # por número de vaga; a 1 é o próprio pesado.lock
+for ((n = 1; n <= vagas; n++)); do dono[n]="$pasta/.pesado-dono.$n"; [ "$n" = 1 ] || arquivo[n]="$trava.$n"; done
+nascimento() { local s; read -r -a s < "/proc/$1/stat" 2>/dev/null && echo "${s[21]}"; }   # tique em que o processo nasceu
+anotar() { ( umask 0; echo "$2 $(nascimento "$2")" > "${dono[$1]}" ) 2>/dev/null; }
+
+# quem me chamou já está numa vaga? (o registro pode ser velho: só vale com a vaga travada e o mesmo processo)
+for ((n = 1; n <= vagas; n++)); do
+    read -r d quando 2>/dev/null < "${dono[n]}" || continue
+    p=$$
+    while [ -n "$p" ] && [ "$p" -gt 1 ]; do
+        if [ "$p" = "$d" ] && [ "$(nascimento "$p")" = "$quando" ] && ! "$real" -n "${arquivo[n]}" true; then
+            [ -n "$fd" ] && exit 0
+            exec "${comando[@]}"
+        fi
+        p="$(sed -n 's/^PPid:\t//p' "/proc/$p/status" 2>/dev/null)"
+    done
+done
+
+if [ -n "$fd" ]; then
+    # o descritor é de quem chamou e só pode travar o arquivo em que foi aberto: usa a vaga 1
+    "$real" "$@"; cod=$?
+    [ $cod = 0 ] && anotar 1 "$PPID"
+    exit $cod
+fi
+
+# Fumaça que só precisa do que está no commit não entra na fila: com a ponte ligada (forja/ponte.py), roda numa máquina
+# do GitHub, em minutos. Só linha simples: make fumaca-x, tests/fumaca-x.sh e echo, ligados por && ou ;
+remoto="$(dirname "$(readlink -f "$0")")/pelo-github"
+if [ "$prazo" != 0 ] && [ -x "$remoto" ]; then
+    linha="${comando[*]}"
+    case "${comando[0]:-}" in sh|bash|*/sh|*/bash) [ "${comando[1]:-}" = -c ] && linha="${comando[2]:-}" ;; esac
+    um='(nice( -n [0-9]+)? )?(make( (deb|teste|lint|checar|checar-fornecedores|fumaca[a-z-]*))+|(\./)?tests/fumaca-[a-z-]+\.sh( [a-z][a-z-]*)*|echo [^;&|<>`()]*)'
+    simples="^ *$um *((&&|;) *$um *)*;? *\$"
+    case "$linha" in
+        *fumaca-boas-vindas*) ;;                             # deixa capturas de tela numa pasta daqui
+        *fumaca-pydata*|*fumaca-externos*|*fumaca-ros-deb*) ;;   # usam o que a forja compilou em dist/, que não vai no commit
+        *fumaca*|*checar*) if [[ "$linha" =~ $simples ]]; then "$remoto" "$linha"; cod=$?; [ $cod = 98 ] || exit $cod; fi ;;
+    esac
+fi
+
+abrir() { ( umask 0; : >> "$1" ) 2>/dev/null; }
+inicio=$SECONDS
+resta() { local r=$((prazo - (SECONDS - inicio))); [ $r -gt 0 ] && echo $r || echo 0; }
+espera="$pasta/.pesado.espera"
+urgente="$pasta/.pesado.urgente"; abrir "$urgente"
+if [ "$prazo" != 0 ] && [ -n "${GROS_PESADO_URGENTE:-}" ]; then
+    exec 7>>"$urgente"; "$real" 7                # enquanto o urgente segura isto, a fila comum não olha as vagas
+elif [ "$prazo" != 0 ]; then
+    abrir "$espera"; exec 8>>"$espera"           # a fila: um só de cada vez fica olhando as vagas
+    if [ -n "$prazo" ]; then "$real" -w "$prazo" 8 || exit "$falha"; else "$real" 8; fi
+fi
+for ((n = 1; n <= vagas; n++)); do abrir "${arquivo[n]}"; done
+rapido=(/usr/local/bin/sem-sync)
+case "${comando[*]}" in *snapshot*|*btrfs*|*backup*) rapido=() ;; esac
+[ "$EUID" = 0 ] && [ -x "${rapido[0]:-}" ] && [ -z "${GROS_COM_SYNC:-}" ] || rapido=()
+while :; do
+    [ "$prazo" = 0 ] || [ -n "${GROS_PESADO_URGENTE:-}" ] || "$real" -w "$([ -n "$prazo" ] && resta || echo 86400)" "$urgente" true
+    for ((n = 1; n <= vagas; n++)); do
+        exec 9>>"${arquivo[n]}"
+        if "$real" -n 9; then
+            exec 8>&- 7>&-
+            anotar "$n" $$
+            "${rapido[@]}" "${comando[@]}" 9>&-  # a vaga fica com este processo, não com os filhos
+            exit $?
+        fi
+    done
+    if [ -n "$prazo" ] && [ "$(resta)" = 0 ]; then exit "$falha"; fi
+    sleep 1
+done

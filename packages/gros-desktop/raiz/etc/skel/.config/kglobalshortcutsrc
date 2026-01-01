@@ -1,0 +1,25 @@
+# GROS — atalhos globais padrão (plano 6.6; ADR 0010 §5). Cada um muda em Configurações > Atalhos.
+# Os atalhos dos programas do GROS vêm no próprio .desktop (X-KDE-Shortcuts, lido pelo kglobalacceld
+# em /usr/share/kglobalaccel/). Aqui fica só o que precisa TIRAR de outro programa.
+#
+# Mora no /etc/skel (vira ~/.config/kglobalshortcutsrc de todo usuário novo: o do Calamares e o da
+# sessão ao vivo) porque o kglobalacceld do Plasma 6.6 abre este arquivo com KConfig::SimpleConfig:
+# só o do usuário vale, um /etc/xdg/kglobalshortcutsrc é ignorado. Formato do Plasma 6: no grupo
+# [services][<arquivo.desktop>] fica só o que difere do X-KDE-Shortcuts; teclas separadas por tab.
+
+# O Spectacle do Plasma 6.6 usa Meta+R como 2º atalho de "gravar região" (o 1º é Meta+Shift+R).
+# No GROS, Meta+R é o Modo ROS. Sem esta linha, quem fica com o Meta+R depende da ordem em que o
+# kglobalacceld acha os .desktop na pasta (ordem do sistema de arquivos).
+[services][org.kde.spectacle.desktop]
+RecordRegion=Meta+Shift+R
+
+[services][gros-modo-ros.desktop]
+_launch=Meta+R
+
+# Meta+T abre o Konsole (o Ctrl+Alt+T dele continua). No KWin 6.6 essa tecla é do editor de ladrilhos, que fica sem
+# atalho; quem o usa põe outro em Configurações > Atalhos > KWin.
+[services][org.kde.konsole.desktop]
+_launch=Ctrl+Alt+T\tMeta+T
+
+[kwin]
+Edit Tiles=none,Meta+T,Toggle Tiles Editor

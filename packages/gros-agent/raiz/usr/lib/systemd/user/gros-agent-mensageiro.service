@@ -1,0 +1,21 @@
+# GROS (ADR 0012): avisa o dono do que as rotinas acharam e, se o perfil pedir, chama o Claude (só leitura)
+# como o usuário. Roda ao entrar na sessão gráfica, quando o registro das rotinas de sistema muda e às 04:40, mesmo com o PC
+# na tela de login: aí a IA explica e o aviso espera a pessoa entrar.
+# No login, só depois do graphical-session.target (o Plasma o alcança depois do plasmashell, que é quem registra
+# o org.freedesktop.Notifications; antes disso o aviso da madrugada se perdia). O mensageiro ainda espera o nome
+# aparecer no D-Bus (até 60 s), e o aviso que não chegou fica guardado para a próxima vez.
+[Unit]
+Description=GROS — mensageiro das rotinas
+ConditionUser=!@system
+ConditionPathExists=!/etc/gros/agent.disabled
+After=graphical-session.target plasma-workspace.target plasma-plasmashell.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gros/rotinas/mensageiro
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=45min
+
+[Install]
+WantedBy=graphical-session.target

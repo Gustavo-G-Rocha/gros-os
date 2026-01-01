@@ -1,0 +1,17 @@
+# GROS — parâmetros YAML (plano mestre 8.3): terminal do ROS na pasta, com o arquivo em $GROS_ARQUIVO.
+[Desktop Entry]
+Type=Service
+MimeType=application/yaml;
+# KIO 6: ExcludeServiceTypes é lido com readEntry (lista separada por vírgula, não por ";")
+ExcludeServiceTypes=application/x-rviz,application/x-ros2-launch+yaml
+Actions=terminalRos;
+X-KDE-Submenu=ROS 2
+X-KDE-Priority=TopLevel
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+
+[Desktop Action terminalRos]
+Name=Lançar no terminal ROS (parâmetros)
+Name[en]=ROS terminal with these parameters
+Icon=utilities-terminal
+Exec=/usr/lib/gros/mime/acao terminal-ros %f

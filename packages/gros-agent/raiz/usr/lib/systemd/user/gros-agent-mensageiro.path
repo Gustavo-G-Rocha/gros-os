@@ -1,0 +1,10 @@
+[Unit]
+Description=GROS — observa o registro das rotinas de sistema
+ConditionUser=!@system
+
+[Path]
+PathModified=/var/log/gros/agent/registro/0.jsonl
+Unit=gros-agent-mensageiro.service
+
+[Install]
+WantedBy=default.target

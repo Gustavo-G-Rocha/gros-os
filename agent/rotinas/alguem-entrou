@@ -1,0 +1,7 @@
+#!/bin/sh
+# ExecCondition de serviço do dono que não deve rodar na tela de login: 0 = ele entrou (área de trabalho, texto ou ssh);
+# 1 = só o systemd dele está de pé, desde o boot (ver dono-no-boot). O systemd não marca falha.
+estado="$(loginctl show-user "$(id -u)" -P State 2>/dev/null)"
+case "$estado" in
+    lingering|"") echo "ninguém entrou ainda (${estado:-o logind não respondeu})"; exit 1 ;;
+esac

@@ -1,0 +1,75 @@
+#!/bin/bash
+# Gancho de montagem do gros-agent (chamado por tools/build-deb.sh com: montar <dir-do-pacote> <raiz-do-repo>).
+# Copia para dentro do .deb o que mora em agent/ (hooks, registro, operação, rotinas, intermediário do sudo)
+# e cria os links simbólicos (o git no Windows não guarda link; aqui é sempre Linux).
+set -euo pipefail
+d="$1"
+r="$2"
+ag="$r/agent"
+
+# hooks do Claude Code (o portão já vem do build-deb.sh; os outros entram aqui)
+install -d "$d/usr/lib/gros/agent/hooks"
+for h in "$ag"/hooks/*; do
+    [ -f "$h" ] && install -m 0755 "$h" "$d/usr/lib/gros/agent/hooks/"
+done
+
+# bibliotecas (importadas, não executadas) e ajudantes do lado do root
+for m in registro.py ganchos.py operar.py; do
+    install -m 0644 "$ag/$m" "$d/usr/lib/gros/agent/$m"
+done
+for x in registrar parar retomar definir-plano sudo-portao; do
+    install -m 0755 "$ag/$x" "$d/usr/lib/gros/agent/$x"
+done
+install -D -m 0755 "$ag/bin/sudo" "$d/usr/lib/gros/agent/bin/sudo"
+
+# rotinas (plano 5.10)
+install -d "$d/usr/lib/gros/rotinas/fumaca.d"
+install -m 0644 "$ag/rotinas/_comum.py" "$d/usr/lib/gros/rotinas/_comum.py"
+for x in "$ag"/rotinas/*; do
+    case "$(basename "$x")" in _*|fumaca.d) continue ;; esac
+    install -m 0755 "$x" "$d/usr/lib/gros/rotinas/"
+done
+for x in "$ag"/rotinas/fumaca.d/*; do
+    install -m 0755 "$x" "$d/usr/lib/gros/rotinas/fumaca.d/"
+done
+
+# unidades ligadas por padrão (o dono desliga com: systemctl mask / systemctl --user mask). As de usuário valem para
+# toda conta; a tela de login (sddm) e o root também têm systemd de usuário e ficam de fora pelo ConditionUser delas.
+liga() {   # liga <system|user> <alvo.target> <unidade>
+    install -d "$d/usr/lib/systemd/$1/$2.wants"
+    ln -sf "../$3" "$d/usr/lib/systemd/$1/$2.wants/$3"
+}
+liga system sockets.target gros-registro.socket
+liga system timers.target gros-agent-saude-diaria.timer
+liga system timers.target gros-agent-atualizacao-semanal.timer
+liga system multi-user.target gros-agent-dono-no-boot.service
+liga user timers.target gros-agent-higiene-ros.timer
+liga user timers.target gros-agent-tendencia-bench.timer
+liga user timers.target gros-agent-mensageiro.timer
+liga user default.target gros-agent-mensageiro.path
+# o aviso do login só depois que o Plasma subiu (quem registra as notificações é o plasmashell)
+liga user graphical-session.target gros-agent-mensageiro.service
+liga user graphical-session.target gros-ao-entrar.service
+
+# atalhos globais do Plasma (Meta+C e Meta+Shift+C): o kglobalaccel lê X-KDE-Shortcuts dos .desktop daqui
+install -d "$d/usr/share/kglobalaccel"
+for a in org.gros.operador.desktop org.gros.emergencia.desktop; do
+    ln -sf "../applications/$a" "$d/usr/share/kglobalaccel/$a"
+done
+
+# Gancho do build (tools/build-deb.sh chama: bash montar <dir-do-pacote> <raiz-do-repo>). Não é empacotado.
+# Acrescenta ao gros-agent a configuração gerenciada do Claude Code (plano 5.7 e Apêndice F; ADR 0011):
+#   /etc/claude-code/CLAUDE.md                     memória do sistema (local oficial no Linux)
+#   /etc/claude-code/.claude/skills/<nome>/        skills /gros-* (escopo gerenciado = todo usuário)
+#   /etc/claude-code/.claude/agents/<nome>.md      subagentes leitor, sysadmin, ros, empacotador, revisor
+# Tudo em /etc vira conffile (tools/build-deb.sh): edição local do dono sobrevive à atualização.
+raiz="$2"
+base="$d/etc/claude-code"
+install -D -m 0644 "$raiz/agent/managed/CLAUDE.md" "$base/CLAUDE.md"
+for s in "$raiz"/agent/skills/*/SKILL.md; do
+    nome="$(basename "$(dirname "$s")")"
+    install -D -m 0644 "$s" "$base/.claude/skills/$nome/SKILL.md"
+done
+for a in "$raiz"/agent/agents/*.md; do
+    install -D -m 0644 "$a" "$base/.claude/agents/$(basename "$a")"
+done

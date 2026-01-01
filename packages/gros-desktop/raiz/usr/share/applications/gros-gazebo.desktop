@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Gazebo
+GenericName=Simulador de robôs
+Comment=Gazebo (gz sim) pelo wrapper do GROS (XWayland numa sessão Wayland)
+Exec=/usr/lib/gros/ros/bin/gz sim
+TryExec=/opt/ros/lyrical/opt/gz_tools_vendor/bin/gz
+Icon=applications-science
+Terminal=false
+Categories=Science;Robotics;
+Keywords=ros;gazebo;gz;simulação;simulador;robot;robô;

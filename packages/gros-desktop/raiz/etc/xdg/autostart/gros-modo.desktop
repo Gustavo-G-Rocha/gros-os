@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GROS — desfaz Modo ROS que sobrou
+Comment=O Modo ROS vale até a sessão acabar: no login, desfaz o que tiver sobrado (gros mode normal)
+Exec=/usr/bin/gros mode normal --quieto
+TryExec=/usr/bin/gros
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

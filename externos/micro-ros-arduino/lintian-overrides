@@ -1,0 +1,6 @@
+# micro-ROS: bibliotecas prontas do projeto para o processador das placas, sem recompilar (ADR 0016 e 0049).
+
+# Layout do GROS para programa de fornecedor: /opt/gros-extras/<pacote> (como o ROS em /opt/ros).
+micro-ros-arduino: dir-or-file-in-opt
+# As bibliotecas .a são código do processador das placas (Cortex-M, Xtensa), não do PC: iguais em qualquer arquitetura.
+micro-ros-arduino: arch-independent-package-contains-binary-or-object
