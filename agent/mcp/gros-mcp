@@ -1,0 +1,22 @@
+#!/usr/bin/python3 -I
+"""gros-mcp — servidor MCP local do GROS (stdio). Plano mestre 5.5, ADR 0011.
+
+Quem abre é o Claude Code (registrado no escopo do usuário por /usr/lib/gros/mcp/registrar).
+  gros-mcp            servidor (JSON-RPC 2.0 por stdin/stdout)
+  gros-mcp --listar   tabela das ferramentas
+  gros-mcp --doc      docs/gros-mcp.md (gerado do registro)
+  gros-mcp --versao
+
+-I: o Python ignora PYTHONPATH/PYTHONHOME e a pasta atual — ninguém injeta módulo no servidor.
+"""
+import os
+import sys
+
+AQUI = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, AQUI)
+sys.dont_write_bytecode = True
+
+from gros_mcp.servidor import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

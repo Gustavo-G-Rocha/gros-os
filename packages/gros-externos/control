@@ -1,0 +1,13 @@
+Package: gros-externos
+Architecture: all
+Section: admin
+Priority: optional
+Depends: gros-core (= ${versao}), python3 (>= 3.12), ca-certificates
+Description: receitas do GROS para programas que só o fornecedor distribui
+ Arduino IDE, RStudio, Quarto, ProjectLibre, DuckDB e outros programas não têm
+ pacote no Ubuntu nem no Flathub. Este pacote traz a receita de cada um: o
+ endereço oficial, a versão fixa e a soma sha256.
+ .
+ O "gros install" e o "gros apps sync" usam as receitas para baixar do site do
+ fornecedor, conferir a soma, montar o pacote e instalar. Nada é baixado sem um
+ desses comandos.

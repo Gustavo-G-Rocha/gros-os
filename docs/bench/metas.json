@@ -1,0 +1,11 @@
+{
+  "metas": [
+    {"id": "ram_ociosa_abaixo_pct", "descricao": "RAM parada depois do login, contra o Kubuntu de fábrica na mesma VM", "meta": 30, "unidade": "% abaixo", "sentido": "min"},
+    {"id": "ram_modo_ros_abaixo_pct", "descricao": "RAM parada no Modo ROS, contra o Kubuntu de fábrica na mesma VM", "meta": 45, "unidade": "% abaixo", "sentido": "min"},
+    {"id": "nivel2_fator_tempo_real", "descricao": "Simulação nível 2 (Gazebo sem janela), perfil lite: fator de tempo real", "meta": 0.9, "unidade": "×", "sentido": "min"},
+    {"id": "nivel2_swap_disco_mb", "descricao": "Simulação nível 2: swap em disco usado", "meta": 0, "unidade": "MB", "sentido": "max"},
+    {"id": "nivel0_ram_livre_mb", "descricao": "Simulação nível 0 em 4 GB roda folgada: RAM disponível no pior momento", "meta": 1000, "unidade": "MB", "sentido": "min"},
+    {"id": "colcon_sessao_caiu", "descricao": "Vezes que um colcon build médio matou a sessão por memória", "meta": 0, "unidade": "", "sentido": "max"},
+    {"id": "agente_processos", "descricao": "Processos do agente com ele parado", "meta": 0, "unidade": "", "sentido": "max"}
+  ]
+}
