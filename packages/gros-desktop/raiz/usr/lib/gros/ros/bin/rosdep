@@ -1,0 +1,14 @@
+#!/bin/bash
+# GROS-WRAPPER — rosdep que baixa o índice no primeiro uso (ADR 0031). A lista de fontes vem no gros-ros-lite;
+# falta o `rosdep update`, que é por usuário e precisa de rede.
+real="$(type -ap rosdep | while read -r p; do head -c 512 "$p" | grep -qa GROS-WRAPPER || { echo "$p"; break; }; done)"
+[ -n "$real" ] || { echo "gros: rosdep não encontrado. Instale o ROS: gros install ros" >&2; exit 127; }
+case " $* " in
+    *" update "* | *" init "* | *" -h "* | *" --help "* | *" --version "* | "  ") ;;
+    *)
+        if [ ! -s "${ROS_HOME:-$HOME/.ros}/rosdep/sources.cache/index" ]; then
+            echo "gros: primeiro uso do rosdep: baixando a lista de dependências (rosdep update)" >&2
+            "$real" update >&2 || echo "gros: não deu para baixar; confira a rede e rode: rosdep update" >&2
+        fi ;;
+esac
+exec "$real" "$@"

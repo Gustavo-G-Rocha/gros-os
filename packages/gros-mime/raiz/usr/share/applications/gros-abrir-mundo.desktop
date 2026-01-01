@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Gazebo (abrir mundo)
+Comment=Abre o mundo SDF no Gazebo, pausado
+Exec=/usr/lib/gros/mime/acao mundo %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=applications-science
+Terminal=false
+NoDisplay=true
+Categories=Science;Robotics;
+MimeType=application/x-sdf+xml;

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RViz
+GenericName=Visualizador 3D do ROS 2
+Comment=RViz 2 pelo wrapper do GROS (XWayland numa sessão Wayland)
+Exec=/usr/lib/gros/ros/bin/rviz2
+TryExec=/opt/ros/lyrical/bin/rviz2
+Icon=/opt/ros/lyrical/share/rviz_common/icons/package.png
+Terminal=false
+Categories=Science;Robotics;
+Keywords=ros;ros2;rviz;robot;robô;visualização;tf;
+StartupWMClass=rviz2

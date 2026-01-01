@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Executar programa Java
+Name[en]=Run Java program
+Comment=Pergunta antes e executa o JAR num terminal
+Comment[en]=Asks first and runs the JAR in a terminal
+Exec=/usr/lib/gros/mime/acao java %f
+TryExec=/usr/lib/gros/mime/acao
+Icon=application-x-java
+Terminal=false
+NoDisplay=true
+Categories=Utility;
+MimeType=application/java-archive;

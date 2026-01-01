@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Bytecode que o Python deixa ao lado dos módulos do gros quando alguém o roda como root (as rotinas do
+# agente rodam `gros mode is-not ros` e `gros doctor` como root; `sudo gros ...` também) sai junto com o
+# pacote; senão o dpkg não consegue apagar /usr/lib/gros/cli ("not empty so not removed").
+# DPKG_ROOT: o dpkg o define quando instala noutra raiz (e o teste usa uma raiz falsa).
+case "$1" in
+    remove|upgrade|deconfigure|failed-upgrade)
+        find "${DPKG_ROOT:-}/usr/lib/gros/cli" -depth -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+        ;;
+esac
+
+exit 0

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Gancho de montagem do gros-externos (tools/build-deb.sh): montar <dir-do-pacote> <raiz-do-repo>
+# Leva o tools/externos.py e as receitas do catálogo. A pendente e a de compilar ficam de fora: não instalam sem o chroot
+# de compilação (ADR 0016).
+set -euo pipefail
+d="$1"
+r="$2"
+install -D -m 0644 "$r/tools/externos.py" "$d/usr/lib/gros/externos/externos.py"
+destino="$d/usr/share/gros/externos/receitas"
+install -d "$destino"
+for ini in "$r"/externos/*/receita.ini; do
+    if grep -Eq '^(pendente *=|tipo *= *compilar)' "$ini"; then continue; fi
+    cp -a "$(dirname "$ini")" "$destino/"
+done
