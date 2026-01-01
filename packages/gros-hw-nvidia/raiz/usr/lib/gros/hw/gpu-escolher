@@ -1,0 +1,111 @@
+#!/bin/sh
+# GROS — decide, no começo do boot, que driver pode pegar a placa NVIDIA (ADR 0014).
+# Roda pelo gros-gpu-escolher.service, antes do udev carregar os módulos.
+#
+# O pacote da NVIDIA (nvidia-kernel-common-*) proíbe o nouveau SEMPRE, em
+# /usr/lib/modprobe.d/nvidia-graphics-drivers.conf. Isso só está certo quando o driver da NVIDIA
+# instalado aceita a placa. Um arquivo com o MESMO nome em /run/modprobe.d substitui o do pacote
+# só neste boot — modprobe.d(5): "Once a file of a given filename is loaded, any file of the same
+# name in subsequent directories is ignored" (a ordem é /etc, /run, /usr/local/lib, /usr/lib).
+#
+#   gros.video=nvidia, ou automático com placa aceita pelo driver -> não mexe (vale o arquivo do pacote)
+#   gros.video=livre,  ou automático com placa NVIDIA que o driver não aceita -> libera o nouveau, barra o nvidia
+#   gros.video=nenhum -> barra os dois (vídeo da placa-mãe ou genérico; entrada "simula PC B" do GRUB)
+#   sem placa NVIDIA  -> não mexe
+# A decisão fica em /run/gros/gpu-escolha (lida por "gros hw gpu" e "gros doctor").
+# Nunca falha: na dúvida, vale o padrão do pacote da NVIDIA.
+#
+# Para teste: GROS_SYS (/sys), GROS_CMDLINE (/proc/cmdline), GROS_RUN (/run) e GROS_MODALIASES
+# (arquivo com o campo Modaliases do driver, no lugar do dpkg-query).
+
+SYS="${GROS_SYS:-/sys}"
+CMDLINE="${GROS_CMDLINE:-/proc/cmdline}"
+RUN="${GROS_RUN:-/run}"
+ALVO="$RUN/modprobe.d/nvidia-graphics-drivers.conf"
+
+pedido=auto
+# a linha do kernel é uma linha só: queremos as palavras dela
+# shellcheck disable=SC2013
+for p in $(cat "$CMDLINE" 2>/dev/null); do
+    case "$p" in gros.video=*) pedido="${p#gros.video=}" ;; esac
+done
+
+# placas de vídeo NVIDIA: fabricante 0x10de, classe 0x03xxxx (VGA, 3D, display)
+placas=""
+for d in "$SYS"/bus/pci/devices/*; do
+    [ -r "$d/vendor" ] || continue
+    [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] || continue
+    case "$(cat "$d/class" 2>/dev/null)" in 0x03*) ;; *) continue ;; esac
+    dev="$(cat "$d/device" 2>/dev/null)"
+    placas="$placas ${dev#0x}"
+done
+placas="${placas# }"
+
+# ids de placa (4 hex, maiúsculos) que o driver NVIDIA instalado declara aceitar (campo Modaliases
+# do pacote nvidia-driver-*, o mesmo que o ubuntu-drivers usa)
+aceitas() {
+    if [ -n "${GROS_MODALIASES:-}" ]; then
+        cat "$GROS_MODALIASES" 2>/dev/null
+    else
+        dpkg-query -W -f='${Modaliases}\n' 'nvidia-driver-*' 2>/dev/null
+    fi | grep -o 'v000010DEd0000[0-9A-Fa-f]\{4\}' | cut -c15-18 | tr 'a-f' 'A-F' | sort -u
+}
+
+escolha=nvidia
+origem=automatico
+case "$pedido" in
+    nvidia|livre|nenhum)
+        escolha="$pedido"; origem=linha-de-comando; motivo="pedido no boot (gros.video=$pedido)" ;;
+    *)
+        if [ -z "$placas" ]; then
+            escolha=sem-nvidia; motivo="nenhuma placa NVIDIA"
+        else
+            lista="$(aceitas)"
+            if [ -z "$lista" ]; then
+                motivo="não deu para ler a lista de placas do driver; vale o padrão do pacote"
+            else
+                aceita=""
+                for dev in $placas; do
+                    if printf '%s\n' "$lista" | grep -qx "$(printf '%s' "$dev" | tr 'a-f' 'A-F')"; then
+                        aceita="$aceita $dev"
+                    fi
+                done
+                if [ -n "$aceita" ]; then
+                    motivo="placa aceita pelo driver NVIDIA instalado:$aceita"
+                else
+                    escolha=livre; motivo="placa NVIDIA que o driver instalado não aceita ($placas): driver livre (nouveau)"
+                fi
+            fi
+        fi ;;
+esac
+
+bloqueia_nvidia() {
+    for m in nvidia nvidia_drm nvidia_modeset nvidia_uvm nvidia_peermem; do
+        printf 'blacklist %s\nalias %s off\n' "$m" "$m"
+    done
+}
+bloqueia_nova() {           # o driver novo da NVIDIA (Rust) fica fora, como no pacote da NVIDIA
+    printf 'blacklist nova\nblacklist nova_core\nalias nova off\nalias nova_core off\n'
+}
+
+case "$escolha" in
+    livre|nenhum)
+        mkdir -p "$RUN/modprobe.d" 2>/dev/null
+        {
+            echo "# GROS (gros-gpu-escolher, ADR 0014): vale só neste boot."
+            echo "# Substitui /usr/lib/modprobe.d/nvidia-graphics-drivers.conf. Escolha: $escolha — $motivo"
+            bloqueia_nvidia
+            bloqueia_nova
+            if [ "$escolha" = nenhum ]; then
+                printf 'blacklist nouveau\nblacklist lbm-nouveau\nalias nouveau off\nalias lbm-nouveau off\n'
+            fi
+        } > "$ALVO.tmp" 2>/dev/null && mv -f "$ALVO.tmp" "$ALVO" 2>/dev/null
+        ;;
+    *)
+        rm -f "$ALVO" 2>/dev/null ;;
+esac
+
+mkdir -p "$RUN/gros" 2>/dev/null
+printf 'escolha=%s\norigem=%s\nplacas=%s\nmotivo=%s\n' "$escolha" "$origem" "$placas" "$motivo" > "$RUN/gros/gpu-escolha" 2>/dev/null
+echo "gros-gpu-escolher: $escolha — $motivo"
+exit 0

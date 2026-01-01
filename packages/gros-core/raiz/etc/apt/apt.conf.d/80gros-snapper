@@ -1,0 +1,7 @@
+// GROS (gros-core; ADR 0013): par de snapshots antes/depois de cada vez que o apt chama o dpkg,
+// com o comando na descrição ("apt install htop") e sem a linha "quota not working (qgroup not set)".
+// Só age quando o gros-primeiro-boot trocou o gancho do pacote snapper (80snapper) por este;
+// fora disso não faz nada. Se o snapper-apt sumir com o gancho do pacote desligado, avisa a cada apt que
+// ficou sem snapshot. Nunca derruba o apt.
+DPkg::Pre-Invoke  { "if [ -x /usr/lib/gros/snapper-apt ]; then /usr/lib/gros/snapper-apt pre || true; elif [ -e /etc/gros/snapshots-do-apt ] && grep -qs '^DISABLE_APT_SNAPSHOT=.*yes' /etc/default/snapper; then echo 'GROS: AVISO: apt SEM snapshot antes/depois (falta /usr/lib/gros/snapper-apt, do gros-core). Para ligar o gancho do snapper: DISABLE_APT_SNAPSHOT=no em /etc/default/snapper' >&2 || true; fi"; };
+DPkg::Post-Invoke { "if [ -x /usr/lib/gros/snapper-apt ]; then /usr/lib/gros/snapper-apt post || true; fi"; };

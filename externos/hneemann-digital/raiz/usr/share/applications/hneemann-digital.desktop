@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Digital
+GenericName=Digital logic simulator
+GenericName[pt_BR]=Simulador de circuitos lógicos
+Comment=Easy-to-use digital logic designer and circuit simulator
+Comment[pt_BR]=Projete e simule circuitos digitais
+Exec=digital %f
+Icon=hneemann-digital
+Terminal=false
+Categories=Education;Electronics;
+MimeType=text/x-digital;
+Keywords=simulator;digital;circuits;logic;
+Keywords[pt_BR]=simulador;digital;circuitos;lógica;portas;

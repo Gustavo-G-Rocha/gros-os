@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "GROS"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "ROS mode, color theme and on-demand services",
+        "Description[pt_BR]": "Modo ROS, tema claro ou escuro e serviços sob demanda",
+        "Icon": "applications-engineering",
+        "Id": "org.gros.sistema",
+        "License": "GPL-3.0-or-later",
+        "Name": "GROS",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

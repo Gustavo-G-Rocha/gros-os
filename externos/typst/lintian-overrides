@@ -1,0 +1,6 @@
+# Typst: binário oficial do fornecedor (Rust, estático com musl), reempacotado sem recompilar (ADR 0016).
+
+# Layout do GROS para binário de fornecedor: /opt/gros-extras/<pacote> (como o ROS em /opt/ros).
+typst: dir-or-file-in-opt
+# Binário estático: traz freetype e libyaml dentro (é como o fornecedor compila).
+typst: embedded-library

@@ -1,0 +1,23 @@
+# Avisos do lintian aceitos de propósito (ADR 0002). Um por linha, com o motivo acima.
+
+# Pacotes montados direto com dpkg-deb: não há pacote-fonte Debian.
+no-manual-page
+# Changelog mínimo por pacote; o histórico real é o git.
+debian-changelog-file-missing-or-wrong-name
+wrong-name-for-changelog-of-native-package
+# Descrições em português, de propósito.
+spelling-error-in-description
+# O GROS é uma distro: fixar o snapd fora é decisão de sistema (ADR 0001), não de um app.
+package-installs-apt-preferences
+# Regras udev de adaptadores seriais genéricos; não há um "dispositivo" para o AppStream anunciar.
+appstream-metadata-missing-modalias-provide
+# Metapacotes só têm dependências; é o propósito deles.
+empty-binary-package
+# 'Instalado != rodando': o postinst desliga serviços na primeira instalação (plano 7.1).
+maintainer-script-calls-systemctl
+# Os .desktop do agente chamam comandos de outros pacotes do GROS: gros (gros-core, dependência) e konsole (Recommends).
+desktop-command-not-in-package
+# Meta+R do Modo ROS (ADR 0010 §5): o kglobalacceld do Plasma 6.6 só lê o kglobalshortcutsrc do usuário
+# (KConfig::SimpleConfig, sem /etc/xdg); o /etc/skel do gros-desktop é o único jeito de o usuário novo
+# (Calamares, sessão ao vivo) já nascer com o Meta+R tirado do Spectacle antes da 1ª sessão.
+package-contains-file-in-etc-skel

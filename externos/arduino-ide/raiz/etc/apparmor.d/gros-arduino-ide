@@ -1,0 +1,13 @@
+# GROS: o Ubuntu bloqueia "user namespaces" sem privilégio (kernel.apparmor_restrict_unprivileged_userns=1)
+# e a sandbox do Electron precisa deles. Este perfil libera só isso para o Arduino IDE, no mesmo modelo
+# dos perfis que o próprio Ubuntu traz para outros apps Electron (/etc/apparmor.d/code, slack, obsidian...).
+# Não restringe nada além do normal (unconfined); a alternativa seria chrome-sandbox com setuid root.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile gros-arduino-ide /opt/gros-extras/arduino-ide/arduino-ide flags=(unconfined) {
+  userns,
+
+  # Ajustes locais. Ver local/README.
+  include if exists <local/gros-arduino-ide>
+}

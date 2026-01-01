@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# A entrada "driver livre" do GRUB (grub-extras, do gros-hw) só existe com este pacote: refaz o menu num sistema já
+# instalado e de pé. No build da ISO (chroot, sem /boot/grub/grub.cfg) não faz nada.
+case "$1" in
+    configure)
+        if [ -d /run/systemd/system ] && [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+            update-grub >/dev/null 2>&1 || echo "gros-hw-nvidia: o update-grub falhou; rode 'sudo update-grub' à mão." >&2
+        fi
+        ;;
+esac
+
+exit 0

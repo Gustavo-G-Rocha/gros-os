@@ -1,0 +1,4 @@
+# GROS — login sempre limpo, sem restaurar a sessão anterior (plano 7.2).
+[General]
+loginMode=emptySession
+confirmLogout=false
