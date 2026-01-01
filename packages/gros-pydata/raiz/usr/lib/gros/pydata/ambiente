@@ -1,0 +1,124 @@
+#!/bin/bash
+# Ambiente Python de dados do GROS em /opt/gros/pydata (ADR 0041). Quem chama: gros dev pydata, o gancho da ISO e os
+# scripts do pacote.
+#   ambiente status      0 = pronto; 1 = não montado, danificado ou de outra versão da trava
+#   ambiente preparar    monta, ou refaz se a trava mudou ou se alguma biblioteca não carrega (root)
+#   ambiente apagar      (root)
+#
+# /opt/gros/pydata é um atalho para /opt/gros/pydata-<soma da trava> (com -2 no fim quando substitui um igual que
+# estava danificado). A troca do atalho é a última coisa que acontece:
+# falta de rede, de espaço ou de luz no meio deixa valendo o ambiente de antes.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8
+umask 022
+
+BASE=/opt/gros
+DADOS=/usr/share/gros/pydata
+RODAS=/var/cache/gros/pydata        # se a pasta existe, as rodas (.whl) vêm dela, e o que faltar fica guardado nela
+PY=/usr/bin/python3
+
+erro() { echo "pydata: $*" >&2; exit 1; }
+soma="$({ "$PY" -I -S -c 'import sys; print(*sys.version_info[:2])'; cat "$DADOS/trava.txt" "$DADOS/kernel.json"; } | sha256sum | cut -c1-12)"
+em_uso() { readlink "$BASE/pydata" 2>/dev/null || true; }
+em_dia() { local uso; uso="$(em_uso)"; [ "${uso%-2}" = "pydata-$soma" ]; }
+carrega() {             # carrega <ambiente>: todas as bibliotecas, nesta máquina
+    local tmp rc=0
+    tmp="$(mktemp -d)"
+    MPLCONFIGDIR="$tmp" "$1/bin/python" -I "$DADOS/conferir.py" || rc=1
+    rm -rf "$tmp"
+    return $rc
+}
+
+limpar_velhos() {       # tudo que não é o ambiente em uso: versão anterior e resto de montagem interrompida
+    local d uso
+    uso="$(em_uso)"
+    for d in "$BASE"/pydata-*; do
+        if [[ ${d##*/} =~ ^pydata-[0-9a-f]{12}(-2)?$ && ${d##*/} != "$uso" ]]; then rm -rf --one-file-system "$d"; fi
+    done
+}
+
+sozinho() {             # root, e um de cada vez
+    [ "$(id -u)" = 0 ] || erro "precisa de root (sudo gros dev pydata preparar)"
+    mkdir -p "$BASE"
+    exec 9<"$BASE"
+    flock 9
+}
+
+preparar() {
+    sozinho
+    if [ -e "$BASE/pydata" ] && [ ! -L "$BASE/pydata" ]; then
+        erro "$BASE/pydata já existe e não foi feito pelo GROS; mude o nome dele e rode de novo"
+    fi
+    limpar_velhos
+    novo="$BASE/pydata-$soma"
+    if em_dia; then
+        if carrega "$BASE/pydata" 2>/dev/null; then echo "pydata: em dia"; return; fi
+        echo "pydata: o ambiente está danificado; montando outro"
+        if [ "$(em_uso)" = "pydata-$soma" ]; then novo="$novo-2"; fi
+    fi
+
+    rm -rf --one-file-system "$novo"
+    trap 'rm -rf --one-file-system "$novo"; echo "pydata: não deu certo (mensagem acima); nada mudou" >&2' EXIT
+    "$PY" -I -m venv "$novo"
+    # o /tmp pode ser na RAM, e as rodas somam uns 200 MB
+    mkdir "$novo/tmp"; export TMPDIR="$novo/tmp" MPLCONFIGDIR="$novo/tmp"
+    pip() { "$novo/bin/python" -I -m pip --isolated --disable-pip-version-check --no-input --no-cache-dir "$@"; }
+    # só roda pronta e com a soma da trava: nada é compilado nem executado na instalação
+    local pedido=(--no-deps --require-hashes --only-binary=:all: -r "$DADOS/trava.txt")
+    if [ -d "$RODAS" ]; then
+        pip install --quiet --no-index --find-links "$RODAS" "${pedido[@]}" 2>/dev/null || {
+            echo "pydata: baixando as bibliotecas para $RODAS"
+            pip download --quiet -d "$RODAS" "${pedido[@]}"
+            pip install --quiet --no-index --find-links "$RODAS" "${pedido[@]}"
+        }
+    else
+        echo "pydata: baixando e instalando as bibliotecas (uns 190 MB)"
+        pip install --timeout 20 "${pedido[@]}"
+    fi
+    local furos
+    furos="$(pip check)" || erro "a trava não fecha: $furos"
+    # carrega tudo nesta máquina antes da troca (pega, por exemplo, biblioteca que passe a exigir AVX2)
+    "$novo/bin/python" -I "$DADOS/conferir.py"
+
+    local kernels="$novo/share/jupyter/kernels"
+    mkdir "$kernels/gros-dados"
+    cp "$kernels"/python3/logo-* "$kernels/gros-dados/"
+    cp "$DADOS/kernel.json" "$kernels/gros-dados/"
+    rm -rf "$novo/tmp"
+    sync -f "$novo"
+    ln -sfn "${novo##*/}" "$BASE/.pydata-novo"
+    mv -T "$BASE/.pydata-novo" "$BASE/pydata"
+    trap - EXIT
+    limpar_velhos
+    echo "pydata: pronto em $BASE/pydata ($(du -sh "$novo" | cut -f1))"
+}
+
+apagar() {
+    sozinho
+    if [ -L "$BASE/pydata" ]; then rm -f "$BASE/pydata"; fi
+    limpar_velhos
+    rmdir "$BASE" 2>/dev/null || true
+}
+
+status() {
+    if em_dia; then
+        if ! carrega "$BASE/pydata" 2>/dev/null; then
+            echo "danificado: alguma biblioteca não carrega; 'gros dev pydata preparar' monta outro"
+            return 1
+        fi
+        echo "pronto: $BASE/pydata ($(du -sh "$BASE/pydata/" | cut -f1)); kernel \"GROS dados\" no Jupyter"
+        [ -e /usr/bin/jupyter-lab ] || [ -e /usr/bin/jupyter-notebook ] \
+            || echo "o Jupyter não está instalado (sudo apt install jupyterlab); fora dele, use $BASE/pydata/bin/python"
+    elif [ -L "$BASE/pydata" ]; then
+        echo "de outra versão: continua funcionando, mas 'gros dev pydata preparar' atualiza"
+        return 1
+    else
+        echo "não montado: rode 'gros dev pydata preparar'"
+        return 1
+    fi
+}
+
+case "${1:-}" in
+    preparar|apagar|status) "$1" ;;
+    *) echo "uso: ambiente preparar|status|apagar" >&2; exit 2 ;;
+esac

@@ -1,0 +1,30 @@
+# GROS (plano 5.8; ADR 0029): o servidor do Remote Control (comandar o Claude desta máquina pelo celular).
+# Desligada por padrão. Quem liga é o dono: gros agent remote on
+[Unit]
+Description=GROS — Remote Control do Claude
+Documentation=https://code.claude.com/docs/en/remote-control
+ConditionPathExists=!/etc/gros/agent.disabled
+
+[Service]
+Type=exec
+# sem login, no nível 0 ou em emergência não sobe (e o Restart= não insiste)
+ExecCondition=/usr/bin/python3 -I /usr/lib/gros/agent/remoto.py pode-subir
+# a pasta do Operador: a de trabalho, se existir. O mesmo comando está em agent/remoto.py (OPCOES)
+ExecStart=/bin/sh -c 'cd /var/lib/gros/agent/trabalho 2>/dev/null || cd /var/lib/gros/agent; exec /usr/bin/claude remote-control --name "$$1" --spawn=same-dir' gros-remote %H
+# quem pediu está no celular: o pedido de permissão vai para lá, não para a tela do PC
+Environment=GROS_APROVACAO_NA_TELA=0
+# passam na frente do login por assinatura, e o Remote Control as recusa
+UnsetEnvironment=ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
+# o servidor desiste depois de uns 10 minutos sem rede; "always" religa seja qual for o código de saída
+Restart=always
+RestartSec=60
+# cada religada sem rede não é uma falha para o diagnóstico (OnFailure= do gros-.service.d): `gros agent remote` mostra a queda
+RestartMode=direct
+SyslogIdentifier=gros-remote
+# a parada de emergência tem de derrubar tudo em menos de 2 s (portão 4b)
+TimeoutStopSec=1
+# uma compilação que estoure a memória não leva o servidor junto
+OOMPolicy=continue
+
+[Install]
+WantedBy=default.target

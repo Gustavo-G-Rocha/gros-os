@@ -1,0 +1,13 @@
+# tenta de hora em hora e depois do boot; quem decide se é hora é /usr/lib/gros/rotinas/condicoes (na janela da madrugada, uma
+# vez, se está na época; de dia, só se está atrasada e o PC parado). Assim a noite desligada não se perde (ADR 0012, §5)
+[Unit]
+Description=GROS — hora de ver se a atualização semanal está na época
+
+[Timer]
+OnCalendar=*-*-* *:30
+OnBootSec=20min
+RandomizedDelaySec=5min
+AccuracySec=2min
+
+[Install]
+WantedBy=timers.target

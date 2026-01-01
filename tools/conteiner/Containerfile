@@ -1,0 +1,16 @@
+# Os dois sistemas em que o distro_construir e o distro_testar rodam (ADR 0037). Quem usa: tools/conteiner/imagem.sh
+#   limpo      Ubuntu 26.04 sem nada do GROS: a fumaça instala os .deb nele
+#   construir  o mesmo mais as dependências da CI (tools/ci-dependencias.sh, a lista é uma só)
+#
+# ubuntu:26.04 de 23/11/2026. Para trocar, o digest novo está em https://hub.docker.com/_/ubuntu
+FROM docker.io/library/ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS limpo
+ENV DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+# a imagem oficial joga fora a documentação dos pacotes, e o "dpkg --verify" acusaria falta; o que vem depois é o mesmo
+# que o tests/base-chroot.sh põe no chroot das fumaças
+RUN rm -f /etc/dpkg/dpkg.cfg.d/excludes && apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends ca-certificates python3 systemd udev
+
+FROM limpo AS construir
+COPY tools/ci-dependencias.sh /tmp/ci-dependencias.sh
+# make, git, patch e file já vêm na máquina da CI
+RUN apt-get install -y -qq --no-install-recommends make git patch file && bash /tmp/ci-dependencias.sh

@@ -1,0 +1,157 @@
+#!/usr/bin/python3 -I
+"""KRunner `claude: <pedido>` (plano 5.8, ADR 0043). Instalado em /usr/lib/gros/agent/krunner-claude.
+
+O KRunner só chama este programa, pelo D-Bus (org.kde.krunner1), quando o texto começa com "claude:" (o filtro está em
+/usr/share/krunner/dbusplugins/gros-claude.desktop). Ele nasce nessa hora e sai sozinho depois de OCIOSO_S sem uso.
+O pedido vai sempre como um argumento separado, nunca por um shell.
+"""
+import html
+import os
+import re
+import subprocess
+import sys
+import threading
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+import ganchos  # noqa: E402
+import terminal  # noqa: E402
+
+NOME, CAMINHO, IFACE = "org.gros.krunner.claude", "/claude", "org.kde.krunner1"
+OCIOSO_S = int(ganchos.ajuste("GROS_KRUNNER_OCIOSO", "20"))
+ESPERA_S = 600                      # quanto um `gros ask` pode demorar
+LIMITE = 600                        # letras da resposta na notificação
+ICONE = "utilities-terminal"
+EXATO, RELEVANCIA = 100, 1.0
+# quem tem caixa do KRunner: ele mesmo, o lançador e a busca da visão geral
+QUEM_PODE = ("/usr/bin/krunner", "/usr/bin/plasmashell", "/usr/bin/kwin_wayland", "/usr/bin/kwin_x11")
+
+
+def pedido_de(texto: str) -> str:
+    m = re.match(r"\s*claude:\s*(.*\S)", texto, re.I | re.S)
+    return m.group(1) if m else ""
+
+
+def opcoes(texto: str) -> list[tuple]:
+    """As linhas do KRunner: (id, título, ícone, tipo, relevância, propriedades). O id leva o pedido inteiro, porque este
+    processo pode ter saído entre mostrar e escolher."""
+    pedido = pedido_de(texto)
+    if not pedido:
+        return []
+    motivo = terminal.impedimento()
+    if motivo:
+        frase, _, saida = motivo.partition(". ")
+        return [("explicar:", frase, "dialog-warning", EXATO, RELEVANCIA, {"subtext": saida})]
+    return [("perguntar:" + pedido, f"Perguntar ao Claude: {pedido}", ICONE, EXATO, RELEVANCIA,
+             {"subtext": "A resposta chega numa notificação"}),
+            ("operador:" + pedido, f"Abrir no Operador: {pedido}", ICONE, EXATO, RELEVANCIA * 0.9,
+             {"subtext": "Terminal com o Claude, para acompanhar e responder"})]
+
+
+def corpo_da_notificacao(resposta: str) -> str:
+    """Resposta cortada e sem marcação: a notificação do Plasma interpreta HTML, e o texto pode citar conteúdo de fora."""
+    texto = resposta.strip()
+    if len(texto) > LIMITE:
+        texto = texto[:LIMITE].rsplit(" ", 1)[0] + "… (cortada)"
+    if texto.startswith("-"):       # o notify-send leria como opção
+        texto = "•" + texto[1:]
+    return html.escape(texto, quote=False)
+
+
+def perguntar(pedido: str) -> None:
+    ganchos.notificar("Perguntei ao Claude", corpo_da_notificacao(pedido), "low", ICONE)
+    try:
+        r = subprocess.run(terminal.em_escopo([terminal.GROS, "ask", "--", pedido]), capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=ESPERA_S)
+        ok, texto = r.returncode == 0, r.stdout
+        erro = (r.stderr.strip() or r.stdout.strip() or f"código {r.returncode}").splitlines()[-1]
+    except subprocess.TimeoutExpired:
+        ok, texto, erro = False, "", f"não respondeu em {ESPERA_S // 60} minutos"
+    except OSError as e:
+        ok, texto, erro = False, "", str(e)
+    if ok:
+        ganchos.notificar("Claude", corpo_da_notificacao(texto) or "(resposta vazia)", "normal", ICONE)
+    else:
+        ganchos.notificar("O Claude não respondeu", corpo_da_notificacao(erro), "normal", "dialog-warning")
+
+
+def escolher(ident: str) -> None:
+    acao, _, pedido = ident.partition(":")
+    motivo = terminal.impedimento()             # pode ter mudado desde que a lista apareceu
+    if motivo:
+        ganchos.notificar("O Claude não abriu", motivo, "normal", "dialog-warning")
+    elif acao == "perguntar" and pedido:
+        perguntar(pedido)
+    elif acao == "operador" and pedido:
+        terminal.abrir_konsole(pedido)
+
+
+def pode_escolher(pid: int) -> bool:
+    """Só o KRunner escolhe por você. Sem isto, qualquer programa da sessão abriria o Operador com um gdbus call. É uma
+    barreira, não uma trava: todos os programas da sessão são o mesmo usuário."""
+    try:
+        return os.readlink(f"/proc/{pid}/exe") in QUEM_PODE
+    except PermissionError:                     # o kwin_wayland tem capacidade própria e o /proc dele é fechado
+        try:
+            with open(f"/proc/{pid}/comm", encoding="utf-8") as f:
+                return f.read().strip() == "kwin_wayland"
+        except OSError:
+            return False
+    except OSError:
+        return False
+
+
+def main() -> int:
+    import dbus
+    import dbus.mainloop.glib
+    import dbus.service
+    from gi.repository import GLib
+
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus, laco = dbus.SessionBus(), GLib.MainLoop()
+    trabalhando, prazo = [], [0]
+
+    def adiar():
+        if prazo[0]:
+            GLib.source_remove(prazo[0])
+        prazo[0] = GLib.timeout_add_seconds(OCIOSO_S, vencer)
+
+    def vencer():
+        if any(t.is_alive() for t in trabalhando):
+            return True
+        laco.quit()
+        return False
+
+    class Runner(dbus.service.Object):
+        @dbus.service.method(IFACE, in_signature="s", out_signature="a(sssida{sv})")
+        def Match(self, texto):
+            adiar()
+            return dbus.Array([(i, t, ic, dbus.Int32(tipo), dbus.Double(rel), dbus.Dictionary(p, signature="sv"))
+                               for i, t, ic, tipo, rel, p in opcoes(str(texto))], signature="(sssida{sv})")
+
+        @dbus.service.method(IFACE, out_signature="a(sss)")
+        def Actions(self):
+            adiar()
+            return dbus.Array([], signature="(sss)")
+
+        @dbus.service.method(IFACE, in_signature="ss", sender_keyword="quem")
+        def Run(self, ident, _acao, quem=None):
+            adiar()
+            pid = bus.call_blocking("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                    "GetConnectionUnixProcessID", "s", (quem,))
+            if not pode_escolher(int(pid)):
+                raise dbus.exceptions.DBusException("só o KRunner escolhe", name="org.freedesktop.DBus.Error.AccessDenied")
+            t = threading.Thread(target=escolher, args=(str(ident),))
+            trabalhando.append(t)
+            t.start()
+
+    nome = dbus.service.BusName(NOME, bus, do_not_queue=True)
+    servico = Runner(nome, CAMINHO)
+    adiar()
+    laco.run()
+    del servico
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

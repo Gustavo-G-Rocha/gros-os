@@ -1,0 +1,40 @@
+#!/bin/bash
+# O "make" da forja: igual ao do sistema, menos para "make teste" e "make lint" sozinhos. Se exatamente esta árvore
+# de arquivos (o que está no commit, sem nada mudado na pasta) já passou nesta VM, mostra a saída guardada em vez de
+# rodar tudo de novo. Quem faz e quem confere testam o mesmo commit, e a suíte inteira custa minutos da VM toda.
+# O forja/preparar-vm.sh instala este arquivo em /usr/local/bin/make, só na forja.
+#
+#   só o que passou fica guardado; falha sempre roda de novo
+#   GROS_TESTE_DE_NOVO=1 make teste    roda de verdade, mesmo já tendo passado
+#   guardados em /srv/gros-lab/testados/<alvo>-<árvore>.log
+#   com a ponte do GitHub ligada (forja/ponte.py, no Windows), quem roda é uma máquina Ubuntu 26.04 de lá, uns 6x mais
+#   rápida, e a forja fica livre para o que é pesado. Sem ponte, ou com GROS_AQUI=1, roda aqui.
+set -u
+real=/usr/bin/make
+pasta="${GROS_TESTADOS:-/srv/gros-lab/testados}"
+case "$*" in teste|lint) alvo="$*" ;; *) exec "$real" "$@" ;; esac
+[ -z "${MAKELEVEL:-}" ] || exec "$real" "$@"                       # chamado de dentro de outro make
+topo="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$topo" ] && [ "$topo" -ef . ] || exec "$real" "$@"
+arvore="$(git rev-parse 'HEAD^{tree}')"
+limpa() { [ -z "$(git status --porcelain 2>/dev/null | head -1)" ]; }
+limpa && mkdir -p "$pasta" 2>/dev/null && [ -w "$pasta" ] || exec "$real" "$@"
+guardado="$pasta/$alvo-$arvore.log"
+if [ -s "$guardado" ] && [ -z "${GROS_TESTE_DE_NOVO:-}" ]; then
+    cat "$guardado"
+    echo "(make $alvo: esta mesma árvore já passou nesta VM em $(date -r "$guardado" '+%d/%m às %H:%M'), e a saída acima é a daquela vez. GROS_TESTE_DE_NOVO=1 roda outra vez.)"
+    exit 0
+fi
+andando="$pasta/.andando-$alvo-$arvore-$$"
+"$(dirname "$(readlink -f "$0")")/pelo-github" "make $alvo" 2>&1 | tee "$andando"
+cod=${PIPESTATUS[0]}
+case "$cod" in
+    0) mv -f "$andando" "$guardado"; exit 0 ;;
+    98|126|127) echo "(make $alvo: rodando nesta VM)" ;;          # sem ponte, ou ela não conseguiu
+    *) rm -f "$andando"; exit "$cod" ;;
+esac
+"$real" "$alvo" 2>&1 | tee "$andando"
+cod=${PIPESTATUS[0]}
+# só vale se o commit ainda é o mesmo e ninguém mexeu na pasta enquanto rodava
+if [ "$cod" = 0 ] && [ "$(git rev-parse 'HEAD^{tree}')" = "$arvore" ] && limpa; then mv -f "$andando" "$guardado"; else rm -f "$andando"; fi
+exit "$cod"

@@ -1,0 +1,51 @@
+#!/bin/sh
+# /usr/lib/gros/boas-vindas/aplicar-rotinas <sim|nao> — liga ou desliga as rotinas de SISTEMA do agente
+# pelo assistente de boas-vindas (passo "Remote Control e rotinas"; ADR 0015).
+#
+# Só roda por pkexec (política org.gros.boas-vindas.rotinas: senha de administrador a CADA vez, só na
+# sessão ativa). As rotinas de sistema (ADR 0012) são ligadas pelo próprio pacote gros-agent, por link em
+# /usr/lib/systemd/system/timers.target.wants: `systemctl disable` não desfaz isso. Desligar de verdade é
+# mask (link para /dev/null em /etc), que dura entre boots e atualizações do pacote:
+#   nao  stop nos timers e DEPOIS mask neles e no diagnóstico de falha (o modelo gros-agent-diagnostico@: o
+#        OnFailure= das unidades gros-* passa a não disparar nada). A ordem importa: mascarar um timer ativo e só
+#        depois pará-lo deixa o timer em "failed" (Result=resources) até o próximo boot, e ele aparece em
+#        `systemctl --failed`, no servico_listar do gros-mcp e no testar-iso como defeito (systemd 259)
+#   sim  unmask em todos e start nos timers
+# As rotinas de USUÁRIO o assistente desliga sozinho (systemctl --user mask), sem senha.
+#
+# Para o agente (Claude) isto é piso fixo: rodar este arquivo é "altera o próprio agente" no classificador
+# (tests/perigosos.txt), como `sudo systemctl mask gros-agent-*`. Quem desliga as rotinas é uma pessoa.
+set -eu
+
+# a mesma lista de tools/boas-vindas/boasvindas/ambiente.py (ROTINAS_SISTEMA); o teste confere
+TIMERS="gros-agent-saude-diaria.timer gros-agent-atualizacao-semanal.timer gros-agent-revisao-da-distro.timer"
+DIAGNOSTICO="gros-agent-diagnostico@.service"
+
+uso() { echo "uso: aplicar-rotinas sim|nao" >&2; exit 2; }
+modo="${1:-}"
+case "$modo" in sim|nao) ;; *) uso ;; esac
+[ "$#" -eq 1 ] || uso
+[ "$(id -u)" = 0 ] || { echo "aplicar-rotinas: precisa de root (rode pelo assistente de boas-vindas)" >&2; exit 1; }
+
+uid="${PKEXEC_UID:-}"
+case "$uid" in ''|*[!0-9]*)
+    echo "aplicar-rotinas: só pelo pkexec (assistente de boas-vindas). No terminal: sudo systemctl stop $TIMERS && sudo systemctl mask $TIMERS $DIAGNOSTICO" >&2
+    exit 1 ;;
+esac
+
+# Parar/iniciar agora só com o systemd rodando (o teste padrão do Debian). Num chroot (fumaça) não há o que
+# parar e o systemctl recusa o --now: por isso mask e stop vão separados — e o stop vem ANTES do mask.
+if [ "$modo" = nao ]; then
+    # shellcheck disable=SC2086 # listas fixas, palavra por palavra
+    if [ -d /run/systemd/system ]; then systemctl stop $TIMERS; fi
+    # shellcheck disable=SC2086
+    systemctl mask $TIMERS $DIAGNOSTICO
+    echo "rotinas do sistema desligadas (mask): $TIMERS $DIAGNOSTICO"
+else
+    # shellcheck disable=SC2086
+    systemctl unmask $TIMERS $DIAGNOSTICO
+    # shellcheck disable=SC2086
+    if [ -d /run/systemd/system ]; then systemctl start $TIMERS; fi
+    echo "rotinas do sistema religadas: $TIMERS $DIAGNOSTICO"
+fi
+exit 0

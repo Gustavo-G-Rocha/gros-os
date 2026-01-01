@@ -1,0 +1,14 @@
+# GROS — Visual Studio Code (Microsoft). Entregue pelo pacote gros-repos (ADR 0007); não edite aqui.
+# Com este arquivo presente, o pacote code não grava o próprio vscode.sources.
+X-Repolib-Name: Visual Studio Code (Microsoft)
+Types: deb
+URIs: https://packages.microsoft.com/repos/code
+Suites: stable
+Components: main
+Architectures-Remove: i386 armhf
+Signed-By: /usr/share/keyrings/gros-microsoft.asc
+X-Gros-Fornecedor: Microsoft
+X-Gros-Impressao: BC528686B50D79E339D3721CEB3E94ADBE1229CF
+X-Gros-Chave-Url: https://packages.microsoft.com/keys/microsoft.asc
+X-Gros-Documentacao: https://code.visualstudio.com/docs/setup/linux
+X-Gros-Pacotes: code

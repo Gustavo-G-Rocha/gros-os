@@ -1,0 +1,23 @@
+# GROS — mundos SDF (plano mestre 8.3): Gazebo pausado, normal ou sem o sistema de física (bom para PC fraco).
+# Dois cliques num .sdf abrem no Kate: um mundo pode carregar plugin (.so) por caminho, então o Gazebo
+# só abre por escolha do usuário (este menu ou "Abrir com"). ADR 0019.
+[Desktop Entry]
+Type=Service
+MimeType=application/x-sdf+xml;
+Actions=mundo;mundoSemFisica;
+X-KDE-Submenu=ROS 2
+X-KDE-Priority=TopLevel
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+
+[Desktop Action mundo]
+Name=Abrir mundo no Gazebo
+Name[en]=Open world in Gazebo
+Icon=applications-science
+Exec=/usr/lib/gros/mime/acao mundo %f
+
+[Desktop Action mundoSemFisica]
+Name=Abrir mundo (sem física)
+Name[en]=Open world (no physics)
+Icon=applications-science
+Exec=/usr/lib/gros/mime/acao mundo-sem-fisica %f

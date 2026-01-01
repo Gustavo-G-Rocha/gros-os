@@ -1,0 +1,15 @@
+[Unit]
+Description=GROS — liga os snapshots no primeiro boot
+Documentation=file:/usr/lib/gros/primeiro-boot
+ConditionPathExists=!/var/lib/gros/primeiro-boot.feito
+ConditionKernelCommandLine=!boot=casper
+After=local-fs.target
+Before=snapper-timeline.service snapper-cleanup.service grub-btrfsd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gros/primeiro-boot
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=multi-user.target
