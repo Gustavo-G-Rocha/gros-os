@@ -1,0 +1,13 @@
+Package: gros-core
+Architecture: all
+Section: metapackages
+Priority: optional
+Depends: python3 (>= 3.10), systemd-zram-generator
+Recommends: btrfs-progs, snapper, etckeeper
+Suggests: gros-desktop, gros-theme, gros-agent, gros-ros
+Description: núcleo do GROS — CLI gros, memória, rede DDS e regras de serial
+ Base de toda instalação GROS (GR OS), a distro para robótica com ROS 2:
+ a CLI "gros", zram, ajustes de memória e de rede para DDS, regras udev para
+ placas e adaptadores seriais e a preferência de apt que mantém o snapd fora.
+ .
+ Tudo aqui funciona sem o agente (Claude).

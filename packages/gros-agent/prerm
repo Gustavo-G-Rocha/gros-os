@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove|deconfigure)
+        # Sem o portão não pode sobrar sudo sem senha nem modo sem perguntas.
+        rm -f /etc/sudoers.d/gros-agent
+        rm -f /etc/claude-code/managed-settings.d/20-gros-nivel.json
+        ;;
+esac
+
+exit 0

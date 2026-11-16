@@ -1,0 +1,12 @@
+Package: gros-theme
+Architecture: all
+Section: kde
+Priority: optional
+Recommends: fonts-inter, fonts-jetbrains-mono
+Suggests: gros-desktop
+Description: identidade visual do GROS — esquemas de cor claro e escuro
+ Esquemas de cor do KDE Plasma e do Konsole para o GROS (GR OS), nas
+ variantes "GROS Escuro" e "GROS Claro", com âmbar como cor primária.
+ .
+ Os arquivos são gerados a partir dos tokens de cor do distro.conf e têm o
+ contraste (WCAG) conferido na geração.

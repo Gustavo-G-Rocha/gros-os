@@ -1,0 +1,417 @@
+#!/usr/bin/python3
+"""gros — CLI do sistema GROS. Funciona sem o Claude; o agente usa estes mesmos comandos.
+
+Somente biblioteca padrão. Estado: v0.1 (Fase 0/1). O que ainda não existe avisa e sai com código 3.
+"""
+import argparse
+import configparser
+import grp
+import os
+import shutil
+import subprocess
+import sys
+
+ETC = os.environ.get("GROS_ETC", "/etc/gros")
+LIB = os.environ.get("GROS_LIB", "/usr/lib/gros")
+NAO_IMPLEMENTADO = 3
+
+FASES = {"mode": "Fase 3", "sim": "Fase 3", "bench": "Fase 3", "changes": "Fase 4a"}
+SERVICOS = {
+    "postgres": ["postgresql.service"],
+    "mysql": ["mysql.service"],
+    "docker": ["docker.socket", "docker.service"],
+    "cups": ["cups.socket", "cups.service"],
+    "bluetooth": ["bluetooth.service"],
+    "mosquitto": ["mosquitto.service"],
+}
+
+
+# ---------------------------------------------------------------- utilidades
+
+def tem(cmd):
+    return shutil.which(cmd) is not None
+
+
+def rodar(args, **kw):
+    return subprocess.run(args, **kw)
+
+
+def saida(args):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=20)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def root(args):
+    """Prefixa sudo quando não é root."""
+    return args if os.geteuid() == 0 else ["sudo"] + args
+
+
+def conf():
+    cp = configparser.ConfigParser()
+    cp.read(os.path.join(ETC, "distro.conf"), encoding="utf-8")
+    return cp
+
+
+def erro(msg, codigo=1):
+    print(f"gros: {msg}", file=sys.stderr)
+    sys.exit(codigo)
+
+
+def pendente(nome):
+    erro(f"'{nome}' ainda não foi construído (entra na {FASES.get(nome, 'próxima fase')}).", NAO_IMPLEMENTADO)
+
+
+# ---------------------------------------------------------------- version / doctor
+
+def cmd_version(a):
+    d = conf()["distro"] if conf().has_section("distro") else {}
+    print(f"{d.get('nome', 'GROS')} {d.get('versao', '?')} (base {d.get('base', '?')}, ROS {d.get('ros', '?')})")
+
+
+def nivel_agente():
+    try:
+        with open(os.path.join(ETC, "agent.level")) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return 0
+
+
+def checagens():
+    """Gera (estado, titulo, detalhe). estado: ok | aviso | falha | info"""
+    osr = {}
+    try:
+        with open("/etc/os-release") as f:
+            for linha in f:
+                if "=" in linha:
+                    k, v = linha.rstrip().split("=", 1)
+                    osr[k] = v.strip('"')
+    except OSError:
+        pass
+    d = conf()["distro"] if conf().has_section("distro") else {}
+    base_ok = osr.get("VERSION_CODENAME") == d.get("codinome_base", "resolute")
+    yield ("ok" if base_ok else "aviso", "base", f"{osr.get('PRETTY_NAME', '?')} · kernel {os.uname().release}")
+
+    # memória
+    mem = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for linha in f:
+                k, v = linha.split(":")
+                mem[k] = int(v.split()[0])
+    except OSError:
+        pass
+    ram_gb = mem.get("MemTotal", 0) / 1048576
+    yield ("ok" if ram_gb >= 7 else "aviso", "memória",
+           f"{ram_gb:.1f} GB" + ("" if ram_gb >= 7 else " — use a edição Lite e a sessão GROS Sim"))
+    zram = os.path.exists("/sys/block/zram0") and saida(["cat", "/sys/block/zram0/disksize"]) not in (None, "0")
+    yield ("ok" if zram else "aviso", "zram", "ativo" if zram else "inativo (ativa no próximo boot)")
+
+    # CPU: o note B não tem AVX2 — só informa
+    flags = ""
+    try:
+        with open("/proc/cpuinfo") as f:
+            flags = next((l for l in f if l.startswith("flags")), "")
+    except OSError:
+        pass
+    yield ("info", "cpu", f"{os.cpu_count()} threads · AVX2 {'sim' if ' avx2' in flags else 'NÃO (alguns programas ficam de fora)'}")
+
+    # disco
+    try:
+        st = os.statvfs("/")
+        livre = st.f_bavail * st.f_frsize / 2**30
+        yield ("ok" if livre >= 10 else "aviso" if livre >= 5 else "falha", "disco /", f"{livre:.0f} GB livres")
+    except OSError:
+        pass
+    fs = saida(["findmnt", "-no", "FSTYPE", "/"])
+    yield ("ok" if fs == "btrfs" else "aviso", "sistema de arquivos", f"{fs or '?'}" + ("" if fs == "btrfs" else " — sem btrfs não há snapshot/rollback"))
+    snap_ok = tem("snapper") and os.path.exists("/etc/snapper/configs/root")
+    yield ("ok" if snap_ok else "aviso", "snapshots", "snapper configurado" if snap_ok else "snapper sem configuração para /")
+
+    # o que o GROS tira do caminho
+    for pacote, por_que in (("snapd", "pesa em RAM e boot"), ("modemmanager", "sequestra portas seriais"), ("brltty", "sequestra CH340/CP210x")):
+        instalado = saida(["dpkg-query", "-W", "-f=${Status}", pacote]) == "install ok installed"
+        yield ("aviso" if instalado else "ok", pacote, f"instalado — {por_que}" if instalado else "ausente")
+
+    # grupos do usuário
+    usuario = os.environ.get("SUDO_USER") or os.environ.get("USER") or "root"
+    if usuario != "root":
+        meus = {g.gr_name for g in grp.getgrall() if usuario in g.gr_mem}
+        falta = [g for g in ("dialout", "plugdev", "video", "kvm") if g not in meus]
+        yield ("ok" if not falta else "aviso", "grupos", "dialout, plugdev, video, kvm" if not falta else "falta: " + ", ".join(falta))
+
+    # ROS
+    ros = d.get("ros", "lyrical")
+    yield ("ok" if os.path.isdir(f"/opt/ros/{ros}") else "aviso", "ROS 2", ros if os.path.isdir(f"/opt/ros/{ros}") else f"{ros} não instalado (gros install gros-ros)")
+
+    # seriais
+    seriais = sorted(p for p in os.listdir("/dev") if p.startswith(("ttyUSB", "ttyACM"))) if os.path.isdir("/dev") else []
+    yield ("info", "seriais", ", ".join(seriais) or "nenhuma")
+
+    # agente
+    if os.path.exists(os.path.join(ETC, "agent.disabled")):
+        yield ("aviso", "agente", "PARADA DE EMERGÊNCIA ativa (gros agent start)")
+    else:
+        yield ("ok" if tem("claude") else "info", "agente",
+               f"nível {nivel_agente()}" + ("" if tem("claude") else " · Claude Code não instalado"))
+
+
+def cmd_doctor(a):
+    simbolo = {"ok": "ok   ", "aviso": "AVISO", "falha": "FALHA", "info": "     "}
+    pior = 0
+    linhas = list(checagens())
+    if a.brief:
+        problemas = [f"{t}: {d}" for e, t, d in linhas if e in ("aviso", "falha")]
+        base = next((d for e, t, d in linhas if t == "base"), "")
+        print(f"GROS · {base} · " + ("tudo certo" if not problemas else "; ".join(problemas)))
+    else:
+        for e, t, d in linhas:
+            print(f"[{simbolo[e]}] {t:<22} {d}")
+    for e, _, _ in linhas:
+        pior = max(pior, 1 if e == "falha" else 0)
+    sys.exit(pior)
+
+
+# ---------------------------------------------------------------- tema
+
+def cmd_theme(a):
+    esquemas = {"dark": "GrosDark", "light": "GrosLight"}
+    if a.modo == "status":
+        atual = saida(["kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme"]) if tem("kreadconfig6") else None
+        print(atual or "desconhecido (sem sessão Plasma)")
+        return
+    if a.modo == "auto":
+        pendente("theme auto")
+    if not tem("plasma-apply-colorscheme"):
+        erro("plasma-apply-colorscheme não encontrado: isto só funciona dentro do Plasma (gros-desktop).")
+    sys.exit(rodar(["plasma-apply-colorscheme", esquemas[a.modo]]).returncode)
+
+
+# ---------------------------------------------------------------- serviços
+
+def cmd_svc(a):
+    if a.nome not in SERVICOS:
+        erro(f"serviço desconhecido: {a.nome}. Conheço: {', '.join(sorted(SERVICOS))}")
+    unidades = SERVICOS[a.nome]
+    if a.acao == "status":
+        sys.exit(rodar(["systemctl", "--no-pager", "status", *unidades]).returncode)
+    sys.exit(rodar(root(["systemctl", a.acao, *unidades])).returncode)
+
+
+# ---------------------------------------------------------------- pacotes
+
+def cmd_install(a):
+    nomes = [n if n.startswith("gros-") else f"gros-{n}" for n in a.pacotes]
+    sys.exit(rodar(root(["apt-get", "install", "-y", *nomes])).returncode)
+
+
+def cmd_remove(a):
+    nomes = [n if n.startswith("gros-") else f"gros-{n}" for n in a.pacotes]
+    sys.exit(rodar(root(["apt-get", "remove", "-y", *nomes])).returncode)
+
+
+# ---------------------------------------------------------------- snapshots
+
+def exigir_snapper():
+    if not tem("snapper"):
+        erro("snapper não está instalado: sem snapshots nesta máquina.")
+    if not os.path.exists("/etc/snapper/configs/root"):
+        erro("snapper sem configuração para / (a raiz precisa ser btrfs).")
+
+
+def cmd_snapshot(a):
+    exigir_snapper()
+    if a.acao == "list":
+        sys.exit(rodar(root(["snapper", "-c", "root", "list"])).returncode)
+    if a.acao == "create":
+        desc = " ".join(a.resto) or "manual"
+        args = ["snapper", "-c", "root", "create", "--print-number", "--description", desc[:200]]
+        if a.auto:
+            args += ["--cleanup-algorithm", "number", "--userdata", "origem=gros-agent"]
+        sys.exit(rodar(root(args)).returncode)
+    if a.acao == "undo":
+        if not a.resto:
+            erro("uso: gros snapshot undo <antes>..<depois>  (veja os números em: gros snapshot list)")
+        sys.exit(rodar(root(["snapper", "-c", "root", "undochange", a.resto[0]])).returncode)
+    if a.acao == "boot":
+        pendente("snapshot boot")
+
+
+# ---------------------------------------------------------------- ROS
+
+def arquivo_ros_env():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(base, "gros", "ros.env")
+
+
+def ler_ros_env():
+    v = {"ROS_AUTOMATIC_DISCOVERY_RANGE": "LOCALHOST", "ROS_DOMAIN_ID": "0"}
+    try:
+        with open(arquivo_ros_env()) as f:
+            for linha in f:
+                if "=" in linha and not linha.startswith("#"):
+                    k, val = linha.strip().split("=", 1)
+                    v[k] = val
+    except OSError:
+        pass
+    return v
+
+
+def gravar_ros_env(v):
+    os.makedirs(os.path.dirname(arquivo_ros_env()), exist_ok=True)
+    with open(arquivo_ros_env(), "w") as f:
+        f.write("# gerado por `gros ros`\n" + "".join(f"{k}={val}\n" for k, val in sorted(v.items())))
+
+
+def cmd_ros(a):
+    ros = conf()["distro"].get("ros", "lyrical") if conf().has_section("distro") else "lyrical"
+    v = ler_ros_env()
+    if a.acao == "status":
+        print(f"distro: {ros} ({'instalada' if os.path.isdir(f'/opt/ros/{ros}') else 'NÃO instalada'})")
+        for k, val in sorted(v.items()):
+            print(f"{k}={val}")
+    elif a.acao == "net":
+        if a.valor not in ("local", "lan"):
+            erro("uso: gros ros net local|lan")
+        v["ROS_AUTOMATIC_DISCOVERY_RANGE"] = "LOCALHOST" if a.valor == "local" else "SUBNET"
+        gravar_ros_env(v)
+        print(f"descoberta DDS: {'só nesta máquina' if a.valor == 'local' else 'rede local'} (vale para terminais novos)")
+    elif a.acao == "domain":
+        if a.valor is None or not a.valor.isdigit() or not 0 <= int(a.valor) <= 232:
+            erro("uso: gros ros domain <0..232>")
+        v["ROS_DOMAIN_ID"] = a.valor
+        gravar_ros_env(v)
+        print(f"ROS_DOMAIN_ID={a.valor} (vale para terminais novos)")
+    elif a.acao == "on":
+        # imprime shell para: eval "$(gros ros on [workspace])"
+        setup = f"/opt/ros/{ros}/setup.bash"
+        if not os.path.exists(setup):
+            erro(f"ROS 2 {ros} não está instalado (gros install gros-ros).")
+        print(f"source {setup}")
+        for k, val in sorted(v.items()):
+            print(f"export {k}={val}")
+        print("export RCUTILS_COLORIZED_OUTPUT=1")
+        print('export ROS_LOG_DIR="$HOME/.local/state/ros/log"')
+        if a.valor:
+            ws = os.path.abspath(os.path.expanduser(a.valor))
+            local = os.path.join(ws, "install", "setup.bash")
+            if os.path.exists(local):
+                print(f"source {local}")
+            else:
+                print(f'echo "gros: {ws} ainda não foi compilado (colcon build)" >&2')
+
+
+# ---------------------------------------------------------------- agente
+
+def cmd_agent(a):
+    parada = os.path.join(ETC, "agent.disabled")
+    if a.acao == "status":
+        if os.path.exists(parada):
+            print("agente: PARADO (emergência). Para voltar: gros agent start")
+        else:
+            n = nivel_agente()
+            nomes = {0: "desligado", 1: "consulta", 2: "autônomo supervisionado", 3: "controle total (com piso fixo)"}
+            print(f"agente: nível {n} — {nomes.get(n, '?')}")
+        print("Claude Code:", saida(["claude", "--version"]) or "não instalado")
+    elif a.acao == "stop":
+        # botão de emergência: primeiro fecha a porta (portão nega tudo), depois derruba sessões e rotinas
+        r = rodar(root(["touch", parada])).returncode
+        usuario = os.environ.get("SUDO_USER") or os.environ.get("USER") or ""
+        if usuario:
+            rodar(["pkill", "-TERM", "-u", usuario, "-x", "claude"], capture_output=True)
+        rodar(["systemctl", "--user", "stop", "gros-agent-*.timer", "gros-agent-*.service", "gros-remote.service"], capture_output=True)
+        print("agente parado. O portão nega tudo até: gros agent start")
+        sys.exit(r)
+    elif a.acao == "start":
+        if not sys.stdin.isatty():
+            erro("'gros agent start' só roda num terminal de verdade, por você.")
+        sys.exit(rodar(["sudo", "-k", "rm", "-f", parada]).returncode)       # -k: sempre pede a senha
+    elif a.acao == "level":
+        if a.valor not in ("0", "1", "2", "3"):
+            erro("uso: gros agent level 0|1|2|3")
+        novo, atual = int(a.valor), nivel_agente()
+        if novo > atual and not sys.stdin.isatty():
+            erro("subir o nível de autonomia só num terminal de verdade, por você.")
+        prefixo = ["sudo", "-k"] if novo > atual else root([])               # subir pede senha; descer não
+        if not prefixo and os.geteuid() != 0:
+            prefixo = ["sudo"]
+        sys.exit(rodar([*prefixo, os.path.join(LIB, "agent", "definir-nivel"), a.valor]).returncode)
+    elif a.acao == "liberar":
+        if not a.valor:
+            erro('uso: gros agent liberar "<comando exato que o portão negou>"')
+        if not sys.stdin.isatty():
+            erro("'gros agent liberar' só roda num terminal de verdade, por você.")
+        print(f"Vai liberar UMA vez, por 10 minutos, exatamente isto:\n\n    {a.valor}\n")
+        if input("Digite SIM para confirmar: ").strip() != "SIM":
+            erro("cancelado.")
+        sys.exit(rodar(["sudo", "-k", "/usr/bin/python3", os.path.join(LIB, "agent", "ficha.py"), "criar", "Bash", a.valor]).returncode)
+    elif a.acao == "log":
+        sys.exit(rodar(["journalctl", "--no-pager", "-t", "gros-agent", "-n", "200"] + (["--since", "today"] if a.hoje else [])).returncode)
+    else:
+        pendente(f"agent {a.acao}")
+
+
+def cmd_claude(a):
+    if not tem("claude"):
+        erro("Claude Code não está instalado (o GROS funciona sem ele; para instalar: gros install agent).")
+    os.chdir("/var/lib/gros/agent" if os.path.isdir("/var/lib/gros/agent") else os.path.expanduser("~"))
+    os.execvp("claude", ["claude"] + (["-p", a.pergunta] if getattr(a, "pergunta", None) else []))
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    ap = argparse.ArgumentParser(prog="gros", description="CLI do sistema GROS")
+    sub = ap.add_subparsers(dest="cmd")
+
+    sub.add_parser("version", aliases=["versao"]).set_defaults(f=cmd_version)
+    p = sub.add_parser("doctor", help="diagnóstico da máquina")
+    p.add_argument("--brief", action="store_true")
+    p.set_defaults(f=cmd_doctor)
+    p = sub.add_parser("theme", help="tema claro/escuro")
+    p.add_argument("modo", choices=["dark", "light", "auto", "status"])
+    p.set_defaults(f=cmd_theme)
+    p = sub.add_parser("svc", help="serviços sob demanda")
+    p.add_argument("acao", choices=["start", "stop", "restart", "status"])
+    p.add_argument("nome")
+    p.set_defaults(f=cmd_svc)
+    p = sub.add_parser("install", help="instala pacotes gros-*")
+    p.add_argument("pacotes", nargs="+")
+    p.set_defaults(f=cmd_install)
+    p = sub.add_parser("remove", help="remove pacotes gros-*")
+    p.add_argument("pacotes", nargs="+")
+    p.set_defaults(f=cmd_remove)
+    p = sub.add_parser("snapshot", help="snapshots do sistema")
+    p.add_argument("acao", choices=["list", "create", "undo", "boot"])
+    p.add_argument("--auto", action="store_true")
+    p.add_argument("resto", nargs="*")
+    p.set_defaults(f=cmd_snapshot)
+    p = sub.add_parser("ros", help="ambiente ROS 2")
+    p.add_argument("acao", choices=["on", "net", "domain", "status"])
+    p.add_argument("valor", nargs="?")
+    p.set_defaults(f=cmd_ros)
+    p = sub.add_parser("agent", help="o agente (Claude)")
+    p.add_argument("acao", choices=["status", "start", "stop", "level", "liberar", "log", "run", "remote", "plan"])
+    p.add_argument("valor", nargs="?")
+    p.add_argument("--hoje", action="store_true")
+    p.set_defaults(f=cmd_agent)
+    sub.add_parser("claude", help="abre o Claude no perfil Operador").set_defaults(f=cmd_claude)
+    p = sub.add_parser("ask", help="pergunta única ao Claude")
+    p.add_argument("pergunta")
+    p.set_defaults(f=cmd_claude)
+    for nome in FASES:
+        p = sub.add_parser(nome)
+        p.add_argument("resto", nargs="*")
+        p.set_defaults(f=lambda a, n=nome: pendente(n))
+
+    a = ap.parse_args()
+    if not a.cmd:
+        ap.print_help()
+        sys.exit(2)
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()

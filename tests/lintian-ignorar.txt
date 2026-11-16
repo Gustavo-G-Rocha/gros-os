@@ -1,0 +1,13 @@
+# Avisos do lintian aceitos de propósito (ADR 0002). Um por linha, com o motivo acima.
+
+# Pacotes montados direto com dpkg-deb: não há pacote-fonte Debian.
+no-manual-page
+# Changelog mínimo por pacote; o histórico real é o git.
+debian-changelog-file-missing-or-wrong-name
+wrong-name-for-changelog-of-native-package
+# Descrições em português, de propósito.
+spelling-error-in-description
+# O GROS é uma distro: fixar o snapd fora é decisão de sistema (ADR 0001), não de um app.
+package-installs-apt-preferences
+# Regras udev de adaptadores seriais genéricos; não há um "dispositivo" para o AppStream anunciar.
+appstream-metadata-missing-modalias-provide

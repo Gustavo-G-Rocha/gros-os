@@ -1,0 +1,142 @@
+#!/usr/bin/python3
+"""Hook PreToolUse do Claude Code — portão de risco do GROS (plano 5.6, ADR 0003).
+
+Lê o JSON do hook na entrada padrão e responde allow / ask / deny.
+Não usa IA. Qualquer erro aqui dentro NEGA (e o hook é registrado com onFailure=block).
+
+Variáveis para teste (em produção ficam nos padrões):
+  GROS_ETC           /etc/gros
+  GROS_FICHAS        /run/gros/fichas
+  GROS_SNAPSHOT_CMD  comando que cria o snapshot (padrão: gros snapshot create --auto)
+  GROS_ESTADO        diretório de estado por usuário (padrão: $XDG_RUNTIME_DIR/gros)
+"""
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+sys.path.insert(0, "/usr/lib/gros/agent")
+
+ETC = os.environ.get("GROS_ETC", "/etc/gros")
+ESTADO = os.environ.get("GROS_ESTADO") or os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "gros")
+SNAPSHOT_CMD = os.environ.get("GROS_SNAPSHOT_CMD", "gros snapshot create --auto")
+INTERVALO_SNAPSHOT_S = 20          # rajada de comandos seguidos reaproveita o mesmo ponto de restauração
+
+
+def responder(decisao, motivo):
+    """decisao: allow | ask | deny"""
+    json.dump({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                      "permissionDecision": decisao,
+                                      "permissionDecisionReason": "GROS: " + motivo}}, sys.stdout,
+              ensure_ascii=False)
+    sys.stdout.write("\n")
+    sys.exit(0)
+
+
+def nivel():
+    try:
+        with open(os.path.join(ETC, "agent.level"), encoding="utf-8") as f:
+            n = int(f.read().strip())
+        return n if 0 <= n <= 3 else 0
+    except Exception:
+        return 0                    # sem arquivo ou ilegível: agente desligado (erro nega)
+
+
+def ler_script(caminho):
+    try:
+        if not os.path.isfile(caminho) or os.path.getsize(caminho) > 256 * 1024:
+            return None
+        with open(caminho, encoding="utf-8", errors="strict") as f:
+            return f.read()
+    except Exception:
+        return None
+
+
+def contexto_git(cwd):
+    def git(*args):
+        try:
+            r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=3)
+            return r.stdout.strip() if r.returncode == 0 else None
+        except Exception:
+            return None
+    ramo = git("rev-parse", "--abbrev-ref", "HEAD")
+    remotos = git("remote", "-v")
+    if remotos is None:
+        return ramo, None
+    return ramo, ("gros-os" in remotos)
+
+
+def snapshot(descricao):
+    """True se há um ponto de restauração recente ou se conseguiu criar um agora."""
+    marca = os.path.join(ESTADO, "ultimo-snapshot")
+    try:
+        if time.time() - os.path.getmtime(marca) < INTERVALO_SNAPSHOT_S:
+            return True
+    except OSError:
+        pass
+    try:
+        r = subprocess.run(shlex.split(SNAPSHOT_CMD) + [descricao[:120]], capture_output=True, timeout=15)
+        if r.returncode != 0:
+            return False
+        os.makedirs(ESTADO, mode=0o700, exist_ok=True)
+        with open(marca, "w") as f:
+            f.write(str(time.time()))
+        return True
+    except Exception:
+        return False
+
+
+def main():
+    if os.path.exists(os.path.join(ETC, "agent.disabled")):
+        responder("deny", "agente em parada de emergência (gros agent start para voltar).")
+
+    dados = json.load(sys.stdin)
+    ferramenta = dados.get("tool_name") or ""
+    entrada = dados.get("tool_input") or {}
+    cwd = os.path.realpath(dados.get("cwd") or os.getcwd())
+
+    from classificar import Ctx, classificar
+    import ficha
+
+    n = nivel()
+    if n == 0:
+        responder("deny", "agente desligado (nível 0).")
+
+    ramo, repo_gros = contexto_git(cwd) if ferramenta == "Bash" else (None, None)
+    ctx = Ctx(home=os.path.expanduser("~"), cwd=cwd, ramo=ramo, repo_gros=repo_gros, ler=ler_script)
+    classe, motivo = classificar(ferramenta, entrada, ctx)
+    alvo = entrada.get("command") or entrada.get("file_path") or json.dumps(entrada, sort_keys=True, ensure_ascii=False)
+
+    if classe == "piso" and ficha.consumir(ferramenta, alvo):
+        classe, motivo = "sistema", motivo + " — liberado 1× por ficha (gros agent liberar)"
+
+    if classe == "leitura":
+        responder("allow", "somente leitura.")
+    if classe == "negado":
+        responder("deny", f"bloqueado sempre: {motivo}.")
+    if classe == "piso":
+        if n >= 3:
+            responder("deny", f"piso fixo: {motivo}. Se for isso mesmo, o dono libera 1× com: gros agent liberar")
+        responder("ask", f"ação irreversível ou sensível: {motivo}.")
+    if classe in ("sistema", "sensivel"):
+        if classe == "sensivel" and n < 3:
+            responder("ask", f"{motivo}.")
+        if not snapshot(f"antes: {ferramenta} {alvo}"):
+            # princípio 3 do plano: sem ponto de restauração, não segue sozinho
+            responder("ask", f"não consegui criar snapshot antes de: {motivo}. Seguir sem como desfazer?")
+        if n >= 2:
+            responder("allow", f"snapshot criado; {motivo}.")
+        sys.exit(0)                 # nível 1: snapshot feito, mas quem aprova é você
+    sys.exit(0)                     # outro: segue o modo de permissão
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:           # erro nega
+        responder("deny", f"erro interno do portão ({type(e).__name__}); por segurança, negado.")

@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        if ! getent group gros-agent >/dev/null; then
+            addgroup --system --quiet gros-agent
+        fi
+        install -d -m 0755 /var/lib/gros /var/lib/gros/agent
+        install -d -m 0755 /run/gros /run/gros/fichas 2>/dev/null || true
+        # Instalação nova nasce no nível 1 (consulta). O nível 3 — padrão do GROS — é ligado pelo
+        # assistente de primeiro boot, depois da tela de riscos, ou por: gros agent level 3
+        if [ ! -e /etc/gros/agent.level ]; then
+            /usr/lib/gros/agent/definir-nivel 1 >/dev/null
+        fi
+        ;;
+esac
+
+exit 0
