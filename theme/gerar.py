@@ -63,7 +63,7 @@ def ler_tokens(conf: Path) -> dict:
         t = dict(cp[f"cores.{modo}"])
         t.update(cp[f"derivadas.{modo}"])
         temas[modo] = t
-    return {"distro": dict(cp["distro"]), "temas": temas, "fontes": dict(cp["fontes"])}
+    return {"distro": dict(cp["distro"]), "temas": temas, "fontes": dict(cp["fontes"]), "forma": dict(cp["forma"])}
 
 
 # Pares que PRECISAM passar (regra 6.2 do plano). (frente, fundo, mínimo, descrição)
@@ -187,6 +187,52 @@ def esquema_kde(nome: str, t: dict) -> str:
     return "\n".join(linhas)
 
 
+# ---------- padrões do Plasma (/etc/xdg/kdeglobals) ----------
+
+def _fonte(nome: str, pt: str) -> str:
+    return f"{nome},{pt},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+
+
+def kdeglobals(nome: str, t: dict, fontes: dict, forma: dict) -> str:
+    """Padrão de sistema: esquema de cor, fontes, ícones e animação. O usuário pode trocar tudo."""
+    esquema = esquema_kde(nome, t)
+    corpo = esquema.split("[General]")[0].rstrip()          # efeitos + grupos de cor
+    ui = _fonte(fontes["interface"], fontes["interface_pt"])
+    pequena = _fonte(fontes["interface"], "8")
+    mono = _fonte(fontes["codigo"], fontes["codigo_pt"])
+    fator = max(0.0, min(1.0, int(forma.get("animacao_ms", "150")) / 300))
+    linhas = [
+        corpo, "",
+        "[General]",
+        f"ColorScheme={nome}",
+        f"font={ui}", f"menuFont={ui}", f"toolBarFont={ui}", f"smallestReadableFont={pequena}", f"fixed={mono}",
+        "", "[KDE]",
+        f"AnimationDurationFactor={fator:g}",
+        "widgetStyle=Breeze",
+        "SingleClick=false",
+        "", "[Icons]",
+        f"Theme={'breeze-dark' if t['_modo'] == 'escuro' else 'breeze'}",
+        "", "[WM]",
+        f"activeFont={ui}",
+        "activeBackground=" + kde(t["fundo"]), "activeBlend=" + kde(t["fundo"]), "activeForeground=" + kde(t["texto"]),
+        "inactiveBackground=" + kde(t["fundo"]), "inactiveBlend=" + kde(t["fundo"]),
+        "inactiveForeground=" + kde(t["texto_secundario"]), "",
+    ]
+    return "\n".join(linhas)
+
+
+def perfil_konsole(nome: str, esquema: str, fontes: dict, *, comando: str = "", aba: str = "") -> str:
+    linhas = ["# GERADO por theme/gerar.py — NÃO EDITE À MÃO.", "[Appearance]", f"ColorScheme={esquema}",
+              f"Font={_fonte(fontes['codigo'], fontes['codigo_pt'])}", "",
+              "[General]", f"Name={nome}", "Parent=FALLBACK/", "TerminalColumns=120", "TerminalRows=32"]
+    if comando:
+        linhas.append(f"Command={comando}")
+    if aba:
+        linhas.append(f"TabColor={aba}")
+    linhas += ["", "[Scrolling]", "HistorySize=10000", "", "[Terminal Features]", "BlinkingCursorEnabled=false", ""]
+    return "\n".join(linhas)
+
+
 # ---------- Konsole ----------
 
 # ANSI: (normal, intenso) por tema. Escolhidas para >= 4.5:1 sobre o fundo; conferidas em tests/test_tema.py.
@@ -275,6 +321,16 @@ def gerar(conf: Path, saida: Path) -> list[Path]:
         t = tokens["temas"][modo]
         escrever(f"color-schemes/{nome}.colors", esquema_kde(nome, t))
         escrever(f"konsole/{nome}.colorscheme", esquema_konsole(t))
+    escuro = tokens["temas"]["escuro"]
+    escrever("xdg/kdeglobals", "# GERADO por theme/gerar.py a partir do distro.conf — NÃO EDITE À MÃO.\n"
+             + kdeglobals("GrosDark", escuro, tokens["fontes"], tokens["forma"]).split("\n", 1)[1])
+    f = tokens["fontes"]
+    escrever("konsole/GROS.profile", perfil_konsole("GROS", "GrosDark", f))
+    escrever("konsole/GROS-ROS.profile", perfil_konsole("GROS ROS", "GrosDark", f,
+             comando="/bin/bash --rcfile /usr/share/gros/ros/bashrc-ros", aba=escuro["primaria"]))
+    escrever("konsole/GROS-Claude.profile", perfil_konsole("GROS Claude", "GrosDark", f,
+             comando="/usr/bin/gros claude", aba=escuro["destaque"]))
+    escrever("konsole/GROS-Embarcados.profile", perfil_konsole("GROS Embarcados", "GrosDark", f, aba=escuro["texto_secundario"]))
     escrever("contraste.md", relatorio(tokens))
     return escritos
 

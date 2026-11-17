@@ -11,3 +11,7 @@ spelling-error-in-description
 package-installs-apt-preferences
 # Regras udev de adaptadores seriais genéricos; não há um "dispositivo" para o AppStream anunciar.
 appstream-metadata-missing-modalias-provide
+# Metapacotes só têm dependências; é o propósito deles.
+empty-binary-package
+# 'Instalado != rodando': o postinst desliga serviços na primeira instalação (plano 7.1).
+maintainer-script-calls-systemctl

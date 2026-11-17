@@ -1,0 +1,18 @@
+# GROS — padrões do KWin (plano 6.5 e 7.2). O usuário pode trocar tudo em Configurações.
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+wobblywindowsEnabled=false
+magiclampEnabled=false
+slideEnabled=true
+
+[Compositing]
+LatencyPolicy=Low
+
+[org.kde.kdecoration2]
+BorderSize=Normal
+ButtonsOnLeft=
+ButtonsOnRight=IAX
+
+[Windows]
+BorderlessMaximizedWindows=false

@@ -1,0 +1,29 @@
+archive Ubuntu: 331/331 pacotes com candidato
+ROS 2 lyrical (rosdistro): 41/41 pacotes liberados
+fornecedor, NÃO conferidos aqui: ros-dev-tools
+Flatpak, IDs NÃO conferidos aqui (15): com.github.reds.LogisimEvolution, com.heroicgameslauncher.hgl, com.jgraph.drawio.desktop, com.orcaslicer.OrcaSlicer, com.usebottles.bottles, io.dbeaver.DBeaverCommunity, io.github.ra3xdh.qucs_s, net.werwolv.ImHex, org.freecad.FreeCAD, org.ghidra_sre.Ghidra, org.jamovi.jamovi, org.jaspstats.JASP, org.mozilla.Thunderbird, org.zotero.Zotero, re.rizin.cutter
+
+tamanho de cada metapacote sobre uma base mínima (apt-get --simulate, com Recommends):
+  gros-ros                           193 pacotes       209 MB de download
+  gros-robot-drivers                 180 pacotes        88 MB de download
+  gros-dev-native                    612 pacotes      1069 MB de download
+  gros-dev-web                       779 pacotes       293 MB de download
+  gros-dev-db                        304 pacotes       200 MB de download
+  gros-embedded                      473 pacotes       338 MB de download
+  gros-files                        1791 pacotes      1332 MB de download
+  gros-office                        998 pacotes      1019 MB de download
+  gros-media                        1050 pacotes       768 MB de download
+  gros-eng-eletrica                  465 pacotes       535 MB de download
+  gros-eng-cad                       540 pacotes       525 MB de download
+  gros-eng-civil                     529 pacotes       437 MB de download
+  gros-eng-mecanica                  489 pacotes       433 MB de download
+  gros-eng-controle                  577 pacotes       511 MB de download
+  gros-ciencia                      1603 pacotes       905 MB de download
+  gros-estatistica                  1577 pacotes      1319 MB de download
+  gros-maker                         552 pacotes       583 MB de download
+  gros-compat                        594 pacotes       643 MB de download
+  gros-extra-radio                   495 pacotes       317 MB de download
+  gros-extra-engenharia-reversa      311 pacotes       215 MB de download
+  gros-extra-perifericos             369 pacotes       248 MB de download
+  gros-extra-jogos                   493 pacotes       444 MB de download
+  gros-extra-cfd                     479 pacotes       426 MB de download

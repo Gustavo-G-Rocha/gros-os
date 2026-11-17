@@ -1,0 +1,12 @@
+[Unit]
+Description=GROS — liga os snapshots no primeiro boot
+ConditionPathExists=!/etc/snapper/configs/root
+ConditionKernelCommandLine=!boot=casper
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/gros/primeiro-boot
+
+[Install]
+WantedBy=multi-user.target

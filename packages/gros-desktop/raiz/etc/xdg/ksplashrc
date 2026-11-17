@@ -1,0 +1,4 @@
+# GROS — sem tela de splash: o desktop aparece assim que está pronto (plano 7.2).
+[KSplash]
+Engine=none
+Theme=None

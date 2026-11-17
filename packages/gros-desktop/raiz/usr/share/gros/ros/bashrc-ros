@@ -1,0 +1,12 @@
+# /usr/share/gros/ros/bashrc-ros — usado pelo perfil "GROS ROS" do Konsole.
+# O ambiente ROS só é carregado aqui (plano 7.3: nada de setup.bash em todo terminal).
+[ -f /etc/bash.bashrc ] && . /etc/bash.bashrc
+[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"
+
+if _gros_env="$(gros ros on 2>/dev/null)"; then
+    eval "$_gros_env"
+    PS1="\[\e[38;2;253;185;19m\][ros:${ROS_DISTRO:-?} dom:${ROS_DOMAIN_ID:-0}]\[\e[0m\] $PS1"
+else
+    echo "gros: ROS 2 não está instalado nesta máquina (gros install ros)." >&2
+fi
+unset _gros_env

@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+# Serviços que o GROS deixa instalados mas parados (plano 7.1, "instalado != rodando").
+# Só desliga o que existir; quem precisar liga com `gros svc start <nome>` ou pelo systemctl.
+DESLIGAR="apport.service whoopsie.service kerneloops.service avahi-daemon.service avahi-daemon.socket cups-browsed.service"
+
+case "$1" in
+    configure)
+        if [ -z "$2" ]; then        # só na primeira instalação: não desfaz escolha do dono em atualização
+            for u in $DESLIGAR; do
+                if systemctl list-unit-files "$u" >/dev/null 2>&1; then
+                    systemctl disable "$u" >/dev/null 2>&1 || true
+                    [ -d /run/systemd/system ] && systemctl stop "$u" >/dev/null 2>&1 || true
+                fi
+            done
+        fi
+        ;;
+esac
+
+exit 0

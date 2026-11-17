@@ -1,0 +1,6 @@
+# GROS — perfil padrão do Konsole. Os perfis ficam em /usr/share/konsole (GROS, ROS, Claude, Embarcados).
+[Desktop Entry]
+DefaultProfile=GROS.profile
+
+[TabBar]
+TabBarVisibility=ShowTabBarWhenNeeded

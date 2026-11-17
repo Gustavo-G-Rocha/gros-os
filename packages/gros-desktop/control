@@ -1,0 +1,28 @@
+Package: gros-desktop
+Architecture: all
+Section: kde
+Priority: optional
+Depends: gros-core (= ${versao}), gros-theme (= ${versao}),
+ plasma-desktop, plasma-workspace, kwin-wayland, kwin-x11, plasma-session-x11,
+ sddm, sddm-theme-breeze, kde-config-sddm, systemsettings,
+ konsole, dolphin, kate, ark, gwenview, okular, kde-spectacle, kcalc, filelight,
+ partitionmanager, ksystemlog, kinfocenter, plasma-systemmonitor, plasma-disks, kmenuedit,
+ plasma-nm, plasma-pa, powerdevil, bluedevil, kscreen, plasma-widgets-addons,
+ kde-config-gtk-style, breeze-gtk-theme, breeze-icon-theme, breeze-cursor-theme, plasma-integration,
+ xdg-desktop-portal-kde, kio-extras, kdegraphics-thumbnailers, ffmpegthumbs,
+ kimageformat6-plugins, qt6-image-formats-plugins, kde-cli-tools, kdialog,
+ kwalletmanager, libpam-kwallet5, polkit-kde-agent-1,
+ pipewire, pipewire-pulse, wireplumber, network-manager,
+ fonts-inter, fonts-jetbrains-mono, fonts-noto-core, fonts-noto-color-emoji,
+ plymouth, plymouth-theme-spinner, plasma-workspace-wallpapers,
+ language-pack-pt, language-pack-kde-pt, hunspell-pt-br,
+ flatpak, xdg-user-dirs, bash-completion, mesa-utils, vulkan-tools, ubuntu-drivers-common,
+ btrfs-progs, snapper, etckeeper
+Conflicts: brltty, modemmanager, snapd
+Description: desktop do GROS — Plasma enxuto com os padrões do sistema
+ Sessão KDE Plasma (Wayland, com X11 de reserva) e os padrões do GROS (GR OS):
+ indexação de arquivos desligada, efeitos reduzidos, sem restauração de sessão,
+ perfis do Konsole (Padrão, ROS, Claude, Embarcados) e aplicativos padrão.
+ .
+ Tira do caminho o que atrapalha robótica: snapd (RAM e boot), ModemManager e
+ brltty (sequestram portas seriais de Arduino, ESP32 e LiDAR).

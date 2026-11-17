@@ -165,3 +165,31 @@ def test_definir_nivel_falha_fecha_tudo(tmp_path):
     assert (tmp_path / "gros" / "agent.level").read_text().strip() == "0"
     assert not (tmp_path / "sudoers.d" / "gros-agent").exists()
     assert not (tmp_path / "claude" / "managed-settings.d" / "20-gros-nivel.json").exists()
+
+
+def test_metapacotes_geram_control_valido(tmp_path, monkeypatch):
+    """Todo metapacote do .ini vira um control bem formado; as edições só citam pacotes que existem."""
+    import configparser
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gerar_meta", RAIZ / "tools" / "gerar-metapacotes.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    monkeypatch.setattr(m, "SAIDA", tmp_path / "meta")
+    nomes = m.gerar(sem_fornecedor=False)
+    assert {"gros-lite", "gros-full", "gros-ros", "gros-eng-eletrica", "gros-estatistica"} <= set(nomes)
+    reais = {p.parent.name for p in (RAIZ / "packages").glob("*/control")}
+    for n in nomes:
+        c = (tmp_path / "meta" / n / "control").read_text(encoding="utf-8")
+        assert c.startswith(f"Package: {n}\n") and "\nDescription: " in c
+        assert all(len(l) <= 100 for l in c.splitlines()), n
+    cp = configparser.ConfigParser(interpolation=None)
+    cp.read(RAIZ / "packages" / "metapacotes.ini", encoding="utf-8")
+    for edicao in ("gros-lite", "gros-full"):
+        for meta in cp[edicao]["metas"].split():
+            assert meta in reais or meta in cp.sections(), f"{edicao} cita {meta}, que não existe"
+    # ROS só é dependência dura quando há repositório de fornecedor
+    com = (tmp_path / "meta" / "gros-ros" / "control").read_text()
+    assert "ros-lyrical-navigation2" in com.split("Description:")[0].split("Suggests:")[0]
+    m.gerar(sem_fornecedor=True)
+    sem = (tmp_path / "meta" / "gros-ros" / "control").read_text()
+    assert "ros-lyrical-navigation2" not in sem.split("Suggests:")[0] and "Suggests:" in sem

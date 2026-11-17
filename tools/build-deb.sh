@@ -10,17 +10,25 @@ VERSAO="$(ler distro versao)"
 MANTENEDOR="$(ler distro mantenedor)"
 DATA="$(date -R -d "@${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || date +%s)}")"
 
-PACOTES=("$@")
-[ ${#PACOTES[@]} -eq 0 ] && PACOTES=($(ls packages))
-
 python3 theme/gerar.py >/dev/null            # falha aqui = contraste abaixo do mínimo
+python3 tools/gerar-metapacotes.py >/dev/null
+
+# pacotes "de verdade" (packages/<nome>/) + metapacotes gerados (build/meta/<nome>/)
+declare -A ONDE
+for d in packages/*/ build/meta/*/; do
+    [ -f "$d/control" ] && ONDE["$(basename "$d")"]="${d%/}"
+done
+PACOTES=("$@")
+[ ${#PACOTES[@]} -eq 0 ] && PACOTES=($(printf '%s\n' "${!ONDE[@]}" | sort))
+
 mkdir -p dist
+[ $# -eq 0 ] && rm -f dist/*.deb
 TRAB="$(mktemp -d)"
 trap 'rm -rf "$TRAB"' EXIT
 
 for p in "${PACOTES[@]}"; do
-    src="packages/$p"
-    [ -f "$src/control" ] || { echo "sem control: $src" >&2; exit 1; }
+    src="${ONDE[$p]:-}"
+    [ -n "$src" ] && [ -f "$src/control" ] || { echo "pacote desconhecido: $p" >&2; exit 1; }
     d="$TRAB/$p"
     mkdir -p "$d/DEBIAN"
     [ -d "$src/raiz" ] && cp -a "$src/raiz/." "$d/"
@@ -34,7 +42,8 @@ for p in "${PACOTES[@]}"; do
         gros-theme)
             install -d "$d/usr/share/color-schemes" "$d/usr/share/konsole"
             install -m 0644 theme/saida/color-schemes/*.colors "$d/usr/share/color-schemes/"
-            install -m 0644 theme/saida/konsole/*.colorscheme "$d/usr/share/konsole/"
+            install -m 0644 theme/saida/konsole/*.colorscheme theme/saida/konsole/*.profile "$d/usr/share/konsole/"
+            install -D -m 0644 theme/saida/xdg/kdeglobals "$d/etc/xdg/kdeglobals"
             ;;
         gros-agent)
             install -D -m 0755 agent/hooks/portao-de-risco "$d/usr/lib/gros/agent/hooks/portao-de-risco"
@@ -73,6 +82,15 @@ EOF
         sed -e "s/\${versao}/$VERSAO/g" "$src/control" | awk -v v="$VERSAO" -v m="$MANTENEDOR" \
             'NR==1{print; print "Version: " v; print "Maintainer: " m; next} {print}'
     } > "$d/DEBIAN/control"
+    # no pacote binário, Depends/Recommends/Suggests/Conflicts ficam numa linha só
+    python3 - "$d/DEBIAN/control" <<'PY'
+import re, sys
+t = open(sys.argv[1], encoding="utf-8").read()
+def uma_linha(m):
+    return m.group(1) + ": " + " ".join(m.group(2).split()) + "\n"
+t = re.sub(r"^((?:Pre-)?Depends|Recommends|Suggests|Conflicts|Breaks|Replaces|Provides):((?:.*\n)(?:[ \t].*\n)*)", uma_linha, t, flags=re.M)
+open(sys.argv[1], "w", encoding="utf-8").write(t)
+PY
     tam=$(du -sk --exclude=DEBIAN "$d" | cut -f1)
     sed -i "/^Architecture:/a Installed-Size: $tam" "$d/DEBIAN/control"
 
@@ -88,5 +106,5 @@ EOF
 
     saida="dist/${p}_${VERSAO}_all.deb"
     SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date -d "$DATA" +%s)}" dpkg-deb --root-owner-group -Zxz --build "$d" "$saida" >/dev/null
-    echo "montado: $saida"
+    [ "${GROS_SILENCIOSO:-0}" = 1 ] || echo "montado: $saida"
 done

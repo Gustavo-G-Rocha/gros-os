@@ -1,4 +1,4 @@
-.PHONY: tema teste deb lint fumaca tudo limpar
+.PHONY: tema teste deb lint fumaca tudo limpar checar iso-lite iso-full
 
 tema:
 	python3 theme/gerar.py
@@ -20,4 +20,15 @@ fumaca: deb
 tudo: teste lint
 
 limpar:
-	rm -rf dist theme/saida .pytest_cache tests/__pycache__ agent/__pycache__
+	rm -rf dist build theme/saida .pytest_cache tests/__pycache__ agent/__pycache__
+
+# confere que todo pacote citado existe no archive do Ubuntu 26.04 e no rosdistro (precisa de root + chroot base)
+checar:
+	tools/checar-pacotes.py
+
+# ISO (root; ver iso/LEIA-ME.md). GROS_SEM_FORNECEDOR=1 monta sem ROS/Claude/Firefox.
+iso-lite: deb
+	iso/construir.sh lite
+
+iso-full: deb
+	iso/construir.sh full

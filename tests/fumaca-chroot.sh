@@ -29,7 +29,9 @@ limpar() {
 trap limpar EXIT
 cp -a --reflink=auto "$BASE/." "$T/"
 mount -t proc proc "$T/proc"; mount -t sysfs sys "$T/sys"; mount --bind /dev "$T/dev"
-mkdir -p "$T/tmp/deb" && cp "$RAIZ"/dist/*.deb "$T/tmp/deb/"
+# só os pacotes-base: os metapacotes (gros-full etc.) puxariam milhares de pacotes — isso é teste de ISO, não de fumaça
+mkdir -p "$T/tmp/deb"
+for p in gros-core gros-theme gros-agent; do cp "$RAIZ"/dist/${p}_*.deb "$T/tmp/deb/"; done
 printf '#!/bin/sh\nexit 101\n' > "$T/usr/sbin/policy-rc.d" && chmod +x "$T/usr/sbin/policy-rc.d"
 
 dentro() { chroot "$T" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 "$@"; }

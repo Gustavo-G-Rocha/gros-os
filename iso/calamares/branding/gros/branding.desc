@@ -1,0 +1,26 @@
+---
+componentName: gros
+windowExpanding:    normal
+windowSize: 1024px,720px
+strings:
+    productName:         GROS
+    shortProductName:    GROS
+    version:             "0.1.0"
+    shortVersion:        "0.1"
+    versionedName:       GROS 0.1.0
+    shortVersionedName:  GROS 0.1
+    # o GRUB assinado da Canonical procura a configuração em EFI/ubuntu: o id do bootloader fica "ubuntu"
+    bootloaderEntryName: GROS
+    productUrl:          https://github.com/
+    supportUrl:          https://github.com/
+images:
+    productLogo:         "logo.png"
+    productIcon:         "icon.png"
+    productWelcome:      "welcome.png"
+slideshow:               "show.qml"
+slideshowAPI:            1
+style:
+   SidebarBackground:    "#0F0F10"
+   SidebarText:          "#EDEBE6"
+   SidebarTextCurrent:   "#FDB913"
+   SidebarBackgroundCurrent: "#1F2023"

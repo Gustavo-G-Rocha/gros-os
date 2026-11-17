@@ -30,6 +30,10 @@ Fale com ele em português do Brasil, informal e direto.
 |---|---|
 | `distro.conf` | fonte única: nome, versão, cores, fontes |
 | `packages/<nome>/` | um diretório por `.deb`: `control` + árvore `raiz/` + scripts de manutenção |
+| `packages/metapacotes.ini` | **tudo que vem instalado** (seção 8 do plano); vira os metapacotes `gros-*` |
+| `tools/checar-pacotes.py` | confere cada nome no archive do Ubuntu 26.04 e no rosdistro |
+| `iso/` | receita da ISO (`construir.sh`), instalador Calamares, menu de boot |
+| `docs/COMO-CONTINUAR.md` | roteiro do que falta, na ordem |
 | `tools/gros/gros` | CLI do sistema (Python, sem dependência fora da stdlib) |
 | `tools/build-deb.sh` | monta os `.deb` em `dist/` |
 | `theme/gerar.py` | tokens → esquemas de cor KDE/Konsole + relatório de contraste |
@@ -37,7 +41,7 @@ Fale com ele em português do Brasil, informal e direto.
 | `agent/hooks/` | hooks do Claude Code (PreToolUse etc.) |
 | `tests/` | pytest + `fumaca-chroot.sh` (instala os `.deb` num Ubuntu 26.04 limpo) |
 | `forja/` | preparação do ambiente de construção no PC A (WSL2) |
-| `lab/` | laboratório de VMs/contêineres (`gros-lab`) |
+| `lab/` | laboratório: `testar-iso.sh` (boot em VM com capturas), `lab.conf` |
 
 ## Comandos
 ```
@@ -46,6 +50,8 @@ make teste     # pytest (classificador, hook, tema, CLI)
 make deb       # monta dist/*.deb
 make lint      # lintian nos .deb
 make fumaca    # instala os .deb num chroot Ubuntu 26.04 limpo (precisa de root)
+make checar    # todo pacote citado existe? (root + chroot base)
+sudo iso/construir.sh lite|full   # monta a ISO (ver iso/LEIA-ME.md)
 ```
 
 ## Travas do agente — cuidado redobrado

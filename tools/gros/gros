@@ -119,16 +119,23 @@ def checagens():
     yield ("info", "cpu", f"{os.cpu_count()} threads · AVX2 {'sim' if ' avx2' in flags else 'NÃO (alguns programas ficam de fora)'}")
 
     # disco
+    fs = saida(["findmnt", "-no", "FSTYPE", "/"])
+    ao_vivo = fs == "overlay" and os.path.exists("/cdrom/casper")
     try:
         st = os.statvfs("/")
         livre = st.f_bavail * st.f_frsize / 2**30
-        yield ("ok" if livre >= 10 else "aviso" if livre >= 5 else "falha", "disco /", f"{livre:.0f} GB livres")
+        if ao_vivo:
+            yield ("info", "disco /", f"sessão ao vivo (na RAM): {livre:.0f} GB para mexer; nada fica salvo")
+        else:
+            yield ("ok" if livre >= 10 else "aviso" if livre >= 5 else "falha", "disco /", f"{livre:.0f} GB livres")
     except OSError:
         pass
-    fs = saida(["findmnt", "-no", "FSTYPE", "/"])
-    yield ("ok" if fs == "btrfs" else "aviso", "sistema de arquivos", f"{fs or '?'}" + ("" if fs == "btrfs" else " — sem btrfs não há snapshot/rollback"))
-    snap_ok = tem("snapper") and os.path.exists("/etc/snapper/configs/root")
-    yield ("ok" if snap_ok else "aviso", "snapshots", "snapper configurado" if snap_ok else "snapper sem configuração para /")
+    if ao_vivo:
+        yield ("info", "snapshots", "só no sistema instalado (btrfs)")
+    else:
+        yield ("ok" if fs == "btrfs" else "aviso", "sistema de arquivos", f"{fs or '?'}" + ("" if fs == "btrfs" else " — sem btrfs não há snapshot/rollback"))
+        snap_ok = tem("snapper") and os.path.exists("/etc/snapper/configs/root")
+        yield ("ok" if snap_ok else "aviso", "snapshots", "snapper configurado" if snap_ok else "snapper sem configuração para /")
 
     # o que o GROS tira do caminho
     for pacote, por_que in (("snapd", "pesa em RAM e boot"), ("modemmanager", "sequestra portas seriais"), ("brltty", "sequestra CH340/CP210x")):
@@ -210,6 +217,48 @@ def cmd_install(a):
 def cmd_remove(a):
     nomes = [n if n.startswith("gros-") else f"gros-{n}" for n in a.pacotes]
     sys.exit(rodar(root(["apt-get", "remove", "-y", *nomes])).returncode)
+
+
+# ---------------------------------------------------------------- apps (Flatpak e pipx dos metapacotes)
+
+def _listas(tipo):
+    base = os.path.join(os.environ.get("GROS_SHARE", "/usr/share/gros"), tipo)
+    itens = []
+    try:
+        for nome in sorted(os.listdir(base)):
+            if nome.endswith(".list"):
+                with open(os.path.join(base, nome)) as f:
+                    itens += [(l.strip(), nome[:-5]) for l in f if l.strip() and not l.startswith("#")]
+    except OSError:
+        pass
+    return itens
+
+
+def cmd_apps(a):
+    flat, pipx = _listas("flatpak"), _listas("pipx")
+    tem_flat = set((saida(["flatpak", "list", "--app", "--columns=application"]) or "").split()) if tem("flatpak") else set()
+    tem_pipx = saida(["pipx", "list", "--short"]) or "" if tem("pipx") else ""
+    if a.acao == "list":
+        for app, de in flat:
+            print(f"flatpak  {'instalado' if app in tem_flat else 'FALTA    '}  {app}  ({de})")
+        for app, de in pipx:
+            print(f"pipx     {'instalado' if app in tem_pipx.split() else 'FALTA    '}  {app}  ({de})")
+        if not flat and not pipx:
+            print("nenhum metapacote instalado pede Flatpak ou pipx.")
+        return
+    falhas = 0
+    faltam = [app for app, _ in flat if app not in tem_flat]
+    if faltam:
+        if not tem("flatpak"):
+            erro("flatpak não está instalado.")
+        rodar(root(["flatpak", "remote-add", "--system", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"]))
+        for app in faltam:
+            falhas += rodar(root(["flatpak", "install", "--system", "--noninteractive", "-y", "flathub", app])).returncode != 0
+    for app, _ in pipx:
+        if app not in tem_pipx.split():
+            falhas += rodar(["pipx", "install", app]).returncode != 0
+    print("apps em dia." if not falhas else f"{falhas} app(s) não instalaram — veja as mensagens acima.")
+    sys.exit(1 if falhas else 0)
 
 
 # ---------------------------------------------------------------- snapshots
@@ -383,6 +432,9 @@ def main():
     p = sub.add_parser("remove", help="remove pacotes gros-*")
     p.add_argument("pacotes", nargs="+")
     p.set_defaults(f=cmd_remove)
+    p = sub.add_parser("apps", help="Flatpaks e ferramentas pipx pedidos pelos metapacotes")
+    p.add_argument("acao", choices=["list", "sync"])
+    p.set_defaults(f=cmd_apps)
     p = sub.add_parser("snapshot", help="snapshots do sistema")
     p.add_argument("acao", choices=["list", "create", "undo", "boot"])
     p.add_argument("--auto", action="store_true")
